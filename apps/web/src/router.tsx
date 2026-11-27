@@ -49,8 +49,10 @@ import { WishlistPage } from "./pages/invitation/wishlist-page.js";
 import { LayarPage } from "./pages/layar/layar-page.js";
 import { LayarPairPage } from "./pages/layar/layar-pair-page.js";
 import { LoginPage } from "./pages/login.js";
+import { MoodboardPage } from "./pages/moodboard-page.js";
 import { MyTasksPage } from "./pages/my-tasks-page.js";
 import { PanitiaPage } from "./pages/panitia-page.js";
+import { PublicMoodboardPage } from "./pages/public-moodboard-page.js";
 import { PublicRundownPage } from "./pages/public-rundown-page.js";
 import { ReceivedGiftsPage } from "./pages/received-gifts-page.js";
 import { RsvpPage } from "./pages/rsvp-page.js";
@@ -186,6 +188,19 @@ const publicRundownRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rundown/$token",
   component: PublicRundownPage,
+});
+
+const moodboardRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/moodboard",
+  component: MoodboardPage,
+});
+
+// Moodboard baca-saja untuk vendor: tautan rahasia tanpa login.
+const publicMoodboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/moodboard/$token",
+  component: PublicMoodboardPage,
 });
 
 // Kabar VIP untuk HP keluarga: tautan rahasia tanpa login.
@@ -471,6 +486,7 @@ const routeTree = rootRoute.addChildren([
   guestPhotoRoute,
   myTasksRoute,
   publicRundownRoute,
+  publicMoodboardRoute,
   vipRoute,
   layarRoute,
   layarPairRoute,
@@ -495,6 +511,7 @@ const routeTree = rootRoute.addChildren([
     seserahanRoute,
     panitiaRoute,
     rundownRoute,
+    moodboardRoute,
     doorprizeRoute,
     vendorsRoute,
     invitationRoute.addChildren([

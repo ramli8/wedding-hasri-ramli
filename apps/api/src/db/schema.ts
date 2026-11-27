@@ -834,3 +834,76 @@ export const voiceMessages = pgTable(
     ),
   ],
 );
+
+// Moodboard untuk vendor (satu baris): token tautan /moodboard/<token>, konsep, foto sampul.
+export const moodboardConfig = pgTable(
+  "moodboard_config",
+  {
+    id: smallint().primaryKey().default(1),
+    token: text().notNull(),
+    concept: text(),
+    coverMediaId: uuid().references(() => media.id),
+  },
+  (table) => [check("moodboard_config_singleton", sql`${table.id} = 1`)],
+);
+
+// Palet warna moodboard, berurutan menurut sort_order.
+export const moodboardColors = pgTable(
+  "moodboard_colors",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    sortOrder: integer().notNull(),
+    name: text().notNull(),
+    hex: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("moodboard_colors_hex_valid", sql`${table.hex} ~ '^#[0-9A-F]{6}$'`)],
+);
+
+// Bagian moodboard: "gaya" (dekorasi, attire, …) atau "momen" (akad, sungkeman, …; boleh berjam
+// dan berlagu). Urutan dalam satu jenis menurut sort_order.
+export const moodboardSections = pgTable(
+  "moodboard_sections",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    kind: text().notNull(),
+    sortOrder: integer().notNull(),
+    title: text().notNull(),
+    time: text(),
+    match: text().notNull().default("vibe"),
+    notes: text(),
+    songTitle: text(),
+    songArtist: text(),
+    songPart: text(),
+    sources: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("moodboard_sections_kind_valid", sql`${table.kind} in ('gaya', 'momen')`),
+    check("moodboard_sections_match_valid", sql`${table.match} in ('vibe', 'mirip')`),
+    check(
+      "moodboard_sections_time_valid",
+      sql`${table.time} is null or ${table.time} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+  ],
+);
+
+// Foto referensi satu bagian moodboard, berurutan menurut sort_order.
+export const moodboardPhotos = pgTable(
+  "moodboard_photos",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    sectionId: uuid()
+      .notNull()
+      .references(() => moodboardSections.id, { onDelete: "cascade" }),
+    sortOrder: integer().notNull(),
+    caption: text(),
+    mediaId: uuid()
+      .notNull()
+      .unique()
+      .references(() => media.id),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("moodboard_photos_section_idx").on(table.sectionId, table.sortOrder)],
+);

@@ -15,6 +15,7 @@ export * from "./invitation.js";
 export * from "./layar.js";
 export * from "./media.js";
 export * from "./message.js";
+export * from "./moodboard.js";
 export * from "./panitia.js";
 export * from "./received-gifts.js";
 export * from "./rsvp.js";

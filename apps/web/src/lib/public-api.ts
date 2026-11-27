@@ -4,6 +4,7 @@ import {
   guestbookPostResponseSchema,
   guestPhotoResponseSchema,
   invitationResponseSchema,
+  moodboardSchema,
   myClaimsResponseSchema,
   myTasksResponseSchema,
   panitiaTaskResponseSchema,
@@ -43,6 +44,8 @@ export const publicApi = {
   photo: (id: string) => request(`${base}/foto/${id}`, guestPhotoResponseSchema),
   /** Rundown baca-saja untuk MC dan panitia (tautan /rundown/TOKEN). */
   rundown: (token: string) => request(`${base}/rundown/${token}`, publicRundownSchema),
+  /** Moodboard baca-saja untuk vendor (tautan /moodboard/TOKEN). */
+  moodboard: (token: string) => request(`${base}/moodboard/${token}`, moodboardSchema),
   /** Tugas milik anggota panitia (tautan /tugas/TOKEN). */
   myTasks: (token: string) => request(`${base}/tugas/${token}`, myTasksResponseSchema),
   setMyTaskDone: (token: string, id: string, done: boolean) =>

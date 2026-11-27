@@ -13,6 +13,7 @@ const SECRET_COLUMNS: Record<string, string[]> = {
   devices: ["pairingCodeHash", "pairingCode", "tokenHash"],
   panitia_members: ["token"],
   rundown_config: ["token"],
+  moodboard_config: ["token"],
   vip_config: ["token"],
 };
 

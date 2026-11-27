@@ -38,6 +38,8 @@ export const MEDIA_USERS: { table: string; column: string }[] = [
   { table: "settings", column: "logo_media_id" },
   { table: "booth_photos", column: "media_id" },
   { table: "vendor_payments", column: "proof_media_id" },
+  { table: "moodboard_config", column: "cover_media_id" },
+  { table: "moodboard_photos", column: "media_id" },
 ];
 
 const toMedia = (row: typeof media.$inferSelect): Media => ({

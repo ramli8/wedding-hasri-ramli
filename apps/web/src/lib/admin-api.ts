@@ -60,7 +60,12 @@ import {
   liveResponseSchema,
   logResponseSchema,
   type MarkSentRequest,
+  type MoodboardColorInput,
+  type MoodboardConceptInput,
+  type MoodboardKind,
+  type MoodboardSectionInput,
   mediaResponseSchema,
+  moodboardAdminResponseSchema,
   type PanitiaMemberInput,
   type PanitiaTaskInput,
   pairingCardsResponseSchema,
@@ -105,7 +110,10 @@ import {
   wishResponseSchema,
 } from "@wedding/shared";
 import { z } from "zod";
-import { okSchema, request, withBody } from "./api.js";
+import { okSchema, request, requestWithProgress, withBody } from "./api.js";
+
+/** Tanggapan berisi id baris yang baru dibuat. */
+const idResponse = z.object({ id: z.string() });
 
 const addedSchema = z.object({ added: z.number() });
 
@@ -256,6 +264,12 @@ export const adminApi = {
       const form = new FormData();
       form.append("file", file);
       return request(`${base}/media`, mediaResponseSchema, { method: "POST", body: form });
+    },
+    /** Seperti `upload`, sambil melaporkan kemajuan kirim (0–1). */
+    uploadWithProgress: (file: File, onProgress: (fraction: number) => void) => {
+      const form = new FormData();
+      form.append("file", file);
+      return requestWithProgress(`${base}/media`, mediaResponseSchema, form, onProgress);
     },
   },
 
@@ -458,6 +472,50 @@ export const adminApi = {
     remove: (id: string) => request(`${base}/rundown/items/${id}`, okSchema, withBody("DELETE")),
     resetToken: () =>
       request(`${base}/rundown/token`, z.object({ token: z.string() }), withBody("POST", {})),
+  },
+
+  moodboard: {
+    get: () => request(`${base}/moodboard`, moodboardAdminResponseSchema),
+    resetToken: () =>
+      request(`${base}/moodboard/token`, z.object({ token: z.string() }), withBody("POST", {})),
+    saveConcept: (input: MoodboardConceptInput) =>
+      request(`${base}/moodboard/concept`, okSchema, withBody("PUT", input)),
+    addColor: (input: MoodboardColorInput) =>
+      request(`${base}/moodboard/colors`, z.object({}).loose(), withBody("POST", input)),
+    updateColor: (id: string, input: MoodboardColorInput) =>
+      request(`${base}/moodboard/colors/${id}`, z.object({}).loose(), withBody("PUT", input)),
+    removeColor: (id: string) =>
+      request(`${base}/moodboard/colors/${id}`, okSchema, withBody("DELETE")),
+    addSection: (input: MoodboardSectionInput) =>
+      request(`${base}/moodboard/sections`, idResponse, withBody("POST", input)),
+    updateSection: (id: string, input: MoodboardSectionInput) =>
+      request(`${base}/moodboard/sections/${id}`, okSchema, withBody("PUT", input)),
+    removeSection: (id: string) =>
+      request(`${base}/moodboard/sections/${id}`, okSchema, withBody("DELETE")),
+    reorderSections: (kind: MoodboardKind, ids: string[]) =>
+      request(`${base}/moodboard/sections/order/${kind}`, okSchema, withBody("PUT", { ids })),
+    addPhoto: (sectionId: string, mediaId: string) =>
+      request(
+        `${base}/moodboard/sections/${sectionId}/photos`,
+        idResponse,
+        withBody("POST", { mediaId }),
+      ),
+    addPhotoFromUrl: (sectionId: string, url: string) =>
+      request(
+        `${base}/moodboard/sections/${sectionId}/photos/from-url`,
+        idResponse,
+        withBody("POST", { url }),
+      ),
+    reorderPhotos: (sectionId: string, ids: string[]) =>
+      request(
+        `${base}/moodboard/sections/${sectionId}/photos/order`,
+        okSchema,
+        withBody("PUT", { ids }),
+      ),
+    captionPhoto: (id: string, caption: string) =>
+      request(`${base}/moodboard/photos/${id}`, okSchema, withBody("PUT", { caption })),
+    removePhoto: (id: string) =>
+      request(`${base}/moodboard/photos/${id}`, okSchema, withBody("DELETE")),
   },
 
   doorprize: {

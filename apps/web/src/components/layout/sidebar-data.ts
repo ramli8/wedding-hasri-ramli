@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   MessageSquareHeart,
   Package,
+  Palette,
   PartyPopper,
   ScanLine,
   Settings,
@@ -52,6 +53,7 @@ export const navGroups: NavGroup[] = [
     title: "Persiapan",
     items: [
       { title: "Rundown", url: "/admin/rundown", icon: CalendarClock },
+      { title: "Moodboard", url: "/admin/moodboard", icon: Palette },
       { title: "Tugas panitia", url: "/admin/panitia", icon: ListChecks },
       { title: "Seserahan", url: "/admin/seserahan", icon: Package },
     ],

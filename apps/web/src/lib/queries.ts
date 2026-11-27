@@ -76,6 +76,7 @@ export function useRefresh() {
       | "seserahan"
       | "panitia"
       | "rundown"
+      | "moodboard"
       | "vip"
       | "layar"
       | "doorprize"
@@ -216,6 +217,11 @@ export const panitiaQuery = queryOptions({
 export const rundownQuery = queryOptions({
   queryKey: ["rundown"],
   queryFn: () => adminApi.rundown.get(),
+});
+
+export const moodboardQuery = queryOptions({
+  queryKey: ["moodboard"],
+  queryFn: () => adminApi.moodboard.get(),
 });
 
 export const vipQuery = queryOptions({

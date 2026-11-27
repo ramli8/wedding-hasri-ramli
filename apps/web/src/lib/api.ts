@@ -69,3 +69,49 @@ export const api = {
     }
   },
 };
+
+/**
+ * Seperti `request` untuk unggahan FormData, tetapi melaporkan kemajuan kirim (0–1) lewat XHR;
+ * fetch belum bisa memberi tahu berapa bagian berkas yang sudah terkirim.
+ */
+export function requestWithProgress<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  body: FormData,
+  onProgress: (fraction: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api${path}`);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total);
+    };
+    xhr.onerror = () => reject(new ApiError(0, "NETWORK", "Tidak bisa terhubung ke server"));
+    xhr.onload = () => {
+      let json: unknown = null;
+      try {
+        json = JSON.parse(xhr.responseText);
+      } catch {
+        // Tanggapan bukan JSON (mis. galat proxy); ditangani di bawah.
+      }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        const parsed = errorResponseSchema.safeParse(json);
+        reject(
+          new ApiError(
+            xhr.status,
+            parsed.success ? parsed.data.error.code : "INTERNAL",
+            parsed.success ? parsed.data.error.message : "Terjadi kesalahan pada server",
+          ),
+        );
+        return;
+      }
+      try {
+        resolve(schema.parse(json));
+      } catch (err) {
+        reject(err);
+      }
+    };
+    xhr.send(body);
+  });
+}

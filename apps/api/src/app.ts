@@ -13,6 +13,7 @@ import { healthRoutes } from "./routes/health.js";
 import { layarRoutes } from "./routes/layar.js";
 import { manifestRoutes } from "./routes/manifest.js";
 import { mediaPublicRoutes } from "./routes/media.js";
+import { moodboardPublicRoutes } from "./routes/moodboard.js";
 import { panitiaPublicRoutes } from "./routes/panitia.js";
 import { publicRoutes } from "./routes/public.js";
 import { rundownPublicRoutes } from "./routes/rundown.js";
@@ -85,6 +86,7 @@ export function createApp(deps: AppDeps) {
     // Didaftarkan sebelum "/public" supaya tidak tertangkap rute tamu.
     .route("/public/tugas", panitiaPublicRoutes(deps))
     .route("/public/rundown", rundownPublicRoutes(deps))
+    .route("/public/moodboard", moodboardPublicRoutes(deps))
     .route("/public/vip", vipPublicRoutes(deps))
     .route("/public", publicRoutes(deps, invitation))
     .route("/device", deviceRoutes(deps))

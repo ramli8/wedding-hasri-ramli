@@ -14,6 +14,7 @@ import { homeRoutes } from "./home.js";
 import { invitationAdminRoutes } from "./invitation.js";
 import { layarAdminRoutes } from "./layar.js";
 import { mediaAdminRoutes } from "./media.js";
+import { moodboardAdminRoutes } from "./moodboard.js";
 import { panitiaAdminRoutes } from "./panitia.js";
 import { receivedGiftRoutes } from "./received-gifts.js";
 import { rundownAdminRoutes } from "./rundown.js";
@@ -52,6 +53,7 @@ export function adminRoutes(deps: AppDeps, onChange: () => void = () => {}) {
       .route("/seserahan", seserahanRoutes(deps))
       .route("/panitia", panitiaAdminRoutes(deps))
       .route("/rundown", rundownAdminRoutes(deps))
+      .route("/moodboard", moodboardAdminRoutes(deps))
       .route("/vip", vipAdminRoutes(deps))
       .route("/layar", layarAdminRoutes(deps))
       .route("/doorprize", doorprizeRoutes(deps))

@@ -7,7 +7,7 @@ import {
   type RsvpStatus,
   type TicketResponse,
 } from "@wedding/shared";
-import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import {
   events,
@@ -150,6 +150,9 @@ const toEntry = (row: typeof guestbook.$inferSelect): GuestbookEntry => ({
   createdAt: row.createdAt.toISOString(),
 });
 
+/** Batas balasan per ucapan: tanpa ini satu utas bisa membengkak dan memperberat setiap halaman. */
+export const MAX_REPLIES = 50;
+
 /** Ucapan utama terbaru dulu, masing-masing dengan balasan tamu (terlama dulu). */
 export async function listGuestbook(
   db: Db,
@@ -166,12 +169,23 @@ export async function listGuestbook(
     .limit(pageSize)
     .offset((page - 1) * pageSize);
   const ids = rows.map((r) => r.id);
+  // Paling banyak MAX_REPLIES balasan terbaru per ucapan, supaya ukuran respons tetap terbatas.
+  const ranked = db
+    .select({
+      ...getTableColumns(guestbook),
+      rn: sql<number>`row_number() over (partition by ${guestbook.parentId} order by ${guestbook.createdAt} desc, ${guestbook.id} desc)`.as(
+        "rn",
+      ),
+    })
+    .from(guestbook)
+    .where(and(inArray(guestbook.parentId, ids), eq(guestbook.isHidden, false)))
+    .as("ranked");
   const replies = ids.length
     ? await db
         .select()
-        .from(guestbook)
-        .where(and(inArray(guestbook.parentId, ids), eq(guestbook.isHidden, false)))
-        .orderBy(asc(guestbook.createdAt), asc(guestbook.id))
+        .from(ranked)
+        .where(lte(ranked.rn, MAX_REPLIES))
+        .orderBy(asc(ranked.createdAt), asc(ranked.id))
     : [];
   const items = rows.map((r) => ({
     ...toEntry(r),
@@ -202,6 +216,15 @@ export async function postGuestbook(
   const name = input.name ?? guest?.displayName;
   if (!name) throw new AppError(400, "VALIDATION_ERROR", "Nama wajib diisi");
   const parentId = input.parentId ? await replyRoot(db, input.parentId) : null;
+  if (parentId) {
+    const [row] = await db
+      .select({ n: count() })
+      .from(guestbook)
+      .where(and(eq(guestbook.parentId, parentId), eq(guestbook.isHidden, false)));
+    if ((row?.n ?? 0) >= MAX_REPLIES) {
+      throw new AppError(409, "CONFLICT", "Balasan untuk ucapan ini sudah penuh");
+    }
+  }
   const [row] = await db
     .insert(guestbook)
     .values({

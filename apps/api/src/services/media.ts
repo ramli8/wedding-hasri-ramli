@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   MAX_LARGE_SIDE,
@@ -15,7 +15,7 @@ import {
   type SiteIconName,
   THUMB_SIDE,
 } from "@wedding/shared";
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import sharp from "sharp";
 import type { Db } from "../db/client.js";
 import { media } from "../db/schema.js";
@@ -180,6 +180,31 @@ export async function isMediaReferenced(db: Db, id: string): Promise<boolean> {
   return false;
 }
 
+/**
+ * Id gambar yang barisnya baru saja terlihat ada, agar rute publik /media tidak bertanya ke database
+ * untuk setiap ubin galeri. Dihapus saat gambarnya dihapus; kedaluwarsa sendiri setelah 5 menit.
+ */
+const knownMedia = new Map<string, number>();
+const KNOWN_TTL_MS = 5 * 60 * 1000;
+const KNOWN_MAX = 10_000;
+
+/**
+ * Apakah gambar ini masih ada di database. Rute publik hanya menyajikan berkas yang punya baris:
+ * folder sisa (mis. dipulihkan dari cadangan setelah dihapus admin) tidak boleh tersaji lagi.
+ */
+export async function mediaExists(db: Db, id: string, now = Date.now()): Promise<boolean> {
+  const seen = knownMedia.get(id);
+  if (seen !== undefined && now - seen < KNOWN_TTL_MS) return true;
+  const [row] = await db.select({ id: media.id }).from(media).where(eq(media.id, id)).limit(1);
+  if (!row) {
+    knownMedia.delete(id);
+    return false;
+  }
+  if (knownMedia.size >= KNOWN_MAX) knownMedia.clear();
+  knownMedia.set(id, now);
+  return true;
+}
+
 /** Menghapus baris dan berkasnya. Menolak gambar yang masih dipakai bagian undangan. */
 export async function deleteMedia(db: Db, dir: string, id: string): Promise<void> {
   const [row] = await db.select({ id: media.id }).from(media).where(eq(media.id, id)).limit(1);
@@ -188,6 +213,7 @@ export async function deleteMedia(db: Db, dir: string, id: string): Promise<void
     throw new AppError(409, "CONFLICT", "Gambar masih dipakai di undangan. Lepaskan dulu.");
   }
   await db.delete(media).where(eq(media.id, id));
+  knownMedia.delete(id);
   await rm(join(dir, id), { recursive: true, force: true });
 }
 
@@ -228,7 +254,45 @@ export async function sweepOrphanMedia(db: Db, dir: string, now = Date.now()): P
     // Cek ulang per gambar: bisa saja baru dipakai di antara kueri di atas dan penghapusan.
     if (await isMediaReferenced(db, id)) continue;
     await db.delete(media).where(eq(media.id, id));
+    knownMedia.delete(id);
     await rm(join(dir, id), { recursive: true, force: true });
+    removed += 1;
+  }
+  return removed + (await sweepOrphanFolders(db, dir, now));
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Menghapus folder gambar di disk yang tidak punya baris di database (mis. ikut dipulihkan dari
+ * cadangan setelah gambarnya dihapus). Folder lain (mis. `voice/`) tidak disentuh, dan folder yang
+ * lebih muda dari ORPHAN_TTL_MS dibiarkan karena bisa jadi unggahan yang barisnya belum tersimpan.
+ */
+async function sweepOrphanFolders(db: Db, dir: string, now: number): Promise<number> {
+  let names: string[];
+  try {
+    names = (await readdir(dir, { withFileTypes: true }))
+      .filter((e) => e.isDirectory() && UUID_RE.test(e.name))
+      .map((e) => e.name);
+  } catch {
+    return 0;
+  }
+  if (names.length === 0) return 0;
+  const rows = await db.select({ id: media.id }).from(media).where(inArray(media.id, names));
+  const known = new Set(rows.map((r) => r.id));
+  let removed = 0;
+  for (const name of names) {
+    if (known.has(name)) continue;
+    try {
+      const info = await stat(join(dir, name));
+      if (now - info.mtimeMs < ORPHAN_TTL_MS) continue;
+    } catch {
+      continue;
+    }
+    // Cek ulang: baris bisa saja baru tersimpan di antara kueri di atas dan penghapusan.
+    const [row] = await db.select({ id: media.id }).from(media).where(eq(media.id, name)).limit(1);
+    if (row) continue;
+    await rm(join(dir, name), { recursive: true, force: true });
     removed += 1;
   }
   return removed;

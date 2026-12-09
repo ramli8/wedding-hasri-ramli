@@ -110,18 +110,37 @@ export async function buildSnapshot(
         .where(inArray(devices.id, deviceIds))
     : [];
 
-  const snapshotGuests: SnapshotGuest[] = guestRows.map(({ guest, invitedToEvent }) => ({
-    id: guest.id,
-    code: guest.code,
-    displayName: guest.displayName,
-    groupId: guest.groupId,
-    isRombongan: guest.isRombongan,
-    isVip: guest.isVip,
-    usherNote: guest.usherNote,
-    source: guest.source as SnapshotGuest["source"],
-    invited: invitedToEvent && guest.deletedAt === null,
-    rev: guest.rev,
-  }));
+  const snapshotGuests: SnapshotGuest[] = guestRows.map(({ guest, invitedToEvent }) => {
+    const invited = invitedToEvent && guest.deletedAt === null;
+    // Baris tak diundang/terhapus hanya dipakai perangkat untuk membuang id-nya. Jangan kirim kode
+    // (kredensial tamu) atau data lain milik tamu di luar acara ini.
+    if (!invited) {
+      return {
+        id: guest.id,
+        code: null,
+        displayName: "",
+        groupId: null,
+        isRombongan: false,
+        isVip: false,
+        usherNote: null,
+        source: guest.source as SnapshotGuest["source"],
+        invited: false,
+        rev: guest.rev,
+      };
+    }
+    return {
+      id: guest.id,
+      code: guest.code,
+      displayName: guest.displayName,
+      groupId: guest.groupId,
+      isRombongan: guest.isRombongan,
+      isVip: guest.isVip,
+      usherNote: guest.usherNote,
+      source: guest.source as SnapshotGuest["source"],
+      invited: true,
+      rev: guest.rev,
+    };
+  });
 
   return {
     serverTime: new Date().toISOString(),

@@ -20,6 +20,13 @@ export class FailureLimiter {
     }
   }
 
+  /** Batalkan satu catatan (mis. percobaan yang dicatat lebih dulu ternyata berhasil). */
+  forgive(key: string) {
+    const recent = this.recent(key);
+    recent.pop();
+    if (recent.length === 0) this.failures.delete(key);
+  }
+
   reset(key: string) {
     this.failures.delete(key);
   }

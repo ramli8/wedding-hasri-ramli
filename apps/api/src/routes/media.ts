@@ -14,6 +14,7 @@ import { validate } from "../http/validate.js";
 import {
   deleteMedia,
   listMedia,
+  mediaExists,
   readJpeg,
   readMediaFile,
   readOgImage,
@@ -73,9 +74,12 @@ const fileParam = z.object({
 });
 
 /** Menyajikan gambar tanpa login. Id acak dan tidak pernah berubah isinya, jadi boleh di-cache lama. */
-export function mediaPublicRoutes({ config }: AppDeps) {
+export function mediaPublicRoutes({ db, config }: AppDeps) {
   return new Hono<AppEnv>().get("/:id/:file", validate("param", fileParam), async (c) => {
     const { id, file } = c.req.valid("param");
+    // Hanya gambar yang masih ada di database: folder sisa gambar yang sudah dihapus tidak tersaji.
+    if (!(await mediaExists(db, id)))
+      throw new AppError(404, "NOT_FOUND", "Gambar tidak ditemukan");
     const jpeg = file === MEDIA_JPEG_FILE || file === MEDIA_OG_FILE || file === "large.jpg";
     const data =
       file === MEDIA_JPEG_FILE

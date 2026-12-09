@@ -33,15 +33,18 @@ export function authRoutes(deps: AppDeps) {
       if (ipLimiter.isBlocked(ip) || emailLimiter.isBlocked(email)) {
         throw new AppError(429, "RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi nanti.");
       }
+      // Hitung percobaan sebelum await: permintaan serentak harus ikut terhitung, kalau tidak
+      // semuanya melihat hitungan lama dan lolos dari batas. Dibatalkan bila ternyata berhasil.
+      ipLimiter.recordFailure(ip);
+      emailLimiter.recordFailure(email);
 
       const [admin] = await db.select().from(admins).where(eq(admins.email, email)).limit(1);
       const valid = await verifyPassword(admin?.passwordHash ?? null, password);
       if (!admin || !valid) {
-        ipLimiter.recordFailure(ip);
-        emailLimiter.recordFailure(email);
         throw new AppError(401, "INVALID_CREDENTIALS", "Email atau kata sandi salah");
       }
 
+      ipLimiter.forgive(ip);
       emailLimiter.reset(email);
       const session = await createSession(db, {
         adminId: admin.id,

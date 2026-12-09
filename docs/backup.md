@@ -73,28 +73,79 @@ cadangan (lebih aman; sisa foto lama tidak dipermasalahkan).
 
 ## 4. Memulihkan database
 
-Latih ini **sebelum** hari-H, ke database terpisah (staging), bukan saat darurat.
+Ada dua keadaan dengan perintah yang berbeda: **latihan** ke staging, dan **pemulihan sungguhan**
+ke produksi. Periksa nama project (`-p`) dan berkas env sebelum menekan Enter, karena
+`restore.sh` menimpa seluruh isi database tujuan (`pg_restore --clean`).
+
+Untuk kedua keadaan, ambil dulu dump dari mesin mana pun yang punya rclone dan akses R2:
 
 ```bash
-# 1. ambil dump (dari mesin mana pun yang punya rclone dan akses R2)
 rclone ls r2:hasri-ramli-backup/prod/db            # pilih yang terbaru
 rclone copy r2:hasri-ramli-backup/prod/db/db-<stempel>.dump ./
+```
 
-# 2. hentikan API agar tidak menulis selama pemulihan
+### 4a. Latihan (ke staging)
+
+Latih ini **sebelum** hari-H, bukan saat darurat. Semua perintah memakai `wedding-staging` dan
+`deploy/.env.staging`; produksi tidak disentuh.
+
+```bash
+# 1. hentikan API staging
+docker compose -p wedding-staging --env-file deploy/.env.staging -f deploy/stack.compose.yaml stop api
+
+# 2. pulihkan dump produksi ke database staging (POSTGRES_PASSWORD dari .env.staging)
+docker compose -p wedding-staging --env-file deploy/.env.staging -f deploy/stack.compose.yaml \
+  run --rm --no-deps -v "$PWD:/d:ro" --entrypoint /usr/local/bin/restore.sh \
+  backup /d/db-<stempel>.dump \
+  "postgres://wedding:<POSTGRES_PASSWORD staging>@postgres:5432/wedding"
+
+# 3. bersihkan kredensial produksi yang ikut terbawa SEBELUM API staging menyala
+docker compose -p wedding-staging --env-file deploy/.env.staging -f deploy/stack.compose.yaml \
+  exec -T postgres psql -U wedding -d wedding -v ON_ERROR_STOP=1 <<'SQL'
+DELETE FROM admin_sessions;
+UPDATE devices SET status = 'revoked' WHERE status <> 'revoked';
+UPDATE panitia_members SET token = replace(gen_random_uuid()::text, '-', '');
+UPDATE rundown_config SET token = replace(gen_random_uuid()::text, '-', '');
+UPDATE vip_config SET token = replace(gen_random_uuid()::text, '-', '');
+UPDATE moodboard_config SET token = replace(gen_random_uuid()::text, '-', '');
+SQL
+
+# 4. nyalakan API staging dan periksa jumlah tamu di halaman Beranda
+docker compose -p wedding-staging --env-file deploy/.env.staging -f deploy/stack.compose.yaml start api
+
+# 5. setelah selesai, hapus data produksi dari staging (database dan foto staging ikut terhapus)
+docker compose -p wedding-staging --env-file deploy/.env.staging -f deploy/stack.compose.yaml down -v
+```
+
+Langkah 3 wajib dijalankan. Tanpa langkah ini, sesi admin, perangkat yang masih aktif, dan tautan
+rahasia (`/tugas`, `/rundown`, `/vip`, `/moodboard`) dari produksi ikut berlaku di domain
+staging. Akun admin tetap ada dengan kata sandi yang sama seperti di produksi. Staging bisa
+dibuka publik dan sekarang berisi data tamu asli (nama, HP, kode), jadi jangan biarkan menyala
+lebih lama dari yang diperlukan. Langkah 5 menghapus data tersebut.
+
+### 4b. Pemulihan sungguhan (ke produksi)
+
+Hanya bila database produksi rusak atau hilang.
+
+```bash
+# 1. hentikan API agar tidak menulis selama pemulihan
 docker compose -p wedding-prod --env-file deploy/.env.prod -f deploy/stack.compose.yaml stop api
 
-# 3. pulihkan (menimpa isi database)
+# 2. pulihkan (menimpa isi database produksi)
 docker compose -p wedding-prod --env-file deploy/.env.prod -f deploy/stack.compose.yaml \
   run --rm --no-deps -v "$PWD:/d:ro" --entrypoint /usr/local/bin/restore.sh \
   backup /d/db-<stempel>.dump \
-  "postgres://wedding:<POSTGRES_PASSWORD>@postgres:5432/wedding"
+  "postgres://wedding:<POSTGRES_PASSWORD prod>@postgres:5432/wedding"
 
-# 4. nyalakan lagi
+# 3. nyalakan lagi
 docker compose -p wedding-prod --env-file deploy/.env.prod -f deploy/stack.compose.yaml start api
 ```
 
-Migrasi yang belum ada di dump dijalankan otomatis saat API menyala. Periksa jumlah tamu di
-halaman Beranda setelah pulih.
+Migrasi yang belum ada di dump dijalankan otomatis saat API menyala. Setelah pulih:
+
+- Periksa jumlah tamu di halaman Beranda.
+- Buka menu Perangkat. Perangkat yang dicabut **setelah** waktu dump aktif lagi: cabut ulang.
+- Foto booth yang dihapus setelah waktu dump tercatat lagi sebagai ada: hapus ulang dari admin.
 
 ## 5. Memulihkan foto
 

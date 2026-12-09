@@ -30,3 +30,6 @@ e2e/out/
 # Foto acuan gaya dan foto contoh halaman undangan (foto pasangan lain, bukan untuk dibagikan)
 reference-foto/
 apps/web/src/assets/contoh/
+
+# Cache dan catatan lokal tool desain Impeccable
+.impeccable/

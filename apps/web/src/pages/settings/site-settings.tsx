@@ -6,6 +6,7 @@ import {
   type MediaRef,
   ogSize,
   renderSeoText,
+  SEO_DESCRIPTION_MAX,
   SEO_TITLE_MAX,
   SEO_VARIABLES,
   type Seo,
@@ -44,7 +45,12 @@ const CARD_SPECS = [
 ] as const;
 
 /** Kartu tautan seperti di WhatsApp; gambar dipotong tengah persis seperti di server (ogSize). */
-function LinkCard(props: { title: string; image: MediaRef | null; host: string }) {
+function LinkCard(props: {
+  title: string;
+  description: string | null;
+  image: MediaRef | null;
+  host: string;
+}) {
   const size = props.image ? ogSize(props.image.width, props.image.height) : null;
   return (
     <div className="overflow-hidden rounded-lg bg-[#d9fdd3] p-1 text-[#111b21] shadow-sm">
@@ -63,6 +69,9 @@ function LinkCard(props: { title: string; image: MediaRef | null; host: string }
         )}
         <div className="grid gap-0.5 px-2.5 py-2">
           <p className="line-clamp-2 text-[13px] leading-snug font-semibold">{props.title}</p>
+          {props.description && (
+            <p className="line-clamp-2 text-xs leading-snug text-black/60">{props.description}</p>
+          )}
           <p className="text-xs text-black/50">{props.host}</p>
         </div>
       </div>
@@ -105,6 +114,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
   const [logo, setLogo] = useState<MediaRef | null>(seo.logo);
   const [image, setImage] = useState<MediaRef | null>(seo.image);
   const [title, setTitle] = useState(seo.title);
+  const [description, setDescription] = useState(seo.description);
   const [submitted, setSubmitted] = useState(false);
 
   // Variabel disisipkan di posisi kursor terakhir pada kolom judul.
@@ -131,8 +141,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
       });
       return adminApi.seo.save({
         title,
-        // Isi pesan diatur di Pesan WhatsApp; kartu link cukup gambar, judul, dan alamat.
-        description: "",
+        description,
         imageMediaId: image?.id ?? null,
         logoMediaId: logo?.id ?? null,
       });
@@ -237,6 +246,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
           <div className="ms-auto max-w-80">
             <LinkCard
               title={renderSeoText(title.trim() || DEFAULT_SEO_TITLE, values)}
+              description={description.trim() ? renderSeoText(description.trim(), values) : null}
               image={image}
               host={hostOf(publicBaseUrl)}
             />
@@ -257,6 +267,17 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
           )}
         </Field>
         <VariableChips variables={SEO_VARIABLES} onInsert={insertVariable} />
+        <Field label={`Deskripsi (${description.length}/${SEO_DESCRIPTION_MAX})`}>
+          {(id) => (
+            <Input
+              id={id}
+              maxLength={SEO_DESCRIPTION_MAX}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className={INPUT}
+            />
+          )}
+        </Field>
       </section>
 
       {save.error && <Alert tone="error">{save.error.message}</Alert>}

@@ -24,11 +24,20 @@ export function deviceRoutes({ db, config }: AppDeps) {
         throw new AppError(429, "RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi nanti.");
       }
       const { code, kind } = c.req.valid("json");
-      const result = await pairDevice(db, code, kind);
+      // Hitung percobaan sebelum await agar permintaan serentak ikut terhitung; dibatalkan bila
+      // kodenya ternyata ada (berhasil, atau 409 karena sudah dipakai / jenisnya lain).
+      limiter.recordFailure(ip);
+      let result: Awaited<ReturnType<typeof pairDevice>>;
+      try {
+        result = await pairDevice(db, code, kind);
+      } catch (err) {
+        if (err instanceof AppError && err.status === 409) limiter.forgive(ip);
+        throw err;
+      }
       if (!result) {
-        limiter.recordFailure(ip);
         throw new AppError(401, "UNAUTHENTICATED", "Kode pairing salah atau sudah dipakai");
       }
+      limiter.forgive(ip);
       return c.json(result);
     },
   );

@@ -425,6 +425,28 @@ describe("regresi temuan audit", () => {
     for (let i = 0; i < 25; i++) expect((await login(app)).cookie).toBeTruthy();
   });
 
+  it("pairing serentak dengan kode salah tetap dibatasi 10 per IP", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 15 }, () =>
+        app.request("/api/v1/device/pair", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            [SYNC_VERSION_HEADER]: String(SYNC_PROTOCOL_VERSION),
+          },
+          body: JSON.stringify({ code: "ZZZZ-ZZZZ" }),
+        }),
+      ),
+    );
+    const statuses = results.map((r) => r.status);
+    expect(tally(statuses, 401)).toBeLessThanOrEqual(10);
+    expect(tally(statuses, 429)).toBeGreaterThanOrEqual(5);
+  });
+
+  it("pairing yang berhasil tidak menghabiskan jatah IP", async () => {
+    for (let i = 0; i < 12; i++) expect((await pair("booth")).token).toBeTruthy();
+  });
+
   it("snapshot delta tidak memuat kode tamu yang tidak diundang ke acara check-in", async () => {
     const ev = await api.post("/events", {
       slug: "resepsi",

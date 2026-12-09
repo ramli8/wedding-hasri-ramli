@@ -943,6 +943,8 @@ describe("ekspor dan template CSV", () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = new TextDecoder().decode(bytes);
     expect(text.startsWith("kode,nama_undangan")).toBe(true);
+    // Pihak dan balas kondangan: kolom informasi, diabaikan saat impor.
+    expect(text.split(/\r?\n/)[0]).toContain("kelompok,pihak,rombongan,balas_kondangan,");
     expect(text).toContain(`https://nikah.example/u/${guest.code}`);
     expect(text).toContain("Keluarga");
     // Kolom acara (informasi saja) memakai nama acara, bukan kode singkat.

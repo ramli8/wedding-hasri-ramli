@@ -296,6 +296,7 @@ const EXPORT_COLUMNS = [
   "kelompok",
   "pihak",
   "rombongan",
+  "balas_kondangan",
   "catatan_penjaga",
   "acara",
   "link",
@@ -356,6 +357,8 @@ async function exportRecords(db: Db) {
     kelompok: g.groupId ? (groupName.get(g.groupId) ?? "") : "",
     pihak: g.groupId ? (groupSide.get(g.groupId) ?? "") : "",
     rombongan: g.isRombongan ? "ya" : "tidak",
+    // Informasi saja; impor mengabaikan kolom ini.
+    balas_kondangan: g.isBalasKondangan ? "ya" : "tidak",
     catatan_penjaga: g.usherNote ?? "",
     acara: invitations
       .filter((i) => i.guestId === g.id)

@@ -93,6 +93,40 @@ describe("beranda admin", () => {
     expect((await home()).coupleFilled).toBe(true);
   });
 
+  it("merangkum tamu per pihak kelompok", async () => {
+    const event = (
+      await read<{ event: { id: string } }>(
+        await api.post("/events", {
+          slug: "resepsi",
+          name: "Resepsi",
+          startsAt: "2027-05-21T03:00:00Z",
+          checkinEnabled: true,
+          hasRsvp: true,
+        }),
+      )
+    ).event;
+    const group = async (name: string, side: string) =>
+      (
+        await read<{ group: { id: string } }>(
+          await api.post("/groups", { name, side, eventIds: [event.id] }),
+        )
+      ).group;
+    const hasri = await group("Teman Hasri", "bride");
+    const ramli = await group("Teman Ramli", "groom");
+    let n = 0;
+    const guest = (groupId: string) =>
+      api.post("/guests", { displayName: `Tamu ${++n}`, phone: `0812-3456-78${10 + n}`, groupId });
+    await guest(hasri.id);
+    await guest(hasri.id);
+    await guest(ramli.id);
+
+    // Tanpa kelompok "bersama", baris Bersama tidak ada.
+    expect((await home()).sides).toEqual([
+      { side: "bride", guests: 2, rsvpHadir: 0, arrived: 0 },
+      { side: "groom", guests: 1, rsvpHadir: 0, arrived: 0 },
+    ]);
+  });
+
   it("tamu yang dihapus tidak dihitung, dan memerlukan login", async () => {
     const guest = (
       await read<{ guest: { id: string } }>(

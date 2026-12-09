@@ -1,4 +1,4 @@
-import type { Group, GroupData } from "@wedding/shared";
+import { type Group, type GroupData, groupSideSchema } from "@wedding/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { isForeignKeyViolation, isUniqueViolation } from "../db/errors.js";
@@ -37,6 +37,7 @@ async function withSessions(
       id: group.id,
       name: group.name,
       isVip: group.isVip,
+      side: groupSideSchema.parse(group.side),
       guestCount,
       eventIds: invited.filter((e) => e.groupId === group.id).map((e) => e.eventId),
       sessions: sessions
@@ -142,6 +143,7 @@ export async function createGroup(db: Db, input: GroupData): Promise<Group> {
         .values({
           name: input.name,
           isVip: input.isVip,
+          side: input.side,
         })
         .returning({ id: guestGroups.id });
       if (!row) throw new Error("Gagal membuat kelompok");
@@ -165,6 +167,7 @@ export async function updateGroup(db: Db, id: string, input: GroupData): Promise
         .set({
           name: input.name,
           isVip: input.isVip,
+          side: input.side,
         })
         .where(eq(guestGroups.id, id))
         .returning({ id: guestGroups.id });

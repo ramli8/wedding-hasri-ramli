@@ -1,11 +1,17 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { type Event, formatSessionTime, type Group } from "@wedding/shared";
-import { Clock, Plus, SquarePen, Star, Trash2, Users } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  type Event,
+  formatSessionTime,
+  GROUP_SIDES,
+  type Group,
+  type GroupSide,
+} from "@wedding/shared";
+import { Plus, SquarePen, Star, Trash2, Users } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
-import { Button, buttonVariants } from "@/components/kit/button";
+import { Button } from "@/components/kit/button";
 import { Checkbox } from "@/components/kit/checkbox";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
@@ -13,13 +19,11 @@ import { SwitchRow } from "@/components/kit/form-rows";
 import { EmptyState, FormFooter } from "@/components/kit/invitation-kit";
 import { Select } from "@/components/kit/select";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import { isoToWibDate, isoToWibTime, wibTimeToIso } from "../lib/datetime.js";
-import { eventsQuery, groupsQuery, useRefresh } from "../lib/queries.js";
+import { eventsQuery, groupsQuery, useRefresh, useSideLabels } from "../lib/queries.js";
 
 type Editing = { kind: "new" } | { kind: "edit"; group: Group } | null;
 
@@ -125,10 +129,10 @@ function EventRow({
 }
 
 /**
- * Kartu satu kelompok: warna dan nama, jumlah tamu, lalu acara yang diundang beserta jam datangnya.
- * Bentuknya sejalan dengan kartu di menu Acara.
+ * Satu baris kelompok di kolom pihaknya: nama (+ bintang VIP), lalu jumlah tamu dan acara yang
+ * diundang. Jam hanya ditulis bila bukan jam bebas. Ketuk baris untuk mengubah.
  */
-function GroupCard({
+function GroupRow({
   group,
   events,
   onEdit,
@@ -139,96 +143,85 @@ function GroupCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const navigate = useNavigate();
   // Urut seperti daftar acara; acara yang tidak diundang tidak ditampilkan.
-  const invited = events.filter((e) => group.eventIds.includes(e.id));
-  const action = buttonVariants({ variant: "outline", size: "sm" });
+  const invited = events
+    .filter((e) => group.eventIds.includes(e.id))
+    .map((event) => {
+      const session = group.sessions.find((s) => s.eventId === event.id);
+      return session
+        ? `${event.name} ${formatSessionTime(session.startsAt, session.endsAt).replace(" WIB", "")}`
+        : event.name;
+    });
   return (
-    <Card className="gap-4 py-4">
-      <div className="flex items-start gap-3 px-4">
-        <span
-          aria-hidden
-          className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted text-lg font-semibold"
-        >
-          {group.name.trim().charAt(0).toUpperCase()}
+    <li className="flex items-center gap-2 py-1 pe-2 ps-1">
+      <button
+        type="button"
+        onClick={onEdit}
+        aria-label={`Ubah ${group.name}`}
+        className="grid min-h-11 min-w-0 flex-1 gap-0.5 rounded-md px-3 py-2 text-start transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate font-medium">{group.name}</span>
+          {group.isVip && (
+            <Star className="size-3.5 shrink-0 fill-current text-amber-500" aria-label="VIP" />
+          )}
         </span>
-        <button
-          type="button"
-          onClick={onEdit}
-          className="grid min-w-0 flex-1 gap-1 text-start"
-          aria-label={`Ubah ${group.name}`}
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-base font-semibold">{group.name}</span>
-            {group.isVip && (
-              <Badge>
-                <Star aria-hidden />
-                VIP
-              </Badge>
+        <span className="truncate text-sm text-muted-foreground tabular-nums">
+          {group.guestCount} tamu ·{" "}
+          {invited.length ? invited.join(", ") : "belum diundang ke acara"}
+        </span>
+      </button>
+      <DataTableRowActions
+        actions={[
+          {
+            label: "Lihat tamu",
+            icon: <Users />,
+            onSelect: () => void navigate({ to: "/admin/tamu", search: { kelompok: group.id } }),
+          },
+          { label: "Ubah", icon: <SquarePen />, onSelect: onEdit },
+          "separator",
+          { label: "Hapus", icon: <Trash2 />, destructive: true, onSelect: onDelete },
+        ]}
+      />
+    </li>
+  );
+}
+
+/** Pilihan pihak: tiga tombol berdampingan, gaya sama dengan Jam bebas / Jam tertentu. */
+function SidePicker({
+  value,
+  onChange,
+}: {
+  value: GroupSide;
+  onChange: (side: GroupSide) => void;
+}) {
+  const labels = useSideLabels();
+  return (
+    <div className="grid gap-2">
+      <span className="text-sm font-medium">Pihak</span>
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:grid-cols-5">
+        {GROUP_SIDES.map((side) => (
+          <button
+            key={side}
+            type="button"
+            aria-pressed={value === side}
+            onClick={() => onChange(side)}
+            className={cn(
+              "min-h-11 flex-1 rounded-md px-3 text-sm font-medium transition-colors md:min-h-9",
+              value === side ? "bg-background shadow-sm" : "text-muted-foreground",
             )}
-          </span>
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Users className="size-3.5 shrink-0" aria-hidden />
-            {group.guestCount} tamu
-          </span>
-        </button>
-        <DataTableRowActions
-          actions={[
-            { label: "Ubah", icon: <SquarePen />, onSelect: onEdit },
-            "separator",
-            { label: "Hapus", icon: <Trash2 />, destructive: true, onSelect: onDelete },
-          ]}
-        />
+          >
+            {labels[side]}
+          </button>
+        ))}
       </div>
-
-      <ul className="grid gap-2 px-4">
-        {invited.length === 0 ? (
-          <li className="text-sm text-muted-foreground">Belum diundang ke acara apa pun.</li>
-        ) : (
-          invited.map((event) => {
-            const session = group.sessions.find((s) => s.eventId === event.id);
-            return (
-              <li
-                key={event.id}
-                className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-sm"
-              >
-                <span className="truncate font-medium">{event.name}</span>
-                <span
-                  className={cn(
-                    "flex shrink-0 items-center gap-1.5",
-                    !session && "text-muted-foreground",
-                  )}
-                >
-                  <Clock className="size-3.5" aria-hidden />
-                  {session
-                    ? formatSessionTime(session.startsAt, session.endsAt).replace(" WIB", "")
-                    : "Jam bebas"}
-                </span>
-              </li>
-            );
-          })
-        )}
-      </ul>
-
-      <div className="mt-auto grid grid-cols-2 gap-2 border-t px-4 pt-4">
-        <Link
-          to="/admin/tamu"
-          search={{ kelompok: group.id }}
-          className={action}
-          data-slot="button"
-        >
-          <Users aria-hidden />
-          Lihat tamu
-        </Link>
-        <Button variant="outline" size="sm" onClick={onEdit}>
-          <SquarePen aria-hidden />
-          Ubah
-        </Button>
-      </div>
-    </Card>
+    </div>
   );
 }
 
 export function GroupsPage() {
+  const labels = useSideLabels();
   const groups = useQuery(groupsQuery);
   const events = useQuery(eventsQuery);
   const [editing, setEditing] = useState<Editing>(null);
@@ -238,7 +231,7 @@ export function GroupsPage() {
     <>
       <PageHeader
         title="Kelompok tamu"
-        description="Kelompok menentukan warna, penanda VIP, acara yang diundang, dan jam datang."
+        description="Kelompok menentukan pihak, penanda VIP, acara yang diundang, dan jam datang."
         // Saat masih kosong, tombolnya cukup satu: yang ada di kotak "Belum ada kelompok".
         actions={
           groups.isSuccess && groups.data.length > 0 ? (
@@ -255,21 +248,45 @@ export function GroupsPage() {
         <EmptyState
           icon={Users}
           title="Belum ada kelompok"
-          description="Misalnya Keluarga, Teman Kuliah, atau Tim Klub. Kelompok memberi warna, penanda VIP, acara yang diundang, dan jam datang."
+          description="Misalnya Keluarga, Teman Kuliah, atau Tim Klub. Kelompok menentukan pihak, penanda VIP, acara yang diundang, dan jam datang."
           addLabel="Tambah kelompok pertama"
           onAdd={() => setEditing({ kind: "new" })}
         />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {(groups.data ?? []).map((group) => (
-            <GroupCard
-              key={group.id}
-              group={group}
-              events={events.data ?? []}
-              onEdit={() => setEditing({ kind: "edit", group })}
-              onDelete={() => setDeleting(group)}
-            />
-          ))}
+        // Satu kolom per pihak (berdampingan di layar lebar, bertumpuk di HP). Kolom kosong tetap
+        // tampil agar letak tiap pihak selalu sama.
+        <div className="grid items-start gap-6 lg:grid-cols-3 lg:gap-4">
+          {GROUP_SIDES.map((side) => {
+            const list = (groups.data ?? []).filter((g) => g.side === side);
+            const guestTotal = list.reduce((sum, g) => sum + g.guestCount, 0);
+            return (
+              <section key={side} className="flex flex-col gap-2" aria-label={labels[side]}>
+                <h2 className="flex items-baseline justify-between gap-2 px-1">
+                  <span className="text-base font-semibold">{labels[side]}</span>
+                  <span className="text-sm text-muted-foreground tabular-nums">
+                    {list.length} kelompok · {guestTotal} tamu
+                  </span>
+                </h2>
+                {list.length === 0 ? (
+                  <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+                    Belum ada kelompok
+                  </p>
+                ) : (
+                  <ul className="divide-y rounded-xl border bg-card">
+                    {list.map((group) => (
+                      <GroupRow
+                        key={group.id}
+                        group={group}
+                        events={events.data ?? []}
+                        onEdit={() => setEditing({ kind: "edit", group })}
+                        onDelete={() => setDeleting(group)}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -308,6 +325,7 @@ function GroupForm({
   const refresh = useRefresh();
   const [name, setName] = useState(group?.name ?? "");
   const [isVip, setIsVip] = useState(group?.isVip ?? false);
+  const [side, setSide] = useState<GroupSide>(group?.side ?? "both");
   // Kelompok baru belum diundang ke acara apa pun; admin mencentang acara yang diundang.
   const [eventIds, setEventIds] = useState<string[]>(() => group?.eventIds ?? []);
   const setInvited = (eventId: string, invited: boolean) => {
@@ -344,6 +362,7 @@ function GroupForm({
       const input = {
         name,
         isVip,
+        side,
         eventIds,
         sessions: Object.entries(sessions).flatMap(([eventId, range]) => {
           const date = isoToWibDate(events.find((e) => e.id === eventId)?.startsAt);
@@ -403,6 +422,7 @@ function GroupForm({
             />
           )}
         </Field>
+        <SidePicker value={side} onChange={setSide} />
       </div>
       <SwitchRow
         title="VIP"

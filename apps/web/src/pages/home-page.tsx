@@ -19,7 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { cn } from "@/lib/utils";
 import { formatRupiah } from "../lib/format.js";
 import { useGuideSteps } from "../lib/guide.js";
-import { homeQuery } from "../lib/queries.js";
+import { homeQuery, useSideLabels } from "../lib/queries.js";
 
 const WIB_OFFSET_MS = 7 * 3600_000;
 const wibDay = (ms: number) => Math.floor((ms + WIB_OFFSET_MS) / 86_400_000);
@@ -182,6 +182,39 @@ function Section({
 /** Persentase aman dari pembagian nol. */
 const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
 
+/**
+ * Rekap per pihak (Hasri / Ramli / Bersama). Tidak tampil selama belum ada kelompok yang diberi
+ * pihak mempelai.
+ */
+function SidesBreakdown({ sides }: { sides: HomeResponse["sides"] }) {
+  const labels = useSideLabels();
+  if (!sides.some((s) => s.side !== "both")) return null;
+  return (
+    <Link
+      to="/admin/kelompok"
+      className="-mx-3 flex flex-col gap-1.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent/60"
+    >
+      <span className="text-sm text-muted-foreground">Per pihak</span>
+      <ul className="grid gap-1 text-sm">
+        {sides.map((s) => (
+          <li key={s.side} className="flex items-baseline justify-between gap-3">
+            <span className="font-medium">{labels[s.side]}</span>
+            <span className="text-end text-muted-foreground tabular-nums">
+              {[
+                `${s.guests} tamu`,
+                s.rsvpHadir !== null && `${s.rsvpHadir} RSVP hadir`,
+                s.arrived !== null && `${s.arrived} datang`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Link>
+  );
+}
+
 function GuestsSection({ data }: { data: HomeResponse }) {
   return (
     <Section title="Tamu & RSVP" icon={Users}>
@@ -192,6 +225,7 @@ function GuestsSection({ data }: { data: HomeResponse }) {
         progress={ratio(data.guests.total - data.guests.neverSent, data.guests.total)}
         to="/admin/tamu"
       />
+      <SidesBreakdown sides={data.sides} />
       {data.rsvp ? (
         <Metric
           label="RSVP hadir"

@@ -5,6 +5,7 @@ import { buildTasks, daysUntil, phaseOf } from "../pages/home-page.js";
 const base: HomeResponse = {
   eventDate: "2027-05-21T03:00:00.000Z",
   guests: { total: 10, neverSent: 0 },
+  sides: [],
   rsvp: null,
   checkin: null,
   vendors: {

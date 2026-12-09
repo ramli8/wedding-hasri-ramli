@@ -1,17 +1,17 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type Event, type Group, type Guest, guestInputSchema } from "@wedding/shared";
+import { type Event, GROUP_SIDES, type Group, type Guest, guestInputSchema } from "@wedding/shared";
 import { CalendarDays, TriangleAlert } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/kit/alert";
+import { Combobox } from "@/components/kit/combobox";
 import { Dialog } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FormSection, SwitchRow } from "@/components/kit/form-rows";
 import { FormFooter } from "@/components/kit/invitation-kit";
-import { Select } from "@/components/kit/select";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "../../lib/admin-api.js";
-import { useRefresh } from "../../lib/queries.js";
+import { useRefresh, useSideLabels } from "../../lib/queries.js";
 
 export type GuestEditing = { kind: "new" } | { kind: "edit"; guest: Guest } | null;
 
@@ -45,20 +45,16 @@ export function GuestFormDialog({ editing, groups, events, onClose }: Props) {
 type FieldName = "displayName" | "phone" | "instagram" | "groupId";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
-/** Aturan dari server ("Isi nomor HP atau Instagram") ditulis lebih jelas untuk admin. */
-const EITHER_CONTACT = "Isi salah satu: nomor HP atau Instagram.";
-
 /** Pesan galat server yang dikenali dipetakan ke kolomnya, supaya tampil tepat di bawah isian. */
 function fieldOfMessage(message: string): FieldName | null {
   if (message.startsWith("Nama undangan")) return "displayName";
   if (message === "Pilih kelompok" || message === "Kelompok tidak ditemukan") return "groupId";
   if (message.startsWith("Username Instagram")) return "instagram";
-  if (message.startsWith("Nomor HP") || message === "Isi nomor HP atau Instagram") return "phone";
+  if (message.startsWith("Nomor HP")) return "phone";
   return null;
 }
 
 function friendly(message: string) {
-  if (message === "Isi nomor HP atau Instagram") return EITHER_CONTACT;
   // Bedakan dari teks "Pilih kelompok" di dalam kolomnya sendiri.
   if (message === "Pilih kelompok") return "Kelompok wajib dipilih.";
   return message;
@@ -110,6 +106,7 @@ function GuestForm({
   events: Event[];
   onDone: () => void;
 }) {
+  const sideLabels = useSideLabels();
   const refresh = useRefresh();
   const nameRef = useRef<HTMLInputElement>(null);
   const [displayName, setDisplayName] = useState(guest?.displayName ?? "");
@@ -118,6 +115,7 @@ function GuestForm({
   const [groupId, setGroupId] = useState(guest?.groupId ?? "");
   const [isRombongan, setIsRombongan] = useState(guest?.isRombongan ?? false);
   const [isVip, setIsVip] = useState(guest?.isVip ?? false);
+  const [isBalasKondangan, setIsBalasKondangan] = useState(guest?.isBalasKondangan ?? false);
   const [usherNote, setUsherNote] = useState(guest?.usherNote ?? "");
   const [errors, setErrors] = useState<FieldErrors>({});
   // Acara yang diundang selalu mengikuti kelompok; di sini hanya ditampilkan.
@@ -136,6 +134,7 @@ function GuestForm({
     groupId,
     isRombongan,
     isVip,
+    isBalasKondangan,
     usherNote,
   });
 
@@ -188,7 +187,7 @@ function GuestForm({
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
       <FormSection
         title="Identitas"
-        description="Nama seperti yang akan tertulis di pesan undangan. Isi salah satu: nomor HP atau Instagram."
+        description="Nama seperti yang akan tertulis di pesan undangan."
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -237,11 +236,7 @@ function GuestForm({
             <DuplicateWarning label="Nomor ini" names={phoneDuplicates.map((g) => g.displayName)} />
           </div>
           <div className="grid content-start gap-2">
-            <Field
-              label="Instagram"
-              hint="Isi bila tidak ada nomor HP. Tanpa @."
-              error={errors.instagram}
-            >
+            <Field label="Instagram" hint="Tanpa @." error={errors.instagram}>
               {(id) => (
                 <Input
                   id={id}
@@ -252,8 +247,6 @@ function GuestForm({
                   onChange={(e) => {
                     setInstagram(e.target.value);
                     clearError("instagram");
-                    // Aturan "salah satu" juga terpenuhi dari kolom ini.
-                    if (errors.phone === EITHER_CONTACT) clearError("phone");
                   }}
                 />
               )}
@@ -278,24 +271,23 @@ function GuestForm({
         ) : (
           <Field label="Kelompok" required error={errors.groupId}>
             {(id) => (
-              <Select
+              <Combobox
                 id={id}
                 value={groupId}
-                aria-invalid={!!errors.groupId}
-                onChange={(e) => {
-                  setGroupId(e.target.value);
+                invalid={!!errors.groupId}
+                placeholder="Pilih kelompok"
+                searchPlaceholder="Cari kelompok…"
+                onChange={(next) => {
+                  setGroupId(next);
                   clearError("groupId");
                 }}
-              >
-                <option value="" disabled>
-                  Pilih kelompok
-                </option>
-                {groups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-              </Select>
+                groups={GROUP_SIDES.map((side) => ({
+                  label: sideLabels[side],
+                  options: groups
+                    .filter((g) => g.side === side)
+                    .map((g) => ({ value: g.id, label: g.name })),
+                }))}
+              />
             )}
           </Field>
         )}
@@ -320,6 +312,12 @@ function GuestForm({
           description="Keluarga mendapat kabar saat tamu ini datang (Kabar VIP)."
           checked={isVip}
           onCheckedChange={setIsVip}
+        />
+        <SwitchRow
+          title="Balas kondangan"
+          description="Kita pernah datang ke pernikahannya."
+          checked={isBalasKondangan}
+          onCheckedChange={setIsBalasKondangan}
         />
       </FormSection>
 

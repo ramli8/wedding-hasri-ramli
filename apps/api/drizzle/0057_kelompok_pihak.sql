@@ -1,0 +1,1 @@
+ALTER TABLE "guest_groups" ADD COLUMN "side" text DEFAULT 'both' NOT NULL;

@@ -477,8 +477,12 @@ describe("tamu: membuat dan validasi", () => {
     expect(guest).toMatchObject({ phone: null, instagram: "sari.rahma" });
   });
 
+  it("menerima tamu tanpa HP dan Instagram (kontaknya belum diketahui)", async () => {
+    const guest = await makeGuest({ displayName: "Pak RT", phone: "", instagram: "" });
+    expect(guest).toMatchObject({ phone: null, instagram: null, isBalasKondangan: false });
+  });
+
   it.each([
-    ["tanpa HP dan Instagram", { phone: "", instagram: "" }, "Isi nomor HP atau Instagram"],
     ["HP tidak valid", { phone: "123" }, "Nomor HP tidak valid"],
     [
       "Instagram tidak valid",
@@ -554,10 +558,38 @@ describe("tamu: daftar dan filter", () => {
     expect(await names(`?eventId=${e2.id}`)).toEqual(["Bravo"]);
     expect(await names("?onlyInstagram=true")).toEqual(["Bravo"]);
     expect(await names("?rombongan=true")).toEqual(["Charlie"]);
+    await makeGuest({ displayName: "Delta", phone: "", instagram: "", isBalasKondangan: true });
+    expect(await names("?noContact=true")).toEqual(["Delta"]);
+    expect(await names("?balasKondangan=true")).toEqual(["Delta"]);
 
     await api.post(`/guests/${alpha.id}/sent`, { eventId: e1.id, via: "whatsapp" });
     expect(await names(`?eventId=${e1.id}&sent=sent`)).toEqual(["Alpha"]);
     expect(await names(`?eventId=${e1.id}&sent=unsent`)).toEqual(["Bravo"]);
+  });
+
+  it("menyimpan pihak kelompok dan memfilter tamu menurut pihak", async () => {
+    const hasri = await makeGroup({ name: "Teman Kuliah Hasri", side: "bride" });
+    const ramli = await makeGroup({ name: "Teman Kuliah Ramli", side: "groom" });
+    const keluarga = await makeGroup({ name: "Tetangga" });
+    expect([hasri.side, ramli.side, keluarga.side]).toEqual(["bride", "groom", "both"]);
+
+    await makeGuest({ displayName: "Alpha", groupId: hasri.id });
+    await makeGuest({ displayName: "Bravo", phone: "0813-0000-1111", groupId: ramli.id });
+    await makeGuest({ displayName: "Charlie", phone: "0813-0000-2222", groupId: keluarga.id });
+    const names = async (query: string) =>
+      (await listGuests(query)).items.map((g) => g.displayName);
+    expect(await names("?side=bride")).toEqual(["Alpha"]);
+    expect(await names("?side=groom")).toEqual(["Bravo"]);
+    expect(await names("?side=both")).toEqual(["Charlie"]);
+    expect((await api.get("/guests?side=lain")).status).toBe(400);
+    const ayah = await makeGroup({ name: "Rekan Kerja Ayah", side: "father" });
+    await makeGuest({ displayName: "Delta", phone: "0813-0000-3333", groupId: ayah.id });
+    expect(await names("?side=father")).toEqual(["Delta"]);
+    expect(await names("?side=mother")).toEqual([]);
+
+    const moved = await api.put(`/groups/${keluarga.id}`, { name: "Tetangga", side: "groom" });
+    expect((await read<{ group: Group }>(moved)).group.side).toBe("groom");
+    expect(await names("?side=groom")).toEqual(["Bravo", "Charlie"]);
   });
 
   it("membagi halaman dan melaporkan total", async () => {
@@ -766,7 +798,8 @@ describe("impor CSV", () => {
     expect(byLine.get(4)?.status).toBe("duplicate");
     expect(byLine.get(4)?.messages.join(" ")).toContain("baris 2");
     expect(byLine.get(5)?.messages.join(" ")).toContain("Nama undangan wajib diisi");
-    expect(byLine.get(6)?.messages.join(" ")).toContain("Isi nomor HP atau Instagram");
+    // Tanpa kontak boleh; baris ini galat hanya karena kelompoknya kosong.
+    expect(byLine.get(6)?.messages).toEqual(["Kolom kelompok wajib diisi"]);
     expect(byLine.get(7)?.messages.join(" ")).toContain("Kolom kelompok wajib diisi");
     expect(byLine.get(8)?.messages.join(" ")).toContain("rombongan");
   });

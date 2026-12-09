@@ -52,6 +52,7 @@ export function toGuest(row: GuestRow, invitations: GuestEventRow[]): Guest {
     groupId: row.groupId,
     isRombongan: row.isRombongan,
     isVip: row.isVip,
+    isBalasKondangan: row.isBalasKondangan,
     usherNote: row.usherNote,
     source: row.source as GuestSource,
     events: invitations
@@ -73,8 +74,19 @@ export async function listGuests(db: Db, params: GuestListParams): Promise<Guest
   const where = and(
     params.deleted ? isNotNull(guests.deletedAt) : isNull(guests.deletedAt),
     params.groupId ? eq(guests.groupId, params.groupId) : undefined,
+    params.side
+      ? inArray(
+          guests.groupId,
+          db
+            .select({ id: guestGroups.id })
+            .from(guestGroups)
+            .where(eq(guestGroups.side, params.side)),
+        )
+      : undefined,
     params.onlyInstagram ? and(isNull(guests.phone), isNotNull(guests.instagram)) : undefined,
     params.rombongan ? eq(guests.isRombongan, true) : undefined,
+    params.noContact ? and(isNull(guests.phone), isNull(guests.instagram)) : undefined,
+    params.balasKondangan ? eq(guests.isBalasKondangan, true) : undefined,
     like
       ? or(
           ilike(guests.displayName, like),
@@ -188,6 +200,7 @@ function guestColumns(input: GuestData) {
     groupId: input.groupId,
     isRombongan: input.isRombongan,
     isVip: input.isVip,
+    isBalasKondangan: input.isBalasKondangan,
     usherNote: input.usherNote,
   };
 }

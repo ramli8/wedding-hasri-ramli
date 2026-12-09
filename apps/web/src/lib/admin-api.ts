@@ -126,9 +126,12 @@ const base = "/v1/admin";
 export type GuestQuery = {
   q?: string;
   groupId?: string;
+  side?: string;
   eventId?: string;
   sent?: "sent" | "unsent";
   onlyInstagram?: boolean;
+  noContact?: boolean;
+  balasKondangan?: boolean;
   rombongan?: boolean;
   deleted?: boolean;
   page?: number;

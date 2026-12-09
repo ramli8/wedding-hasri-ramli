@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
+  type GroupSide,
   type GuestData,
+  groupSideLabels,
   guestInputSchema,
   type ImportCommitResponse,
   type ImportPreview,
@@ -14,6 +16,7 @@ import { generateUniqueCodes } from "../domain/guest-code.js";
 import { AppError } from "../http/errors.js";
 import { lockGuestRev } from "./checkin-log.js";
 import { syncGuestEvents } from "./guests.js";
+import { getCouple } from "./invitation.js";
 import { getSettings } from "./settings.js";
 import {
   buildImportTemplateXlsx,
@@ -291,6 +294,7 @@ const EXPORT_COLUMNS = [
   "hp",
   "instagram",
   "kelompok",
+  "pihak",
   "rombongan",
   "catatan_penjaga",
   "acara",
@@ -314,8 +318,13 @@ function eventLabels(rows: { id?: string; slug: string; name: string }[]) {
 /** Data ekspor tamu aktif (dipakai CSV dan Excel). Nilai mentah; pengaman rumus per format. */
 async function exportRecords(db: Db) {
   const settings = await getSettings(db);
-  const groups = await db.select({ id: guestGroups.id, name: guestGroups.name }).from(guestGroups);
+  const groups = await db
+    .select({ id: guestGroups.id, name: guestGroups.name, side: guestGroups.side })
+    .from(guestGroups);
   const groupName = new Map(groups.map((g) => [g.id, g.name]));
+  // Pihak ikut kelompok (informasi saja; impor mengabaikannya).
+  const sideLabels = groupSideLabels(await getCouple(db));
+  const groupSide = new Map(groups.map((g) => [g.id, sideLabels[g.side as GroupSide] ?? ""]));
   const eventRows = await db
     .select({ id: events.id, slug: events.slug, name: events.name })
     .from(events);
@@ -345,6 +354,7 @@ async function exportRecords(db: Db) {
     hp: g.phone ?? "",
     instagram: g.instagram ?? "",
     kelompok: g.groupId ? (groupName.get(g.groupId) ?? "") : "",
+    pihak: g.groupId ? (groupSide.get(g.groupId) ?? "") : "",
     rombongan: g.isRombongan ? "ya" : "tidak",
     catatan_penjaga: g.usherNote ?? "",
     acara: invitations

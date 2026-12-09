@@ -1,7 +1,7 @@
-import type { HomeResponse } from "@wedding/shared";
+import { GROUP_SIDES, type GroupSide, type HomeResponse } from "@wedding/shared";
 import { and, count, eq, isNull, min, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { devices, events, guestbook, guests } from "../db/schema.js";
+import { devices, events, guestbook, guestGroups, guests } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 import { listBuwuh } from "./buwuh.js";
 import { buildDashboard } from "./checkin-admin.js";
@@ -18,6 +18,38 @@ async function optional<T>(load: () => Promise<T>): Promise<T | null> {
     if (err instanceof AppError && (err.status === 409 || err.status === 404)) return null;
     throw err;
   }
+}
+
+/** Rekap per pihak dari pihak kelompok; RSVP dan check-in memakai data yang sudah dihitung. */
+async function sideTotals(
+  db: Db,
+  rsvp: Awaited<ReturnType<typeof listRsvps>> | null,
+  dashboard: Awaited<ReturnType<typeof buildDashboard>> | null,
+): Promise<HomeResponse["sides"]> {
+  const groups = await db
+    .select({
+      id: guestGroups.id,
+      side: guestGroups.side,
+      guests: sql<number>`(
+        select count(*)::int from guests g where g.group_id = guest_groups.id and g.deleted_at is null
+      )`,
+    })
+    .from(guestGroups);
+  const sideOf = new Map(groups.map((g) => [g.id, g.side as GroupSide]));
+  return GROUP_SIDES.filter((side) => groups.some((g) => g.side === side)).map((side) => ({
+    side,
+    guests: groups.filter((g) => g.side === side).reduce((sum, g) => sum + g.guests, 0),
+    rsvpHadir: rsvp
+      ? rsvp.items.filter(
+          (r) => r.status === "hadir" && r.groupId && sideOf.get(r.groupId) === side,
+        ).length
+      : null,
+    arrived: dashboard
+      ? dashboard.groups
+          .filter((g) => g.id && sideOf.get(g.id) === side)
+          .reduce((sum, g) => sum + g.arrived, 0)
+      : null,
+  }));
 }
 
 export async function getHome(db: Db): Promise<HomeResponse> {
@@ -38,6 +70,7 @@ export async function getHome(db: Db): Promise<HomeResponse> {
 
   const rsvp = await optional(() => listRsvps(db));
   const dashboard = await optional(() => buildDashboard(db));
+  const sides = await sideTotals(db, rsvp, dashboard);
   const vendors = await getOverview(db);
   const categoryName = new Map(vendors.categories.map((c) => [c.id, c.name]));
 
@@ -57,6 +90,7 @@ export async function getHome(db: Db): Promise<HomeResponse> {
   return {
     eventDate: first?.at?.toISOString() ?? null,
     guests: { total: total?.n ?? 0, neverSent: neverSent?.n ?? 0 },
+    sides,
     rsvp: rsvp
       ? {
           eventName: rsvp.event.name,

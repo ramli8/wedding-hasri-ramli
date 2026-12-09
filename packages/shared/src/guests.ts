@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeInstagram, normalizePhone } from "./contact.js";
+import { groupSideSchema } from "./groups.js";
 
 const optionalText = z
   .string()
@@ -37,24 +38,22 @@ export const instagramField = z
     return username;
   });
 
-export const guestInputSchema = z
-  .object({
-    displayName: z.string().trim().min(1, "Nama undangan wajib diisi"),
-    phone: optionalPhoneField,
-    instagram: instagramField,
-    /** Wajib: setiap tamu masuk satu kelompok (hanya tamu walk-in dari pintu yang boleh tanpa). */
-    groupId: z.uuid({ error: "Pilih kelompok" }),
-    /** Rombongan: penjaga mengisi jumlah orang saat check-in. Selain itu, otomatis 1 orang. */
-    isRombongan: z.boolean().default(false),
-    /** Tamu penting: keluarga mendapat kabar saat ia check-in (halaman Kabar VIP). */
-    isVip: z.boolean().default(false),
-    usherNote: optionalText,
-    // Acara yang diundang tidak diisi per tamu: selalu mengikuti acara kelompoknya.
-  })
-  .refine((g) => g.phone !== null || g.instagram !== null, {
-    message: "Isi nomor HP atau Instagram",
-    path: ["phone"],
-  });
+export const guestInputSchema = z.object({
+  displayName: z.string().trim().min(1, "Nama undangan wajib diisi"),
+  phone: optionalPhoneField,
+  instagram: instagramField,
+  /** Wajib: setiap tamu masuk satu kelompok (hanya tamu walk-in dari pintu yang boleh tanpa). */
+  groupId: z.uuid({ error: "Pilih kelompok" }),
+  /** Rombongan: penjaga mengisi jumlah orang saat check-in. Selain itu, otomatis 1 orang. */
+  isRombongan: z.boolean().default(false),
+  /** Tamu penting: keluarga mendapat kabar saat ia check-in (halaman Kabar VIP). */
+  isVip: z.boolean().default(false),
+  /** Balas kondangan: kita pernah datang ke pernikahannya. */
+  isBalasKondangan: z.boolean().default(false),
+  usherNote: optionalText,
+  // Acara yang diundang tidak diisi per tamu: selalu mengikuti acara kelompoknya.
+  // Kontak (HP/Instagram) boleh kosong: kadang kontaknya belum diketahui (saring "Belum ada kontak").
+});
 export type GuestInput = z.input<typeof guestInputSchema>;
 export type GuestData = z.output<typeof guestInputSchema>;
 
@@ -76,6 +75,7 @@ export const guestSchema = z.object({
   groupId: z.uuid().nullable(),
   isRombongan: z.boolean(),
   isVip: z.boolean(),
+  isBalasKondangan: z.boolean(),
   usherNote: z.string().nullable(),
   source: z.enum(["admin", "import", "walkin"]),
   events: z.array(guestEventSchema),
@@ -87,6 +87,8 @@ export type Guest = z.infer<typeof guestSchema>;
 export const guestListQuerySchema = z.object({
   q: z.string().trim().optional(),
   groupId: z.uuid().optional(),
+  /** Hanya tamu dari kelompok pihak ini. */
+  side: groupSideSchema.optional(),
   /** Hanya tamu yang diundang ke acara ini. */
   eventId: z.uuid().optional(),
   /** Dengan `eventId`: filter berdasarkan status kirim di acara itu. */
@@ -95,6 +97,10 @@ export const guestListQuerySchema = z.object({
   onlyInstagram: z.stringbool().optional(),
   /** Hanya tamu yang ditandai rombongan. */
   rombongan: z.stringbool().optional(),
+  /** Tamu tanpa nomor HP dan tanpa Instagram. */
+  noContact: z.stringbool().optional(),
+  /** Hanya tamu balas kondangan. */
+  balasKondangan: z.stringbool().optional(),
   deleted: z.stringbool().default(false),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),

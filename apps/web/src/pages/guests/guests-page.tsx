@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef, PaginationState, Table } from "@tanstack/react-table";
-import type { Group, Guest } from "@wedding/shared";
+import { GROUP_SIDES, type Group, type GroupSide, type Guest } from "@wedding/shared";
 import {
   Check,
   Download,
@@ -50,6 +50,7 @@ import {
   guestsQuery,
   settingsQuery,
   useRefresh,
+  useSideLabels,
 } from "../../lib/queries.js";
 import { type GuestEditing, GuestFormDialog } from "./guest-form-dialog.js";
 import { QrDialog } from "./qr-dialog.js";
@@ -67,13 +68,16 @@ function useDebounced<T>(value: T, ms: number) {
 
 const EXTRA_OPTIONS = [
   { label: "Punya Instagram", value: "instagram" },
+  { label: "Belum ada kontak", value: "tanpa-kontak" },
   { label: "Rombongan", value: "rombongan" },
+  { label: "Balas kondangan", value: "balas-kondangan" },
   { label: "Tempat sampah", value: "sampah" },
 ];
 
 type Bulk = { ids: string[]; done: () => void } | null;
 
 export function GuestsPage() {
+  const sideLabels = useSideLabels();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   // Parameter URL (divalidasi di router.tsx): ?acara=<id> (dari kartu Acara), ?kelompok=<id>
@@ -102,21 +106,27 @@ export function GuestsPage() {
   };
   const [bulk, setBulk] = useState<Bulk>(null);
   const [sent, setSent] = useState<"" | "sent" | "unsent">("");
+  const [side, setSide] = useState<"" | GroupSide>("");
   const [extras, setExtras] = useState<string[]>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 
   const onlyInstagram = extras.includes("instagram");
   const onlyRombongan = extras.includes("rombongan");
+  const noContact = extras.includes("tanpa-kontak");
+  const balasKondangan = extras.includes("balas-kondangan");
   const trash = extras.includes("sampah");
 
   const q = useDebounced(search.trim(), 300);
   const query = {
     q,
     groupId,
+    side: side || undefined,
     eventId,
     sent: eventId && sent ? sent : undefined,
     onlyInstagram,
     rombongan: onlyRombongan,
+    noContact,
+    balasKondangan,
     deleted: trash,
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
@@ -136,7 +146,7 @@ export function GuestsPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: hanya filter yang mereset halaman
   useEffect(
     () => setPagination((p) => ({ ...p, pageIndex: 0 })),
-    [q, groupId, eventId, sent, extras],
+    [q, groupId, side, eventId, sent, extras],
   );
 
   const refresh = useRefresh();
@@ -194,12 +204,15 @@ export function GuestsPage() {
                   Rombongan
                 </Badge>
               )}
+              {guest.isBalasKondangan && (
+                <Badge variant="secondary" className="font-normal">
+                  Balas kondangan
+                </Badge>
+              )}
             </span>
-            {contact.length > 0 && (
-              <span className="text-xs font-normal text-muted-foreground">
-                {contact.join(" · ")}
-              </span>
-            )}
+            <span className="text-xs font-normal text-muted-foreground">
+              {contact.length > 0 ? contact.join(" · ") : "Belum ada kontak"}
+            </span>
           </div>
         );
       },
@@ -328,11 +341,12 @@ export function GuestsPage() {
   const resetFilters = () => {
     setSearch("");
     setGroupId("");
+    setSide("");
     setEventId("");
     setSent("");
     setExtras([]);
   };
-  const isFiltered = search || groupId || eventId || sent || extras.length > 0;
+  const isFiltered = search || groupId || side || eventId || sent || extras.length > 0;
   // Belum ada tamu sama sekali: cukup satu ajakan, seperti menu Acara dan Kelompok.
   const empty = guests.isSuccess && total === 0 && !isFiltered;
 
@@ -393,7 +407,7 @@ export function GuestsPage() {
           emptyText={
             guests.isPending
               ? "Memuat…"
-              : eventId && !search && !groupId && !sent && extras.length === 0
+              : eventId && !search && !groupId && !side && !sent && extras.length === 0
                 ? `Belum ada tamu yang diundang ke ${eventName(eventId)}. Tambah tamu dan centang acara ini, atau tekan Atur ulang untuk melihat semua tamu.`
                 : "Tidak ada tamu yang cocok dengan filter."
           }
@@ -416,6 +430,13 @@ export function GuestsPage() {
                   className="h-8 w-full sm:w-37.5 lg:w-62.5"
                 />
                 <div className="flex flex-wrap gap-2">
+                  <FacetedFilter
+                    title="Pihak"
+                    multiple={false}
+                    options={GROUP_SIDES.map((s) => ({ label: sideLabels[s], value: s }))}
+                    selected={new Set(side ? [side] : [])}
+                    onChange={(values) => setSide((values[0] ?? "") as typeof side)}
+                  />
                   <FacetedFilter
                     title="Kelompok"
                     multiple={false}

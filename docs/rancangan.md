@@ -721,6 +721,27 @@ Status: **sudah dibangun (belum di-commit per 10 Nov 2026)**; kamera X-A7 sudah 
 - **Kode singkat acara** tidak lagi diisi admin (dibuat server dari nama); impor/ekspor CSV memakai nama acara. **Pesan undangan** per acara diatur di Pengaturan → Pesan WhatsApp (tab Undangan; tab Pengingat RSVP untuk pesan pengingat).
 - **Warna kelompok dihapus** (keputusan pemilik 11 Nov 2026: tidak dipakai untuk apa pun selain titik penanda): kolom `guest_groups.color` dibuang (migrasi 0032), formulir Kelompok tanpa pilihan warna, kartu kelompok memakai huruf awal di latar `bg-muted`. Snapshot scanner tetap mengirim `color` bernilai tetap agar perangkat lama tidak perlu diperbarui (`SYNC_PROTOCOL_VERSION` tidak naik); di skema baru field ini opsional.
 
+### Pihak tamu per kelompok (9 Des 2026)
+
+Keluarga minta tamu mempelai wanita dan pria dibedakan. Pihak (`guest_groups.side`: `bride` =
+wanita, `groom` = pria, `father` = tamu Ayah, `mother` = tamu Ibu (orang tua tuan rumah, label tetap "Ayah"/"Ibu"), `both` = bersama, bawaan; labelnya nama panggilan dari profil mempelai, cadangan "Mempelai wanita/pria") dipasang di **kelompok**, bukan per tamu: tamu
+selalu masuk lewat kelompok, jadi tidak ada isian tambahan. Halaman Kelompok dikelompokkan per
+pihak, Tamu punya saring Pihak, pilihan kelompok di formulir tamu dikelompokkan per pihak, Beranda
+merekap tamu/RSVP hadir/datang per pihak (`sides`, tampil bila ada kelompok berpihak mempelai), dan
+ekspor Excel punya kolom `pihak` (informasi; impor mengabaikannya). Nama kelompok tetap unik secara
+global (impor mencocokkan kelompok dari namanya), jadi beri akhiran nama, mis. "Teman SD Hasri".
+Scanner dan sinkron tidak berubah.
+
+### Kontak tamu opsional dan balas kondangan (9 Des 2026)
+
+Kontak sebagian tamu belum diketahui, jadi nomor HP dan Instagram kini boleh kosong (aturan Zod dan
+check `guests_has_contact` dihapus, migrasi 0058). Daftar tamu menulis "Belum ada kontak" dan saring
+Lainnya punya "Belum ada kontak" (`noContact`); kirim undangan untuk tamu ini tetap hanya bisa
+salin pesan. Penanda baru `guests.is_balas_kondangan` (kita pernah datang ke pernikahannya; istilah
+Jawa "balen"), sakelar di formulir tamu, lencana di daftar, dan saring `balasKondangan`; tidak
+dikirim ke scanner. Pilihan kelompok di formulir tamu kini bisa dicari (`components/kit/combobox.tsx`,
+Popover + Command, cocok pada nama kelompok atau nama pihak).
+
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 
 - Desain dan format undangan (ide game 2D; sebaiknya "mode jelajah" opsional yang dimuat belakangan agar sinyal lemah tetap lancar).

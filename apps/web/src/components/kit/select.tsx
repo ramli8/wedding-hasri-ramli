@@ -7,7 +7,9 @@ import {
 } from "react";
 import {
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   Select as SelectRoot,
   SelectTrigger,
   SelectValue,
@@ -31,10 +33,25 @@ type SelectProps = {
 const EMPTY = "__kosong__";
 
 type OptionProps = { value?: string | number; children?: ReactNode; disabled?: boolean };
+type GroupProps = { label?: string; children?: ReactNode };
+
+const elements = <P,>(children: ReactNode) =>
+  Children.toArray(children).filter((child): child is ReactElement<P> => isValidElement(child));
+
+function renderOption(option: ReactElement<OptionProps>) {
+  const raw = option.props.value ?? "";
+  const itemValue = String(raw) === "" ? EMPTY : String(raw);
+  return (
+    <SelectItem key={itemValue} value={itemValue} disabled={option.props.disabled}>
+      {option.props.children}
+    </SelectItem>
+  );
+}
 
 /**
  * Select Radix shadcn-admin (SelectTrigger/SelectContent/SelectItem) dengan API <select> lama:
- * anak berupa <option>, `value` dan `onChange(event)`. Dropdown-nya ikut tema, bukan bawaan browser.
+ * anak berupa <option> (boleh dibungkus <optgroup label>), `value` dan `onChange(event)`.
+ * Dropdown-nya ikut tema, bukan bawaan browser.
  */
 export function Select({
   value,
@@ -44,9 +61,7 @@ export function Select({
   children,
   ...rest
 }: SelectProps) {
-  const options = Children.toArray(children).filter((child): child is ReactElement<OptionProps> =>
-    isValidElement(child),
-  );
+  const options = elements<OptionProps & GroupProps>(children);
   const current = value === undefined ? undefined : String(value) === "" ? EMPTY : String(value);
   return (
     <SelectRoot
@@ -69,15 +84,16 @@ export function Select({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {options.map((option) => {
-          const raw = option.props.value ?? "";
-          const itemValue = String(raw) === "" ? EMPTY : String(raw);
-          return (
-            <SelectItem key={itemValue} value={itemValue} disabled={option.props.disabled}>
-              {option.props.children}
-            </SelectItem>
-          );
-        })}
+        {options.map((option, index) =>
+          option.type === "optgroup" ? (
+            <SelectGroup key={option.props.label ?? index}>
+              <SelectLabel>{option.props.label}</SelectLabel>
+              {elements<OptionProps>(option.props.children).map(renderOption)}
+            </SelectGroup>
+          ) : (
+            renderOption(option)
+          ),
+        )}
       </SelectContent>
     </SelectRoot>
   );

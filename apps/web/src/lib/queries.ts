@@ -1,5 +1,5 @@
-import { queryOptions, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_THANKS_TEMPLATE } from "@wedding/shared";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DEFAULT_THANKS_TEMPLATE, type GroupSide, groupSideLabels } from "@wedding/shared";
 import { adminApi, type GuestQuery, type ReceivedGiftFilter } from "./admin-api.js";
 import { api } from "./api.js";
 
@@ -247,3 +247,9 @@ export const voiceQuery = queryOptions({
   queryKey: ["voice"],
   queryFn: () => adminApi.voice.list(),
 });
+
+/** Label pihak (Hasri / Ramli / Bersama) dari nama panggilan di profil mempelai. */
+export function useSideLabels(): Record<GroupSide, string> {
+  const couple = useQuery(coupleQuery);
+  return groupSideLabels(couple.data);
+}

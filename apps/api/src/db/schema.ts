@@ -118,6 +118,8 @@ export const guestGroups = pgTable("guest_groups", {
   id: uuid().primaryKey().defaultRandom(),
   name: text().notNull().unique("guest_groups_name_unique"),
   isVip: boolean().notNull().default(false),
+  /** Pihak tamu: bride, groom, father (Ayah), mother (Ibu), both (bersama). Lihat GROUP_SIDES. */
+  side: text().notNull().default("both"),
 });
 
 // Acara yang diundang untuk satu kelompok. Tamu baru di kelompok ini diundang ke acara-acara ini,
@@ -174,6 +176,8 @@ export const guests = pgTable(
     isRombongan: boolean().notNull().default(false),
     // Tamu penting: keluarga mendapat kabar saat ia check-in (tidak dikirim ke HP scanner).
     isVip: boolean().notNull().default(false),
+    // Balas kondangan: kita pernah datang ke pernikahannya (tidak dikirim ke HP scanner).
+    isBalasKondangan: boolean().notNull().default(false),
     usherNote: text(),
     source: text().notNull().default("admin"),
     rev: bigint({ mode: "number" }).notNull().default(sql`nextval('guest_rev_seq')`),
@@ -186,10 +190,6 @@ export const guests = pgTable(
     index("guests_group_idx").on(table.groupId),
     check("guests_code_length", sql`${table.code} is null or length(${table.code}) = 6`),
     check("guests_source_valid", sql`${table.source} in ('admin', 'import', 'walkin')`),
-    check(
-      "guests_has_contact",
-      sql`${table.source} = 'walkin' or ${table.phone} is not null or ${table.instagram} is not null`,
-    ),
   ],
 );
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { buwuhSummarySchema } from "./buwuh.js";
+import { groupSideSchema } from "./groups.js";
 import { receivedGiftSummarySchema } from "./received-gifts.js";
 import { dueStateSchemaValues, vendorSummarySchema } from "./vendors.js";
 
@@ -12,6 +13,18 @@ export const homeResponseSchema = z.object({
     /** Tamu yang belum pernah ditandai dikirimi undangan ke acara mana pun. */
     neverSent: z.number(),
   }),
+  /**
+   * Rekap per pihak (ikut pihak kelompok): tamu aktif, RSVP hadir di acara RSVP, dan yang sudah
+   * check-in di acara check-in. Hanya pihak yang punya kelompok.
+   */
+  sides: z.array(
+    z.object({
+      side: groupSideSchema,
+      guests: z.number(),
+      rsvpHadir: z.number().nullable(),
+      arrived: z.number().nullable(),
+    }),
+  ),
   rsvp: z
     .object({
       eventName: z.string(),

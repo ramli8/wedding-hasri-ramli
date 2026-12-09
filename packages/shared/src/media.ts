@@ -45,12 +45,22 @@ export function mediaJpegUrl(id: string): string {
 }
 
 /**
- * Gambar kartu tautan (Open Graph): JPEG 1200 × 630, potongan tengah, di bawah ±300 KB. WhatsApp
- * hanya menampilkan gambar besar untuk JPEG/PNG berukuran ini; WebP sering tidak tampil.
+ * Gambar kartu tautan (Open Graph): JPEG lebar 1200, potongan tengah, di bawah ±300 KB. WhatsApp
+ * menampilkan gambar besar untuk JPEG/PNG selebar ini; WebP sering tidak tampil. Perbandingan sisi
+ * mengikuti foto aslinya, dibatasi antara potret 4:5 dan mendatar 1,91:1 (lihat ogSize), jadi foto
+ * pasangan berdiri tetap utuh seperti kartu undangan pada umumnya.
  */
 export const MEDIA_OG_FILE = "og.jpg";
 export const OG_WIDTH = 1200;
-export const OG_HEIGHT = 630;
+const OG_MIN_RATIO = 4 / 5;
+const OG_MAX_RATIO = 1.91;
+
+/** Ukuran gambar kartu tautan untuk foto berukuran tampil `width` × `height`. */
+export function ogSize(width: number, height: number): { width: number; height: number } {
+  const ratio = width > 0 && height > 0 ? width / height : OG_MAX_RATIO;
+  const clamped = Math.min(Math.max(ratio, OG_MIN_RATIO), OG_MAX_RATIO);
+  return { width: OG_WIDTH, height: Math.round(OG_WIDTH / clamped) };
+}
 
 export function mediaOgUrl(id: string): string {
   return `/media/${id}/${MEDIA_OG_FILE}`;

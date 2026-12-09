@@ -10,8 +10,7 @@ import {
   type MediaVariant,
   mediaFile,
   mediaUrl,
-  OG_HEIGHT,
-  OG_WIDTH,
+  ogSize,
   SITE_ICONS,
   type SiteIconName,
   THUMB_SIDE,
@@ -342,16 +341,23 @@ async function readDerived(
   }
 }
 
-/** Gambar kartu tautan: JPEG 1200 × 630, potongan tengah (lihat MEDIA_OG_FILE). */
+/** Gambar kartu tautan: JPEG lebar 1200, sisi mengikuti foto (ogSize), potongan tengah. */
 export function readOgImage(dir: string, id: string): Promise<Buffer | null> {
-  return readDerived(dir, id, MEDIA_OG_FILE, (large) =>
-    sharp(large, { limitInputPixels: MAX_INPUT_PIXELS })
+  return readDerived(dir, id, MEDIA_OG_FILE, async (large) => {
+    const meta = await sharp(large, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+    // Orientasi 5-8: foto diputar 90°, jadi lebar dan tinggi tampilannya tertukar.
+    const turned = (meta.orientation ?? 1) >= 5;
+    const size = ogSize(
+      (turned ? meta.height : meta.width) ?? 0,
+      (turned ? meta.width : meta.height) ?? 0,
+    );
+    return sharp(large, { limitInputPixels: MAX_INPUT_PIXELS })
       .rotate()
-      .resize({ width: OG_WIDTH, height: OG_HEIGHT, fit: "cover", position: "centre" })
+      .resize({ ...size, fit: "cover", position: "centre" })
       .flatten({ background: "#ffffff" })
       .jpeg({ quality: 82, mozjpeg: true })
-      .toBuffer(),
-  );
+      .toBuffer();
+  });
 }
 
 /** Satu ikon situs dari logo (lihat SITE_ICONS), PNG, disimpan di samping gambarnya. */

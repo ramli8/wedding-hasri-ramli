@@ -123,7 +123,7 @@ describe("halaman tamu dengan tag Open Graph", () => {
     expect(html).toContain('property="og:image:width" content="1200"');
     expect(html).toContain('property="og:image:height" content="630"');
 
-    // Gambar kartu: JPEG 1200 × 630 potongan tengah, dibuat sekali lalu disajikan dari disk.
+    // Gambar kartu: foto 1,9:1 jadi JPEG 1200 × 630, dibuat sekali lalu disajikan dari disk.
     const og = await app.request(`/media/${photo.id}/og.jpg`);
     expect(og.headers.get("content-type")).toBe("image/jpeg");
     const meta = await sharp(Buffer.from(await og.arrayBuffer())).metadata();
@@ -131,6 +131,35 @@ describe("halaman tamu dengan tag Open Graph", () => {
     expect(html).toContain('property="og:url" content="https://contoh.com/u/ABC234"');
     expect(html).toContain('<div id="root">');
     expect(res.headers.get("x-robots-tag")).toContain("noindex");
+  });
+
+  it("gambar kartu potret tetap potret (4:5), tag ukurannya sama dengan berkasnya", async () => {
+    await saveSettings();
+    const jpeg = await sharp({
+      create: { width: 900, height: 1208, channels: 3, background: "#ddccbb" },
+    })
+      .jpeg()
+      .toBuffer();
+    const form = new FormData();
+    form.append("file", new File([new Uint8Array(jpeg)], "berdua.jpg"));
+    const photo = (
+      (await (
+        await app.request("/api/v1/admin/media", {
+          method: "POST",
+          headers: { origin: ORIGIN, cookie },
+          body: form,
+        })
+      ).json()) as { media: Media }
+    ).media;
+    await api.put("/seo", { title: "", description: "", imageMediaId: photo.id });
+    await addGuest();
+
+    const html = await (await app.request("/u/ABC234")).text();
+    expect(html).toContain('property="og:image:width" content="1200"');
+    expect(html).toContain('property="og:image:height" content="1500"');
+    const og = await app.request(`/media/${photo.id}/og.jpg`);
+    const meta = await sharp(Buffer.from(await og.arrayBuffer())).metadata();
+    expect(meta).toMatchObject({ format: "jpeg", width: 1200, height: 1500 });
   });
 
   it("memakai teks bawaan bila belum diatur dan kode juga berlaku di /undangan", async () => {

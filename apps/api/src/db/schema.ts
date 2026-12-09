@@ -58,7 +58,6 @@ export const settings = pgTable(
     // Logo persegi: sumber favicon dan ikon aplikasi (/site-icon/*).
     logoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
     // Tujuan hitung mundur di undangan; kosong = tanggal acara pertama.
-    countdownAt: timestamp({ withTimezone: true }),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check("settings_singleton", sql`${table.id} = 1`)],

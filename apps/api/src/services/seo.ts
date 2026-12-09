@@ -1,6 +1,7 @@
 import {
   DEFAULT_SEO_TITLE,
   mediaOgUrl,
+  ogSize,
   renderSeoText,
   type Seo,
   type SeoInput,
@@ -71,13 +72,29 @@ export type LinkPreview = {
   /** Kosong: kartu hanya berisi gambar, judul, dan alamat (isi pesan diatur di Pesan WhatsApp). */
   description: string | null;
   /**
-   * Alamat gambar absolut (WhatsApp dan Instagram menolak alamat relatif), JPEG OG_WIDTH ×
-   * OG_HEIGHT; null bila belum diatur.
+   * Gambar kartu: alamat absolut (WhatsApp dan Instagram menolak alamat relatif) dan ukurannya
+   * (ogSize); null bila belum diatur.
    */
-  image: string | null;
+  image: { url: string; width: number; height: number } | null;
   url: string;
   siteName: string;
 };
+
+/** Gambar kartu tautan (JPEG lebar 1200, lihat ogSize) dari satu foto; null bila tidak ada. */
+async function ogImage(
+  db: Db,
+  base: string,
+  mediaId: string | null,
+): Promise<LinkPreview["image"]> {
+  if (!mediaId) return null;
+  const [photo] = await db
+    .select({ width: media.width, height: media.height })
+    .from(media)
+    .where(eq(media.id, mediaId))
+    .limit(1);
+  if (!photo) return null;
+  return { url: `${base}${mediaOgUrl(mediaId)}`, ...ogSize(photo.width, photo.height) };
+}
 
 /** Bahan tag Open Graph untuk satu tamu; null bila pengaturan pernikahan belum diisi. */
 export async function buildPreview(
@@ -94,8 +111,7 @@ export async function buildPreview(
   return {
     title: renderSeoText(row.seoTitle || DEFAULT_SEO_TITLE, values),
     description: row.seoDescription ? renderSeoText(row.seoDescription, values) : null,
-    // JPEG 1200 × 630: ukuran yang membuat WhatsApp menampilkan gambar besar; WebP sering ditolak.
-    image: row.seoImageMediaId ? `${base}${mediaOgUrl(row.seoImageMediaId)}` : null,
+    image: await ogImage(db, base, row.seoImageMediaId),
     url: `${base}${input.path}`,
     siteName: values.mempelai,
   };
@@ -114,7 +130,7 @@ export async function buildPhotoPreview(
     title: `Foto photobooth · ${mempelai}`,
     description:
       "Kenangan dari photobooth pernikahan kami. Buka untuk melihat dan mengunduh fotonya.",
-    image: `${base}${mediaOgUrl(input.mediaId)}`,
+    image: await ogImage(db, base, input.mediaId),
     url: `${base}/foto/${input.id}`,
     siteName: mempelai,
   };

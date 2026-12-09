@@ -10,7 +10,6 @@ export async function getSettings(db: Db): Promise<Settings | null> {
         groomName: row.groomName,
         brideName: row.brideName,
         publicBaseUrl: row.publicBaseUrl,
-        countdownAt: row.countdownAt?.toISOString() ?? null,
       }
     : null;
 }
@@ -34,7 +33,6 @@ export async function saveSettings(db: Db, input: Settings): Promise<Settings> {
     groomName: input.groomName,
     brideName: input.brideName,
     publicBaseUrl: input.publicBaseUrl,
-    countdownAt: input.countdownAt ? new Date(input.countdownAt) : null,
   };
   await db
     .insert(settings)

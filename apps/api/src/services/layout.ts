@@ -185,10 +185,10 @@ export async function getLayout(db: Db): Promise<LayoutResponse> {
 // --- Untuk tamu -----------------------------------------------------------------------------------
 
 export async function getInvitation(db: Db): Promise<InvitationResponse> {
-  // Hitung mundur: waktu di Pengaturan, atau tanggal acara pertama.
+  // Tanggal cadangan bila acara Resepsi belum bertanggal: acara pertama.
   const [first] = await db.select({ at: min(events.startsAt) }).from(events);
   const [config] = await db
-    .select({ at: settings.countdownAt, groom: settings.groomName, bride: settings.brideName })
+    .select({ groom: settings.groomName, bride: settings.brideName })
     .from(settings)
     .limit(1);
   const extras = await getExtras(db);
@@ -215,7 +215,7 @@ export async function getInvitation(db: Db): Promise<InvitationResponse> {
     cover: await getCover(db),
     sections: await getSections(db),
     live: await getLive(db),
-    eventDate: (config?.at ?? first?.at)?.toISOString() ?? null,
+    eventDate: first?.at?.toISOString() ?? null,
   };
 }
 

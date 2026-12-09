@@ -59,6 +59,10 @@ export default defineConfig({
       "/media": apiTarget,
       "/site-icon": apiTarget,
       "/manifest.webmanifest": apiTarget,
+      // Pratinjau tautan per tamu/foto dibuat API (seperti Caddy di produksi). API butuh
+      // WEB_INDEX_URL=http://localhost:5173/ di .env; tanpanya API menjawab 503.
+      "^/u/": apiTarget,
+      "^/foto/": apiTarget,
     },
   },
   preview: {

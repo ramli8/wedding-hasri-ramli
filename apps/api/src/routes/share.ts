@@ -1,4 +1,3 @@
-import { OG_HEIGHT, OG_WIDTH } from "@wedding/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { FailureLimiter } from "../auth/rate-limit.js";
@@ -39,11 +38,11 @@ export function renderHead(preview: LinkPreview): string {
   }
   if (preview.image) {
     lines.push(
-      tag("og:image", preview.image),
+      tag("og:image", preview.image.url),
       tag("og:image:type", "image/jpeg"),
-      tag("og:image:width", String(OG_WIDTH)),
-      tag("og:image:height", String(OG_HEIGHT)),
-      `<meta name="twitter:image" content="${escapeHtml(preview.image)}" />`,
+      tag("og:image:width", String(preview.image.width)),
+      tag("og:image:height", String(preview.image.height)),
+      `<meta name="twitter:image" content="${escapeHtml(preview.image.url)}" />`,
     );
   }
   return lines.join("\n    ");

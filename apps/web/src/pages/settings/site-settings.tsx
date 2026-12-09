@@ -4,6 +4,7 @@ import {
   DEFAULT_SITE_NAME,
   MAX_UPLOAD_MB,
   type MediaRef,
+  ogSize,
   renderSeoText,
   SEO_TITLE_MAX,
   SEO_VARIABLES,
@@ -19,7 +20,6 @@ import { Field } from "@/components/kit/field";
 import { VariableChips } from "@/components/kit/variable-chips";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "../../lib/admin-api.js";
-import { isoToWibInput, wibInputToIso } from "../../lib/datetime.js";
 import { seoQuery, settingsQuery, useRefresh } from "../../lib/queries.js";
 import { ContentSection } from "./settings-layout.js";
 
@@ -37,19 +37,25 @@ const LOGO_SPECS = [
 
 const CARD_SPECS = [
   "JPEG, PNG, atau WebP; dikirim ke WhatsApp sebagai JPEG",
-  "Lanskap 1200 × 630 px (rasio 1,91:1), minimal 600 × 315",
-  "Wajah atau objek penting di tengah (630 × 630), karena bisa terpotong jadi persegi",
-  "Hindari teks kecil; ukuran lain dipotong di bagian tengah",
+  "Potret 4:5 (mis. 1200 × 1500 px) untuk foto berdua seluruh badan, atau lanskap 1,91:1",
+  "Lebih tinggi dari 4:5 atau lebih lebar dari 1,91:1 dipotong di bagian tengah",
+  "Hindari teks kecil",
   `Maksimal ${MAX_UPLOAD_MB} MB`,
 ] as const;
 
-/** Kartu tautan seperti di WhatsApp; gambar dipotong tengah 1,91:1 persis seperti di server. */
-function LinkCard(props: { title: string; image: string | null; host: string }) {
+/** Kartu tautan seperti di WhatsApp; gambar dipotong tengah persis seperti di server (ogSize). */
+function LinkCard(props: { title: string; image: MediaRef | null; host: string }) {
+  const size = props.image ? ogSize(props.image.width, props.image.height) : null;
   return (
     <div className="overflow-hidden rounded-lg bg-[#d9fdd3] p-1 text-[#111b21] shadow-sm">
       <div className="overflow-hidden rounded-md bg-[#c8ecc0]">
         {props.image ? (
-          <img src={props.image} alt="" className="aspect-[1.91/1] w-full object-cover" />
+          <img
+            src={props.image.thumb}
+            alt=""
+            className="w-full object-cover"
+            style={{ aspectRatio: `${size?.width} / ${size?.height}` }}
+          />
         ) : (
           <div className="grid aspect-[1.91/1] w-full place-items-center text-sm text-black/50">
             Belum ada gambar
@@ -96,7 +102,6 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
   const [brideName, setBrideName] = useState(settings?.brideName ?? "");
   const [groomName, setGroomName] = useState(settings?.groomName ?? "");
   const [publicBaseUrl, setPublicBaseUrl] = useState(settings?.publicBaseUrl ?? "");
-  const [countdownAt, setCountdownAt] = useState(isoToWibInput(settings?.countdownAt));
   const [logo, setLogo] = useState<MediaRef | null>(seo.logo);
   const [image, setImage] = useState<MediaRef | null>(seo.image);
   const [title, setTitle] = useState(seo.title);
@@ -123,7 +128,6 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
         brideName,
         groomName,
         publicBaseUrl: publicBaseUrl.trim(),
-        countdownAt: wibInputToIso(countdownAt),
       });
       return adminApi.seo.save({
         title,
@@ -220,17 +224,6 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
             />
           )}
         </Field>
-        <Field label="Hitung mundur ke (WIB)">
-          {(id) => (
-            <Input
-              id={id}
-              type="datetime-local"
-              value={countdownAt}
-              onChange={(e) => setCountdownAt(e.target.value)}
-              className={INPUT}
-            />
-          )}
-        </Field>
       </section>
 
       <section className="grid gap-4">
@@ -244,7 +237,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
           <div className="ms-auto max-w-80">
             <LinkCard
               title={renderSeoText(title.trim() || DEFAULT_SEO_TITLE, values)}
-              image={image?.thumb ?? null}
+              image={image}
               host={hostOf(publicBaseUrl)}
             />
           </div>

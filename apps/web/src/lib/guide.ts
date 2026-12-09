@@ -116,7 +116,7 @@ export function useGuideSteps() {
       why: "Gambar dan judul yang muncul saat link undangan dibagikan di WhatsApp atau Instagram.",
       todo: [
         "Judul; pakai {panggilan} agar tiap tamu melihat namanya sendiri",
-        "Gambar lanskap 1200 × 630 px, objek penting di tengah",
+        "Gambar potret 4:5 (foto berdua seluruh badan) atau lanskap 1,91:1",
         "Cek kartu pratinjau di halaman itu sebelum mengirim undangan pertama",
       ],
       to: "/admin/pengaturan",

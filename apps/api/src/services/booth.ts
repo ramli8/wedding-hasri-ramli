@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import {
   BOOTH_FRAMES,
   type BoothConfig,
@@ -8,7 +7,6 @@ import {
   type BoothUploadResponse,
   type boothConfigSchema,
   type GuestPhotoResponse,
-  MEDIA_JPEG_FILE,
   type MediaFormat,
   mediaFile,
   mediaJpegUrl,

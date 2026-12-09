@@ -15,14 +15,6 @@ export type BuwuhValue = {
   items: BuwuhItem[];
 };
 
-export const EMPTY_BUWUH: BuwuhValue = {
-  kind: "uang",
-  name: "",
-  address: "",
-  amount: null,
-  items: [],
-};
-
 export type BuwuhErrors = { name: string | null; gift: string | null };
 
 /** Nama wajib; uang lebih dari 0, atau minimal satu barang (sesuai jenis yang dipilih). */

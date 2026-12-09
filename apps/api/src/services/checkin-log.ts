@@ -1,4 +1,4 @@
-import type { ResolverEvent, StoredEvent } from "@wedding/shared";
+import type { StoredEvent } from "@wedding/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { checkinEvents, events } from "../db/schema.js";
@@ -74,8 +74,6 @@ export async function loadEvents(db: Executor, eventId: string) {
     .orderBy(asc(checkinEvents.seq));
   return rows.map(toStoredEvent);
 }
-
-export type LoadedEvent = Awaited<ReturnType<typeof loadEvents>>[number] & ResolverEvent;
 
 export async function findCheckin(db: Executor, id: string, kind?: StoredEvent["kind"]) {
   const [row] = await db

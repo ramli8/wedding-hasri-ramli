@@ -67,8 +67,6 @@ import { SettingsLayout } from "./pages/settings/settings-layout.js";
 import { AccountSettings, BackupSettings } from "./pages/settings/settings-pages.js";
 import { SiteSettings } from "./pages/settings/site-settings.js";
 import { InvitationPage, MempelaiInvitationPage } from "./pages/ticket/invitation-page.js";
-import { OpsiPage } from "./pages/ticket/opsi/opsi-page.js";
-import { RamliPage } from "./pages/ticket/opsi/ramli-page.js";
 import { VendorsPage } from "./pages/vendors-page.js";
 import { VipPage } from "./pages/vip-page.js";
 
@@ -401,20 +399,6 @@ const guestInvitationRoute = createRoute({
   component: InvitationPage,
 });
 
-// Katalog opsi desain halaman tamu (sepuluh opsi per bagian) untuk dipilih pemilik. Sementara.
-const guestOptionsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/u/$code/opsi",
-  component: OpsiPage,
-});
-
-// Versi Ramli: satu opsi per bagian dirakit jadi halaman tamu utuh. Sementara.
-const guestRamliRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/u/$code/ramli",
-  component: RamliPage,
-});
-
 // Foto photobooth tamu: dibuka dari QR unik di cetakan 4R, tanpa login.
 const guestPhotoRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -519,8 +503,6 @@ const routeTree = rootRoute.addChildren([
   ticketRoute,
   guestInvitationRoute,
   mempelaiInvitationRoute,
-  guestOptionsRoute,
-  guestRamliRoute,
   guestPhotoRoute,
   myTasksRoute,
   publicRundownRoute,

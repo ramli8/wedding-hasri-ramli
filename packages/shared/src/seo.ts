@@ -38,8 +38,6 @@ export const seoResponseSchema = z.object({ seo: seoSchema });
 export type SeoResponse = z.infer<typeof seoResponseSchema>;
 
 export const DEFAULT_SEO_TITLE = "Undangan pernikahan {mempelai}";
-export const DEFAULT_SEO_DESCRIPTION =
-  "{panggilan}, kami mengundang Anda ke pernikahan kami. Buka undangan lengkap dan tiket QR Anda di sini.";
 
 /** Mengisi variabel pratinjau. Variabel yang tidak dikenal dibiarkan apa adanya. */
 export function renderSeoText(

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { access, rm } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type BoothPhotoListResponse,

@@ -171,24 +171,6 @@
   aspect-ratio: 1;
   image-rendering: pixelated;
 }
-.u-input {
-  width: 100%;
-  min-height: 50px;
-  padding: 12px 16px;
-  border: 1px solid var(--rule);
-  border-radius: 14px;
-  background: var(--paper);
-  font: 400 16px / 1.5 var(--sans);
-  color: var(--ink);
-}
-textarea.u-input {
-  min-height: 110px;
-  resize: vertical;
-}
-.u-input:focus {
-  outline: none;
-  border-color: var(--ink);
-}
 
 /* Foto selalu menutup bingkainya */
 .u-cover {
@@ -261,21 +243,8 @@ textarea.u-input {
   }
 }
 
-/* Bagian sticky: tinggi --len, isi menempel selayar penuh selama digulir */
-.u-pin {
-  position: relative;
-  height: var(--len, 240vh);
-  --p: 0;
-}
-.u-stick {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-  overflow: hidden;
-}
-
 /* Anak grid tidak boleh melebarkan halaman di HP */
-.und :is(.u-sec, .u-wrap, .u-var) > * {
+.und :is(.u-sec, .u-wrap) > * {
   min-width: 0;
 }
 
@@ -392,10 +361,6 @@ textarea.u-input {
 .u-mp-ig:hover {
   color: var(--clay);
 }
-.u-mp-center {
-  display: block;
-  text-align: center;
-}
 
 /* Foto bergaya kartu (opsi 4) tanpa dibalik; keterangan di bawahnya seperti opsi 1 */
 .u-mp {
@@ -462,18 +427,6 @@ textarea.u-input {
 .u-cr-head.c {
   justify-items: center;
   text-align: center;
-}
-.u-ct {
-  display: grid;
-  gap: 6px;
-}
-.u-ct-title {
-  font: 400 clamp(28px, 3vw, 40px) / 1.1 var(--serif);
-}
-.u-ct-p {
-  font: 400 18px / 1.6 var(--serif);
-  color: var(--ink-2);
-  max-width: 460px;
 }
 
 /* 10 Jalan berkelok */
@@ -617,10 +570,6 @@ textarea.u-input {
   margin-bottom: clamp(28px, 5vw, 56px);
 }
 .u-gl-head.c,
-.u-gl-center {
-  justify-items: center;
-  text-align: center;
-}
 .und :where([class*="u-gl"]) :where(button) {
   padding: 0;
   border: 0;
@@ -762,10 +711,6 @@ textarea.u-input {
   margin-bottom: clamp(32px, 5vw, 60px);
 }
 .u-ac-head.c,
-.u-ac-c {
-  justify-items: center;
-  text-align: center;
-}
 .u-ac-ev {
   display: grid;
   gap: 4px;
@@ -777,20 +722,9 @@ textarea.u-input {
   font: 500 15px / 1.4 var(--sans);
   letter-spacing: 0.08em;
 }
-.u-ac-venue {
-  font: 400 20px / 1.3 var(--serif);
-}
 .u-ac-addr {
   font: italic 400 16px / 1.4 var(--serif);
   color: var(--mute);
-}
-.u-ac4-link {
-  font: 500 13px / 1.4 var(--sans);
-  letter-spacing: 0.08em;
-  text-decoration: none;
-  border-bottom: 1px solid var(--clay);
-  width: fit-content;
-  margin-top: 6px;
 }
 
 /* 2 Kalender */
@@ -923,12 +857,6 @@ textarea.u-input {
 .u-rv-head.c {
   justify-items: center;
   text-align: center;
-}
-.u-rv-ok {
-  font: 400 18px / 1.5 var(--serif);
-  color: var(--ink-2);
-  margin-top: 14px;
-  animation: u-rv-in 0.5s var(--ease) both;
 }
 @keyframes u-rv-in {
   from {
@@ -1483,14 +1411,6 @@ textarea.u-input {
   margin-bottom: clamp(28px, 5vw, 52px);
 }
 .u-uc-head.c,
-.u-uc-c {
-  justify-items: center;
-  text-align: center;
-}
-.u-uc-c {
-  display: block;
-  margin: 18px 0 30px;
-}
 /* Formulir ucapan: secarik kertas, tulisan serif seperti ucapan yang sudah terkirim, lalu satu
    baris berisi nama dan tombol kirim kecil. */
 .u-uc-form {
@@ -1647,30 +1567,6 @@ textarea.u-input {
   white-space: nowrap;
   text-decoration: none;
   box-shadow: 0 6px 20px rgb(43 37 32 / 0.2);
-}
-.u-uc-note {
-  display: grid;
-  gap: 14px;
-  padding: 22px;
-  border-radius: 20px;
-  background: var(--paper);
-  border: 1px solid var(--rule);
-}
-.u-uc-note blockquote {
-  font: 400 18px / 1.55 var(--serif);
-}
-.u-uc-note figcaption {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.u-uc-note b {
-  font: 500 14px / 1 var(--sans);
-}
-.u-uc-note span {
-  font: 400 13px / 1 var(--sans);
-  color: var(--mute);
 }
 
 /* 7 Daftar bernomor */
@@ -1979,7 +1875,7 @@ textarea.u-input {
 .und :is(.u-h2, .u-pt2-txt p, .u-kd-lead) {
   text-wrap: balance;
 }
-.und :is(.u-p, .u-ct-p, .u-cr10-stop p, .u-if2-a p, .u-uc-msg) {
+.und :is(.u-p, .u-cr10-stop p, .u-if2-a p, .u-uc-msg) {
   text-wrap: pretty;
 }
 .und .u-kd-lead {

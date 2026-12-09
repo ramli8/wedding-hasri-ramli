@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 
 /** Baris pengaturan hidup-mati: kartu `rounded-lg border p-4` dengan Switch di kanan (Notifications shadcn-admin). */
 export function SwitchRow({
@@ -24,41 +22,6 @@ export function SwitchRow({
       </div>
       <Switch checked={checked} onCheckedChange={onCheckedChange} aria-label={title} />
     </div>
-  );
-}
-
-/** Pilihan kotak centang berbentuk kartu; aktif = pinggir lebih tegas. */
-export function CheckCard({
-  title,
-  description,
-  checked,
-  onCheckedChange,
-  className,
-}: {
-  title: ReactNode;
-  description?: ReactNode;
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  className?: string;
-}) {
-  return (
-    <Label
-      className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal transition-colors hover:bg-accent/50",
-        checked && "border-primary bg-accent/30",
-        className,
-      )}
-    >
-      <Checkbox
-        checked={checked}
-        onCheckedChange={(value) => onCheckedChange(value === true)}
-        className="mt-0.5"
-      />
-      <span className="grid gap-0.5">
-        <span className="text-sm leading-none font-medium">{title}</span>
-        {description && <span className="text-sm text-muted-foreground">{description}</span>}
-      </span>
-    </Label>
   );
 }
 

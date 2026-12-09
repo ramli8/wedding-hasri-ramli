@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FailureLimiter, RequestCounter } from "../src/auth/rate-limit.js";
+import { FailureLimiter, limiterKey, RequestCounter } from "../src/auth/rate-limit.js";
 
 describe("FailureLimiter", () => {
   it("memblokir setelah batas percobaan gagal tercapai", () => {
@@ -38,5 +38,40 @@ describe("RequestCounter", () => {
     expect(counter.hit("b")).toBe(true);
     now = 60_000;
     expect(counter.hit("a")).toBe(true);
+  });
+});
+
+describe("limiterKey", () => {
+  it("menggabung IPv6 ke /64, membiarkan IPv4 dan kunci lain", () => {
+    expect(limiterKey("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+    expect(limiterKey("2001:db8:1:2:ffff:ffff:ffff:ffff")).toBe("2001:db8:1:2::/64");
+    expect(limiterKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(limiterKey("::1")).toBe("0:0:0:0::/64");
+    expect(limiterKey("::ffff:10.0.0.1")).toBe("10.0.0.1");
+    expect(limiterKey("10.0.0.1")).toBe("10.0.0.1");
+    expect(limiterKey("ramli@example.com")).toBe("ramli@example.com");
+    expect(limiterKey("unknown")).toBe("unknown");
+  });
+
+  it("alamat IPv6 berbeda dalam satu /64 berbagi batas", () => {
+    const limiter = new FailureLimiter({ max: 3, windowMs: 1000 });
+    for (let i = 1; i <= 3; i++) limiter.recordFailure(`2001:db8:1:2::${i}`);
+    expect(limiter.isBlocked("2001:db8:1:2::ffff")).toBe(true);
+    expect(limiter.isBlocked("2001:db8:1:3::1")).toBe(false);
+  });
+});
+
+describe("FailureLimiter dengan banyak kunci", () => {
+  it("tidak menyapu seluruh map di setiap kegagalan", () => {
+    let calls = 0;
+    const limiter = new FailureLimiter({ max: 30, windowMs: 15 * 60 * 1000 }, () => {
+      calls++;
+      return 1_000_000;
+    });
+    for (let i = 0; i < 12_000; i++) limiter.recordFailure(`k-${i}`);
+    calls = 0;
+    limiter.recordFailure("baru-1");
+    limiter.recordFailure("baru-2");
+    expect(calls).toBeLessThan(20);
   });
 });

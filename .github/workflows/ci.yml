@@ -5,6 +5,10 @@ on:
     branches: [main, rewrite]
   pull_request:
 
+# Token GitHub hanya boleh membaca isi repo.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest

@@ -389,6 +389,7 @@ export async function exportGuestsCsv(db: Db): Promise<string> {
     nama_undangan: safeCell(r.nama_undangan),
     kelompok: safeCell(r.kelompok),
     catatan_penjaga: safeCell(r.catatan_penjaga),
+    acara: safeCell(r.acara),
   }));
   // BOM agar Excel membaca UTF-8 (nama dengan huruf non-ASCII) dengan benar.
   return `﻿${stringify(records, { header: true, columns: EXPORT_COLUMNS })}`;

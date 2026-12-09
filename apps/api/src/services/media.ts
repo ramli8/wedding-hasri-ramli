@@ -115,8 +115,13 @@ async function prepareOriginalJpeg(input: Buffer): Promise<Prepared | null> {
   };
 }
 
+/** Hanya format foto biasa; libvips juga bisa membaca SVG, TIFF, HEIF, dll. yang tidak perlu diterima. */
+const ALLOWED_FORMATS = new Set(["jpeg", "png", "webp"]);
+
 async function prepare(input: Buffer): Promise<Prepared> {
   try {
+    const { format } = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+    if (!format || !ALLOWED_FORMATS.has(format)) throw unsupported();
     const original = await prepareOriginalJpeg(input);
     if (original) return original;
     const large = await render(input, "large");
@@ -344,6 +349,20 @@ export async function saveJpegCopy(dir: string, id: string, input: Buffer): Prom
 }
 
 /**
+ * Pembuatan berkas turunan yang sedang berjalan, per berkas. Permintaan serentak untuk berkas yang
+ * sama menunggu hasil yang sama, jadi foto populer tidak dikodekan ulang N kali sekaligus.
+ */
+const deriving = new Map<string, Promise<Buffer | null>>();
+
+function deriveOnce(key: string, make: () => Promise<Buffer | null>): Promise<Buffer | null> {
+  const running = deriving.get(key);
+  if (running) return running;
+  const promise = make().finally(() => deriving.delete(key));
+  deriving.set(key, promise);
+  return promise;
+}
+
+/**
  * Isi salinan JPEG, atau null bila gambarnya tidak ada. Foto lama yang belum punya salinan dibuat
  * sekali dari varian `large` (near-lossless) lalu disimpan.
  */
@@ -354,9 +373,11 @@ export async function readJpeg(dir: string, id: string): Promise<Buffer | null> 
   try {
     return await readFile(join(dir, id, MEDIA_JPEG_FILE));
   } catch {
-    const large = await readVariant(dir, id, "large");
-    if (!large) return null;
-    return saveJpegCopy(dir, id, large);
+    return deriveOnce(`${id}/${MEDIA_JPEG_FILE}`, async () => {
+      const large = await readVariant(dir, id, "large");
+      if (!large) return null;
+      return saveJpegCopy(dir, id, large);
+    });
   }
 }
 
@@ -397,11 +418,13 @@ async function readDerived(
   try {
     return await readFile(join(dir, id, file));
   } catch {
-    const large = await readVariant(dir, id, "large");
-    if (!large) return null;
-    const data = await make(large);
-    await writeDerived(dir, id, file, data);
-    return data;
+    return deriveOnce(`${id}/${file}`, async () => {
+      const large = await readVariant(dir, id, "large");
+      if (!large) return null;
+      const data = await make(large);
+      await writeDerived(dir, id, file, data);
+      return data;
+    });
   }
 }
 

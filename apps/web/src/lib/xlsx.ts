@@ -44,6 +44,8 @@ export function xlsxRows(data: ArrayBuffer | Uint8Array): string[][] {
     for (const cell of row.getElementsByTagNameNS("*", "c")) {
       const ref = cell.getAttribute("r") ?? "";
       const col = ref ? columnIndex(ref) : values.length;
+      // Referensi sel rusak/aneh (mis. "XFDZZZZ1") bisa membuat array raksasa dan tab macet.
+      if (col < 0 || col >= MAX_COLUMNS) continue;
       values[col] = cellValue(cell, shared, headers[col]);
     }
     const filled = Array.from(values, (v) => v ?? "");
@@ -73,6 +75,9 @@ function firstSheetPath(workbook: Document, rels: Document | null): string {
   if (!target) return "xl/worksheets/sheet1.xml";
   return target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
 }
+
+/** Batas kolom Excel (XFD). */
+const MAX_COLUMNS = 16_384;
 
 /** "D12" -> 3. */
 function columnIndex(ref: string): number {

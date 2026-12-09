@@ -1,3 +1,34 @@
+import { isIP } from "node:net";
+
+/**
+ * Kunci pembatas untuk alamat IP. Satu pelanggan IPv6 biasanya memegang satu /64 utuh, jadi setiap
+ * alamat IPv6 digabung ke /64-nya: tanpa ini penyerang cukup berganti alamat untuk lolos dari batas.
+ * Kunci lain (email, kode) dan IPv4 tidak diubah.
+ */
+export function limiterKey(key: string): string {
+  const ip = key.split("%")[0] ?? key;
+  if (isIP(ip) !== 6) return key;
+  const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (mapped?.[1]) return mapped[1];
+  const [head = "", tail] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const parts =
+    tail === undefined
+      ? left
+      : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  return `${parts
+    .slice(0, 4)
+    .map((p) => Number.parseInt(p, 16).toString(16))
+    .join(":")}::/64`;
+}
+
+/** Kunci hidup di atas jumlah ini memicu pembersihan; paling sering sekali per SWEEP_EVERY_MS. */
+const SWEEP_ABOVE = 10_000;
+const SWEEP_EVERY_MS = 60_000;
+/** Batas keras: di atas ini kunci tertua dibuang agar memori dan biaya tetap terbatas. */
+const MAX_KEYS = 50_000;
+
 /** Pembatas percobaan gagal (in-memory; cukup untuk satu proses API). */
 export class FailureLimiter {
   private readonly failures = new Map<string, number[]>();
@@ -7,28 +38,41 @@ export class FailureLimiter {
     private readonly now: () => number = Date.now,
   ) {}
 
+  private lastSweep = Number.NEGATIVE_INFINITY;
+
   isBlocked(key: string) {
-    return this.recent(key).length >= this.options.max;
+    return this.recent(limiterKey(key)).length >= this.options.max;
   }
 
   recordFailure(key: string) {
-    this.failures.set(key, [...this.recent(key), this.now()]);
+    const k = limiterKey(key);
+    this.failures.set(k, [...this.recent(k), this.now()]);
     // Kunci yang tidak pernah ditanya lagi tidak terhapus oleh `recent`; bersihkan sesekali agar
-    // memori tidak tumbuh terus selama berbulan-bulan.
-    if (this.failures.size > 10_000) {
-      for (const k of [...this.failures.keys()]) this.recent(k);
+    // memori tidak tumbuh terus. Dibatasi waktu: menyapu di setiap kegagalan membuat biaya per
+    // kegagalan sebanding dengan jumlah kunci selama banjir berlangsung.
+    const now = this.now();
+    if (this.failures.size > SWEEP_ABOVE && now - this.lastSweep >= SWEEP_EVERY_MS) {
+      this.lastSweep = now;
+      for (const old of [...this.failures.keys()]) this.recent(old);
+    }
+    // Map menyimpan urutan sisip: yang pertama adalah kunci tertua.
+    while (this.failures.size > MAX_KEYS) {
+      const oldest = this.failures.keys().next().value;
+      if (oldest === undefined) break;
+      this.failures.delete(oldest);
     }
   }
 
   /** Batalkan satu catatan (mis. percobaan yang dicatat lebih dulu ternyata berhasil). */
   forgive(key: string) {
-    const recent = this.recent(key);
+    const k = limiterKey(key);
+    const recent = this.recent(k);
     recent.pop();
-    if (recent.length === 0) this.failures.delete(key);
+    if (recent.length === 0) this.failures.delete(k);
   }
 
   reset(key: string) {
-    this.failures.delete(key);
+    this.failures.delete(limiterKey(key));
   }
 
   private recent(key: string) {
@@ -61,8 +105,9 @@ export class RequestCounter {
       this.windowStart = now;
       this.counts.clear();
     }
-    const count = (this.counts.get(key) ?? 0) + 1;
-    this.counts.set(key, count);
+    const k = limiterKey(key);
+    const count = (this.counts.get(k) ?? 0) + 1;
+    this.counts.set(k, count);
     return count <= this.options.max;
   }
 }

@@ -52,6 +52,22 @@ export function clientIp(c: Context, trustProxy: boolean) {
   }
 }
 
+/**
+ * Bagian path yang merupakan kredensial (kode tamu, token tautan rahasia, id foto booth) tidak
+ * boleh tersimpan di log kontainer: siapa pun yang membaca log bisa langsung memakainya.
+ */
+const SECRET_SEGMENTS = [
+  /^(\/(?:u|foto)\/)[^/]+/,
+  /^(\/api\/v1\/public\/(?:ticket|gifts|claims|foto|tugas|rundown|moodboard|vip)\/)[^/]+/,
+];
+
+export function redactPath(path: string): string {
+  for (const re of SECRET_SEGMENTS) {
+    if (re.test(path)) return path.replace(re, "$1:rahasia");
+  }
+  return path;
+}
+
 export const requestLogger =
   (logger: Logger): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
@@ -64,7 +80,7 @@ export const requestLogger =
       {
         requestId,
         method: c.req.method,
-        path: c.req.path,
+        path: redactPath(c.req.path),
         status: c.res.status,
         ms: Math.round(performance.now() - startedAt),
       },

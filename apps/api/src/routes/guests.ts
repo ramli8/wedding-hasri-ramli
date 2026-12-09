@@ -36,6 +36,8 @@ const idParam = z.object({ id: z.uuid() });
 const csvHeaders = (filename: string) => ({
   "content-type": "text/csv; charset=utf-8",
   "content-disposition": `attachment; filename="${filename}"`,
+  // Berisi kode dan kontak tamu: jangan pernah disimpan cache bersama (CDN).
+  "cache-control": "no-store",
 });
 
 export function guestRoutes({ db }: AppDeps) {

@@ -34,6 +34,7 @@ export function receivedGiftRoutes({ db }: AppDeps) {
       .get("/export.csv", validate("query", receivedGiftListQuerySchema), async (c) => {
         c.header("content-type", "text/csv; charset=utf-8");
         c.header("content-disposition", 'attachment; filename="hadiah-masuk.csv"');
+        c.header("cache-control", "no-store");
         return c.body(await exportReceivedGiftsCsv(db, c.req.valid("query")));
       })
       .get("/export.xlsx", validate("query", receivedGiftListQuerySchema), async (c) => {

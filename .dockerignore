@@ -7,3 +7,12 @@ deploy/.env.*
 docs
 .scratch
 graphify-out
+# Tidak pernah masuk image: foto pasangan lain (gitignored, hanya acuan gaya), keluaran uji,
+# data lokal, dan folder tool.
+apps/web/src/assets/contoh
+reference-foto
+e2e/out
+apps/api/data
+.claude
+.opencode
+**/.impeccable

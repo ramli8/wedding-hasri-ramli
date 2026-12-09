@@ -59,6 +59,14 @@ describe("xlsx", () => {
     expect(xlsxToTsv(file)).toBe('nama_undangan\n"Budi ""Ani"""');
   });
 
+  it("mengabaikan sel dengan referensi kolom di luar batas Excel", () => {
+    const file = workbook(
+      `<row r="1"><c r="A1" t="s"><v>0</v></c><c r="XFDZZZZ1" t="s"><v>1</v></c></row>`,
+      ["nama_undangan", "jahat"],
+    );
+    expect(xlsxRows(file)).toEqual([["nama_undangan"]]);
+  });
+
   it("menolak berkas yang bukan .xlsx", () => {
     expect(() => xlsxRows(strToU8("nama,hp"))).toThrow(/tidak bisa dibaca/);
   });

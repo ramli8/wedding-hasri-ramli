@@ -10,6 +10,7 @@ import {
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { guestbook, guests } from "../src/db/schema.js";
+import { redactPath } from "../src/http/middleware.js";
 import { deleteMedia, saveMedia, sweepOrphanMedia } from "../src/services/media.js";
 import { MAX_REPLIES } from "../src/services/public.js";
 import {
@@ -527,5 +528,57 @@ describe("regresi temuan audit", () => {
     expect((await app.request(`/media/${saved.id}/large.jpg`)).status).toBe(404);
     expect(await sweepOrphanMedia(ctx.db, TEST_MEDIA_DIR, Date.now() + 2 * 60 * 60 * 1000)).toBe(1);
     await expect(stat(folder)).rejects.toThrow();
+  });
+});
+
+describe("hardening", () => {
+  it("ekspor CSV admin tidak boleh disimpan cache bersama", async () => {
+    for (const path of [
+      "/guests/export.csv",
+      "/guests/template.csv",
+      "/received-gifts/export.csv",
+    ]) {
+      const res = await api.get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get("cache-control"), path).toBe("no-store");
+    }
+  });
+
+  it("path berisi kode tamu, token, atau id foto disamarkan di log", () => {
+    expect(redactPath("/u/ABC234/undangan")).toBe("/u/:rahasia/undangan");
+    expect(redactPath("/foto/0190f4c2-6b1e-7a3c-9d2e-1f2a3b4c5d6e")).toBe("/foto/:rahasia");
+    expect(redactPath("/api/v1/public/gifts/ABC234")).toBe("/api/v1/public/gifts/:rahasia");
+    expect(redactPath("/api/v1/public/tugas/abcdefghijklmnopqrstuv")).toBe(
+      "/api/v1/public/tugas/:rahasia",
+    );
+    expect(redactPath("/api/v1/public/invitation")).toBe("/api/v1/public/invitation");
+    expect(redactPath("/api/v1/admin/guests")).toBe("/api/v1/admin/guests");
+  });
+
+  it("unggahan selain JPEG/PNG/WebP ditolak", async () => {
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
+    );
+    await expect(
+      saveMedia(ctx.db, TEST_MEDIA_DIR, { buffer: svg, originalName: "x.svg" }),
+    ).rejects.toThrow();
+  });
+
+  it("pencarian hadiah memperlakukan % dan _ sebagai huruf biasa", async () => {
+    const created = await api.post("/received-gifts", {
+      giverName: "Budi",
+      kind: "amplop",
+      amount: 100_000,
+    });
+    expect(created.status).toBe(201);
+    const search = async (q: string) =>
+      (
+        await read<{ items: unknown[] }>(
+          await api.get(`/received-gifts?q=${encodeURIComponent(q)}`),
+        )
+      ).items;
+    expect(await search("Bud")).toHaveLength(1);
+    expect(await search("%")).toHaveLength(0);
+    expect(await search("B_di")).toHaveLength(0);
   });
 });

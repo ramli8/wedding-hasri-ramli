@@ -57,6 +57,8 @@ const selectGifts = (db: Db) =>
     .leftJoin(admins, eq(admins.id, receivedGifts.recordedBy))
     .leftJoin(guests, eq(guests.id, receivedGifts.guestId));
 
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
 async function queryGifts(db: Db, query: ReceivedGiftListParams) {
   const term = query.q?.trim();
   const rows = await selectGifts(db)
@@ -70,8 +72,8 @@ async function queryGifts(db: Db, query: ReceivedGiftListParams) {
             : isNull(receivedGifts.thankedAt),
         term
           ? or(
-              ilike(receivedGifts.giverName, `%${term}%`),
-              ilike(receivedGifts.itemDescription, `%${term}%`),
+              ilike(receivedGifts.giverName, `%${escapeLike(term)}%`),
+              ilike(receivedGifts.itemDescription, `%${escapeLike(term)}%`),
             )
           : undefined,
       ),

@@ -44,13 +44,26 @@ export function authRoutes(deps: AppDeps) {
         throw new AppError(401, "INVALID_CREDENTIALS", "Email atau kata sandi salah");
       }
 
+      // Kunci baris admin dan pastikan kata sandinya belum diganti selama verifikasi berjalan:
+      // tanpa ini login dengan sandi lama bisa membuat sesi setelah ganti sandi menghapus sesi lain.
+      const session = await db.transaction(async (tx) => {
+        const [current] = await tx
+          .select({ passwordHash: admins.passwordHash })
+          .from(admins)
+          .where(eq(admins.id, admin.id))
+          .for("update");
+        if (current?.passwordHash !== admin.passwordHash) return null;
+        return createSession(tx, {
+          adminId: admin.id,
+          userAgent: c.req.header("user-agent"),
+          ip,
+        });
+      });
+      if (!session) {
+        throw new AppError(401, "INVALID_CREDENTIALS", "Email atau kata sandi salah");
+      }
       ipLimiter.forgive(ip);
       emailLimiter.reset(email);
-      const session = await createSession(db, {
-        adminId: admin.id,
-        userAgent: c.req.header("user-agent"),
-        ip,
-      });
       setSessionCookie(c, config, session.token, session.expiresAt);
       return c.json({
         admin: { id: admin.id, email: admin.email, name: admin.name },
@@ -80,11 +93,12 @@ export function authRoutes(deps: AppDeps) {
           throw new AppError(400, "VALIDATION_ERROR", "Kata sandi saat ini salah");
         }
 
-        await db
-          .update(admins)
-          .set({ passwordHash: await hashPassword(newPassword) })
-          .where(eq(admins.id, id));
-        await deleteOtherSessions(db, id, c.get("sessionId"));
+        const passwordHash = await hashPassword(newPassword);
+        // Satu transaksi: login serentak dengan sandi lama menunggu kunci baris ini, lalu ditolak.
+        await db.transaction(async (tx) => {
+          await tx.update(admins).set({ passwordHash }).where(eq(admins.id, id));
+          await deleteOtherSessions(tx, id, c.get("sessionId"));
+        });
         return c.json({ ok: true });
       },
     );

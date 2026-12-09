@@ -4,6 +4,9 @@ import { and, eq, lt, ne } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { adminSessions, admins } from "../db/schema.js";
 
+/** Db biasa atau transaksi yang sedang berjalan. */
+type Executor = Parameters<Parameters<Db["transaction"]>[0]>[0] | Db;
+
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 // Sesi bergeser: diperpanjang hanya bila sisa masa berlakunya kurang dari setengah TTL.
 const RENEW_BELOW_MS = SESSION_TTL_MS / 2;
@@ -12,7 +15,7 @@ export const generateToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function createSession(
-  db: Db,
+  db: Executor,
   input: { adminId: string; userAgent?: string | null; ip?: string | null },
   now = new Date(),
 ) {
@@ -67,7 +70,7 @@ export async function deleteSession(db: Db, sessionId: string) {
   await db.delete(adminSessions).where(eq(adminSessions.id, sessionId));
 }
 
-export async function deleteOtherSessions(db: Db, adminId: string, keepSessionId: string) {
+export async function deleteOtherSessions(db: Executor, adminId: string, keepSessionId: string) {
   await db
     .delete(adminSessions)
     .where(and(eq(adminSessions.adminId, adminId), ne(adminSessions.id, keepSessionId)));

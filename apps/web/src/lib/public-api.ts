@@ -1,5 +1,6 @@
 import {
   type GuestbookPostRequest,
+  giftsResponseSchema,
   guestbookListResponseSchema,
   guestbookPostResponseSchema,
   guestPhotoResponseSchema,
@@ -33,6 +34,8 @@ export const publicApi = {
       invitationResponseSchema,
       fresh ? { cache: "no-cache" } : undefined,
     ),
+  /** Rekening, wishlist, dan alamat kirim kado: hanya untuk tamu berkode. */
+  gifts: (code: string) => request(`${base}/gifts/${code}`, giftsResponseSchema),
   claims: (code: string) => request(`${base}/claims/${code}`, myClaimsResponseSchema),
   claim: (input: WishClaimRequest) =>
     request(`${base}/claims`, wishClaimResponseSchema, withBody("POST", input)),

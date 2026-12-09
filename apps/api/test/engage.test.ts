@@ -278,6 +278,65 @@ describe("ucapan publik", () => {
     expect(after.items[0]?.repliedAt).not.toBeNull();
   });
 
+  it("tamu saling membalas: balasan tampil di bawah ucapan utamanya, tidak dihitung sebagai ucapan utama", async () => {
+    type Thread = GuestbookEntry & { replies: GuestbookEntry[] };
+    const root = (
+      await read<{ entry: GuestbookEntry }>(await post(world.sari.code, { message: "utama" }))
+    ).entry;
+    const r1 = await post(world.budi.code, { message: "setuju", parentId: root.id });
+    expect(r1.status).toBe(201);
+    const reply1 = (await read<{ entry: GuestbookEntry }>(r1)).entry;
+    expect(reply1.parentId).toBe(root.id);
+    // Membalas sebuah balasan menempel ke ucapan utamanya (satu tingkat saja).
+    const reply2 = (
+      await read<{ entry: GuestbookEntry }>(
+        await post(world.sari.code, { message: "terima kasih", parentId: reply1.id }),
+      )
+    ).entry;
+    expect(reply2.parentId).toBe(root.id);
+
+    const list = await read<{ items: Thread[]; total: number }>(await pub.get("/guestbook"));
+    expect(list.total).toBe(1);
+    expect(list.items[0]?.replies.map((r) => r.message)).toEqual(["setuju", "terima kasih"]);
+
+    // Balasan yang disembunyikan hilang dari halaman tamu; ucapan utama yang disembunyikan tidak bisa dibalas.
+    await api.post(`/guestbook/${reply1.id}/hide`, { hidden: true });
+    const after = await read<{ items: Thread[] }>(await pub.get("/guestbook"));
+    expect(after.items[0]?.replies.map((r) => r.message)).toEqual(["terima kasih"]);
+    expect((await post(world.budi.code, { message: "x", parentId: reply1.id })).status).toBe(404);
+    await api.post(`/guestbook/${root.id}/hide`, { hidden: true });
+    expect((await post(world.budi.code, { message: "x", parentId: root.id })).status).toBe(404);
+    expect(
+      (
+        await post(world.budi.code, {
+          message: "x",
+          parentId: "0190a0a0-0000-7000-8000-000000000000",
+        })
+      ).status,
+    ).toBe(404);
+
+    // Admin melihat balasan beserta nama yang dibalas; menghapus ucapan utama ikut menghapus balasannya.
+    const admin = await read<{ items: AdminGuestbookEntry[] }>(await api.get("/guestbook"));
+    expect(admin.items.find((e) => e.id === reply2.id)?.parentName).toBe("Sari");
+    expect((await api.delete(`/guestbook/${root.id}`)).status).toBe(200);
+    expect((await read<{ total: number }>(await api.get("/guestbook"))).total).toBe(0);
+  });
+
+  it("pengunjung umum tanpa kode bisa mengirim ucapan bila mengisi nama, dibatasi per IP", async () => {
+    expect((await pub.post("/guestbook", { message: "halo" })).status).toBe(400);
+    expect((await pub.post("/guestbook", { name: "  ", message: "halo" })).status).toBe(400);
+    const res = await pub.post("/guestbook", { name: "Teman SMP", message: "Selamat!" });
+    expect(res.status).toBe(201);
+    const entry = (await read<{ entry: GuestbookEntry }>(res)).entry;
+    expect(entry.name).toBe("Teman SMP");
+    const admin = await read<{ items: AdminGuestbookEntry[] }>(await api.get("/guestbook"));
+    expect(admin.items.find((e) => e.id === entry.id)?.guestId).toBeNull();
+    for (let i = 0; i < 9; i++) await pub.post("/guestbook", { name: "A", message: `m${i}` });
+    expect((await pub.post("/guestbook", { name: "A", message: "lagi" })).status).toBe(429);
+    // Tamu berkode tidak ikut terblokir oleh batas pengunjung umum.
+    expect((await post(world.sari.code, { message: "tetap bisa" })).status).toBe(201);
+  });
+
   it("menolak ucapan kosong, terlalu panjang, dan dari kode asing", async () => {
     expect((await post(world.sari.code, { message: "   " })).status).toBe(400);
     expect((await post(world.sari.code, { message: "x".repeat(501) })).status).toBe(400);
@@ -507,7 +566,7 @@ describe("wishlist: tamu memilih hadiah", () => {
   const claim = (code: string, wishId: string, quantity: number) =>
     pub.post("/claims", { code, wishId, quantity });
   const publicWish = async (id: string) =>
-    (await read<{ wishes: WishView[] }>(await pub.get("/invitation"))).wishes.find(
+    (await read<{ wishes: WishView[] }>(await pub.get(`/gifts/${world.budi.code}`))).wishes.find(
       (w) => w.id === id,
     ) as WishView;
 
@@ -559,7 +618,9 @@ describe("wishlist: tamu memilih hadiah", () => {
       { guestId: world.sari.id, guestName: "Sari", quantity: 2, receivedGiftId: null },
     ]);
     // Respons publik tidak memuat nama pemilih.
-    expect(JSON.stringify(await (await pub.get("/invitation")).json())).not.toContain("Sari");
+    expect(JSON.stringify(await (await pub.get(`/gifts/${world.budi.code}`)).json())).not.toContain(
+      "Sari",
+    );
 
     const shrink = await api.put(`/invitation/wishes/${blender.id}`, {
       name: "Blender",

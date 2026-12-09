@@ -101,7 +101,6 @@ export type MoodboardSectionData = z.output<typeof moodboardSectionInputSchema>;
 
 export const moodboardPhotoSchema = z.object({
   id: z.uuid(),
-  caption: z.string().nullable(),
   photo: mediaRefSchema,
 });
 export type MoodboardPhoto = z.infer<typeof moodboardPhotoSchema>;
@@ -124,9 +123,6 @@ export type MoodboardSection = z.infer<typeof moodboardSectionSchema>;
 export const moodboardPhotoInputSchema = z.object({ mediaId: z.uuid() });
 export const moodboardPhotoUrlInputSchema = z.object({
   url: z.url({ protocol: /^https?$/ }).max(2000),
-});
-export const moodboardCaptionInputSchema = z.object({
-  caption: optionalText(160, "Keterangan"),
 });
 export const moodboardReorderSchema = z.object({ ids: z.array(z.uuid()).max(500) });
 

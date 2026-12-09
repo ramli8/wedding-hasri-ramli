@@ -15,8 +15,8 @@ import {
   deleteMedia,
   listMedia,
   readJpeg,
+  readMediaFile,
   readOgImage,
-  readVariant,
   saveMedia,
   sweepOrphanMedia,
 } from "../services/media.js";
@@ -69,20 +69,20 @@ export function mediaAdminRoutes({ db, config }: AppDeps) {
 
 const fileParam = z.object({
   id: z.uuid(),
-  file: z.enum(["large.webp", "thumb.webp", MEDIA_JPEG_FILE, MEDIA_OG_FILE]),
+  file: z.enum(["large.webp", "large.jpg", "thumb.webp", MEDIA_JPEG_FILE, MEDIA_OG_FILE]),
 });
 
 /** Menyajikan gambar tanpa login. Id acak dan tidak pernah berubah isinya, jadi boleh di-cache lama. */
 export function mediaPublicRoutes({ config }: AppDeps) {
   return new Hono<AppEnv>().get("/:id/:file", validate("param", fileParam), async (c) => {
     const { id, file } = c.req.valid("param");
-    const jpeg = file === MEDIA_JPEG_FILE || file === MEDIA_OG_FILE;
+    const jpeg = file === MEDIA_JPEG_FILE || file === MEDIA_OG_FILE || file === "large.jpg";
     const data =
       file === MEDIA_JPEG_FILE
         ? await readJpeg(config.mediaDir, id)
         : file === MEDIA_OG_FILE
           ? await readOgImage(config.mediaDir, id)
-          : await readVariant(config.mediaDir, id, file === "large.webp" ? "large" : "thumb");
+          : await readMediaFile(config.mediaDir, id, file);
     if (!data) throw new AppError(404, "NOT_FOUND", "Gambar tidak ditemukan");
     return c.body(new Uint8Array(data), 200, {
       "content-type": jpeg ? "image/jpeg" : "image/webp",

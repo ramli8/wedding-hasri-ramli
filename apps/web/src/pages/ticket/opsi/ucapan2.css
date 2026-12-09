@@ -1,0 +1,287 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Ucapan 11–15 */
+.o-uc13-f,
+.o-uc12-f,
+.o-uc15-f {
+  display: grid;
+  justify-items: center;
+  margin-top: clamp(32px, 5vw, 56px);
+}
+
+/* 11 Mesin ketik */
+.o-uc11 {
+  display: grid;
+  gap: 32px;
+  justify-items: center;
+}
+.o-uc11 .o-uc-head {
+  justify-self: start;
+  margin-bottom: 0;
+}
+.o-uc11-paper {
+  width: 100%;
+  max-width: 820px;
+  min-height: 280px;
+  padding: clamp(24px, 5vw, 56px);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  background-image: repeating-linear-gradient(transparent 0 43px, var(--rule) 43px 44px);
+  background-position: 0 clamp(20px, 4vw, 50px);
+  display: grid;
+  align-content: space-between;
+  gap: 24px;
+}
+.o-uc11-t {
+  font:
+    400 clamp(22px, 3vw, 32px) / 44px ui-monospace,
+    "Courier New",
+    monospace;
+  letter-spacing: -0.02em;
+}
+.o-uc11-caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  vertical-align: -0.15em;
+  background: var(--clay);
+  opacity: 0.6;
+  animation: o-pg11-blink 1s steps(1) infinite;
+}
+@keyframes o-pg11-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.o-uc11-by {
+  justify-self: end;
+  font: italic 400 22px / 1 var(--serif);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.o-uc11-by small {
+  font: 500 12px / 1 var(--sans);
+  color: var(--mute);
+  font-style: normal;
+}
+.o-uc11-by.on {
+  opacity: 1;
+}
+
+/* 12 Pita bersilang */
+.o-uc12 {
+  overflow: hidden;
+}
+.o-uc12-x {
+  position: relative;
+  height: clamp(240px, 30vw, 340px);
+  display: grid;
+  align-items: center;
+}
+.o-uc12-band {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  width: 120vw;
+  margin-left: -10vw;
+  padding: 16px 0;
+}
+.o-uc12-band.a {
+  background: var(--ink);
+  color: var(--bg);
+  transform: rotate(-5deg);
+  z-index: 1;
+}
+.o-uc12-band.b {
+  background: var(--sand);
+  transform: rotate(4deg);
+}
+.o-uc12-track {
+  display: flex;
+  width: max-content;
+  gap: 40px;
+  animation: o-uc12-run 70s linear infinite;
+}
+.o-uc12-band.b .o-uc12-track {
+  animation-direction: reverse;
+}
+.o-uc12-track span {
+  font: italic 400 clamp(20px, 2.4vw, 28px) / 1.3 var(--serif);
+  white-space: nowrap;
+}
+.o-uc12-track b {
+  font: 500 12px / 1 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-style: normal;
+  opacity: 0.75;
+}
+.o-uc12-track i {
+  font-style: normal;
+  color: var(--clay);
+  margin-left: 20px;
+}
+@keyframes o-uc12-run {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.o-uc12-band:hover .o-uc12-track {
+  animation-play-state: paused;
+}
+.o-uc12-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* 13 Papan berselotip */
+.o-uc13-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: clamp(24px, 3vw, 40px);
+  padding: clamp(16px, 3vw, 36px);
+  background: var(--bg-2);
+  border-radius: 10px;
+}
+.o-uc13-n {
+  position: relative;
+  padding: 30px 22px 20px;
+  background: var(--bgc);
+  box-shadow: 0 14px 24px -18px rgb(43 37 32 / 0.55);
+  rotate: var(--r);
+  display: grid;
+  gap: 14px;
+  transition: rotate 0.4s var(--ease);
+}
+.o-uc13-n:hover {
+  rotate: 0deg;
+}
+.o-uc13-tape {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 90px;
+  height: 26px;
+  margin-left: -45px;
+  background: rgb(255 255 255 / 0.55);
+  rotate: calc(var(--r) * -1.5);
+}
+.o-uc13-n blockquote {
+  font: 400 18px / 1.55 var(--serif);
+}
+.o-uc13-n figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font: 500 12px / 1 var(--sans);
+  color: var(--mute);
+}
+.o-uc13-s {
+  font-size: 40px;
+  color: var(--ink);
+}
+
+/* 14 Amplop dibuka satu-satu */
+.o-uc14 {
+  display: grid;
+  gap: 32px;
+}
+.o-uc14 .o-uc-head {
+  margin-bottom: 0;
+}
+.o-uc14-pile {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+  width: 100%;
+}
+.ops .o-uc14-front {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #ead9bf;
+  background-image:
+    linear-gradient(160deg, transparent 49.6%, rgb(43 37 32 / 0.08) 50%, transparent 50.4%),
+    linear-gradient(20deg, transparent 49.6%, rgb(43 37 32 / 0.08) 50%, transparent 50.4%);
+  text-align: left;
+  transition: transform 0.3s var(--ease);
+}
+.o-uc14-front:hover {
+  transform: translate3d(0, -2px, 0);
+}
+.o-uc14-seal {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--clay);
+  color: var(--paper);
+  font: 500 15px / 1 var(--serif);
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.18);
+}
+.o-uc14-from {
+  flex: 1;
+  display: grid;
+}
+.o-uc14-from b {
+  font: 400 22px / 1.2 var(--serif);
+}
+.o-uc14-letter {
+  margin: -6px 14px 0;
+  padding: 24px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  display: grid;
+  gap: 10px;
+  transform-origin: top;
+  animation: o-uc14-out 0.5s var(--ease) both;
+}
+.o-uc14-letter p {
+  font: 400 20px / 1.55 var(--serif);
+}
+.o-uc14-letter span {
+  font: 500 12px / 1 var(--sans);
+  color: var(--mute);
+}
+@keyframes o-uc14-out {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -16px, 0);
+  }
+}
+
+/* 15 Kertas melayang */
+.o-uc15 {
+  overflow: hidden;
+}
+.o-uc15-field {
+  display: grid;
+  gap: clamp(20px, 4vw, 48px);
+  max-width: 1100px;
+}
+@media (min-width: 760px) {
+  .o-uc15-field {
+    grid-template-columns: 1fr 1fr;
+  }
+  .o-uc15-it.r {
+    margin-top: 90px;
+  }
+}
+.o-uc15-it {
+  transform: translate3d(0, calc((0.5 - var(--p, 0.5)) * var(--z) * 180px), 0)
+    scale(calc(0.88 + var(--z) * 0.08));
+  will-change: transform;
+}
+.o-uc15-it .o-uc-note {
+  box-shadow: 0 calc(var(--z) * 18px) calc(var(--z) * 30px) -20px rgb(43 37 32 / 0.5);
+}

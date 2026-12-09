@@ -116,10 +116,15 @@ describe("unggah gambar", () => {
     // Orientasi 6 = putar 90°, jadi lebar dan tinggi bertukar.
     expect([media.width, media.height]).toEqual([100, 200]);
 
-    const out = Buffer.from(await (await fetchVariant(media.id, "large.webp")).arrayBuffer());
+    // JPEG disimpan apa adanya: EXIF dibuang kecuali satu tag orientasi (foto tetap tegak).
+    expect(media.large).toBe(`/media/${media.id}/large.jpg`);
+    const out = Buffer.from(await (await fetchVariant(media.id, "large.jpg")).arrayBuffer());
     const meta = await sharp(out).metadata();
-    expect(meta.exif).toBeUndefined();
-    expect(meta.orientation).toBeUndefined();
+    expect(meta.orientation).toBe(6);
+    expect(out.includes("GPS")).toBe(false);
+    expect((await sharp(out).raw().toBuffer()).equals(await sharp(jpeg).raw().toBuffer())).toBe(
+      true,
+    );
   });
 
   it("tidak membesarkan gambar kecil", async () => {

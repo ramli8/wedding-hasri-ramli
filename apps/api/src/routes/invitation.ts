@@ -2,6 +2,7 @@ import {
   coupleProfileInputSchema,
   coupleRoleSchema,
   coverInputSchema,
+  extrasInputSchema,
   faqInputSchema,
   faqOrderSchema,
   galleryCaptionSchema,
@@ -9,6 +10,7 @@ import {
   galleryOrderSchema,
   giftInputSchema,
   giftOrderSchema,
+  invitationTextsInputSchema,
   liveInputSchema,
   sectionsInputSchema,
   storyInputSchema,
@@ -48,7 +50,14 @@ import {
   updateStoryItem,
   updateWish,
 } from "../services/invitation.js";
-import { getLayout, saveCover, saveLive, saveSections } from "../services/layout.js";
+import {
+  getLayout,
+  saveCover,
+  saveExtras,
+  saveLive,
+  saveSections,
+  saveTexts,
+} from "../services/layout.js";
 import {
   adminWish,
   listAdminWishes,
@@ -218,6 +227,12 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
       })
       .put("/live", validate("json", liveInputSchema), async (c) => {
         return c.json({ live: await saveLive(db, c.req.valid("json")) });
+      })
+      .put("/extras", validate("json", extrasInputSchema), async (c) => {
+        return c.json({ extras: await saveExtras(db, config.mediaDir, c.req.valid("json")) });
+      })
+      .put("/texts", validate("json", invitationTextsInputSchema), async (c) => {
+        return c.json({ texts: await saveTexts(db, c.req.valid("json")) });
       })
       .put("/sections", validate("json", sectionsInputSchema), async (c) => {
         return c.json({ sections: await saveSections(db, c.req.valid("json").items) });

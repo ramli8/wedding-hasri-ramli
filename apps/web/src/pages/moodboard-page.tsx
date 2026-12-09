@@ -52,17 +52,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import { moodboardQuery, settingsQuery, useRefresh } from "../lib/queries.js";
-import { shrinkForMoodboard } from "../lib/shrink-image.js";
 
 type SectionEditing = { kind: "new" } | { kind: "edit"; section: MoodboardSection };
 type ColorEditing = { kind: "new" } | { kind: "edit"; color: MoodboardColor };
 type PhotoRef = { photo: MoodboardPhoto; section: MoodboardSection };
 /** Kemajuan unggahan: foto ke-berapa dari berapa, dan bagian yang sudah terkirim (0–1). */
-type Progress = { done: number; total: number; sent: number; step: "prepare" | "send" | "save" };
+type Progress = { done: number; total: number; sent: number; step: "send" | "save" };
 
 function progressLabel(p: Progress) {
   const of = p.total > 1 ? ` ${p.done + 1}/${p.total}` : "";
-  if (p.step === "prepare") return `Menyiapkan${of}…`;
   if (p.step === "save") return `Menyimpan${of}…`;
   return `Mengunggah${of} · ${Math.round(p.sent * 100)}%`;
 }
@@ -83,7 +81,6 @@ export function MoodboardPage() {
   const [sectionEditing, setSectionEditing] = useState<SectionEditing | null>(null);
   const [colorEditing, setColorEditing] = useState<ColorEditing | null>(null);
   const [deletingSection, setDeletingSection] = useState<MoodboardSection | null>(null);
-  const [captioning, setCaptioning] = useState<PhotoRef | null>(null);
   const [deletingPhoto, setDeletingPhoto] = useState<PhotoRef | null>(null);
   const [linkFor, setLinkFor] = useState<MoodboardSection | null>(null);
   /** Bagian tujuan foto yang ditempel (Ctrl+V): yang terakhir diklik. */
@@ -110,18 +107,16 @@ export function MoodboardPage() {
     }
   }
 
-  // Foto diunggah satu per satu; satu gagal tidak menghentikan sisanya. Foto besar diperkecil
-  // dulu di peramban (foto referensi tidak perlu resolusi penuh, dan unggahan dari HP jadi cepat).
+  // Foto diunggah satu per satu dengan resolusi asli; satu gagal tidak menghentikan sisanya.
   const upload = useMutation({
     mutationFn: async ({ sectionId, files }: { sectionId: string; files: File[] }) => {
       let added = 0;
       const failures: string[] = [];
-      for (const [done, original] of files.entries()) {
+      for (const [done, file] of files.entries()) {
         const total = files.length;
-        setProgress({ done, total, sent: 0, step: "prepare" });
-        const file = await shrinkForMoodboard(original);
+        setProgress({ done, total, sent: 0, step: "send" });
         if (uploadSizeError(file)) {
-          failures.push(`${original.name}: lebih dari ${MAX_UPLOAD_MB} MB`);
+          failures.push(`${file.name}: lebih dari ${MAX_UPLOAD_MB} MB`);
           continue;
         }
         try {
@@ -133,7 +128,7 @@ export function MoodboardPage() {
           added += 1;
           await refresh("moodboard");
         } catch (error) {
-          failures.push(`${original.name}: ${error instanceof Error ? error.message : "gagal"}`);
+          failures.push(`${file.name}: ${error instanceof Error ? error.message : "gagal"}`);
         }
       }
       return { added, failures };
@@ -365,14 +360,19 @@ export function MoodboardPage() {
                 disabled={upload.isPending || fromUrl.isPending}
               />
             ),
+            addNote: (section) => (
+              <Button
+                variant="outline"
+                className="justify-start border-dashed text-muted-foreground"
+                onClick={() => setSectionEditing({ kind: "edit", section })}
+              >
+                <Plus aria-hidden />
+                Catatan
+              </Button>
+            ),
             photoActions: (photo, index, section) => (
               <DataTableRowActions
                 actions={[
-                  {
-                    label: "Keterangan",
-                    icon: <SquarePen />,
-                    onSelect: () => setCaptioning({ photo, section }),
-                  },
                   {
                     label: "Geser kiri",
                     icon: <ArrowLeft />,
@@ -449,13 +449,6 @@ export function MoodboardPage() {
             }
           />
         )}
-      </Dialog>
-      <Dialog
-        open={captioning !== null}
-        onClose={() => setCaptioning(null)}
-        title="Keterangan foto"
-      >
-        {captioning && <CaptionForm photo={captioning.photo} onDone={() => setCaptioning(null)} />}
       </Dialog>
       <ConfirmDelete
         open={deletingSection !== null}
@@ -876,40 +869,6 @@ function LinkForm({
       </Field>
       {error && <Alert tone="error">{error}</Alert>}
       <FormFooter onCancel={onCancel} pending={pending} submitLabel="Ambil foto" />
-    </form>
-  );
-}
-
-function CaptionForm({ photo, onDone }: { photo: MoodboardPhoto; onDone: () => void }) {
-  const refresh = useRefresh();
-  const [caption, setCaption] = useState(photo.caption ?? "");
-  const save = useMutation({
-    mutationFn: () => adminApi.moodboard.captionPhoto(photo.id, caption),
-    onSuccess: async () => {
-      await refresh("moodboard");
-      onDone();
-    },
-  });
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate();
-      }}
-    >
-      <Field label="Keterangan">
-        {(id) => (
-          <Input
-            id={id}
-            maxLength={160}
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-          />
-        )}
-      </Field>
-      {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter onCancel={onDone} pending={save.isPending} />
     </form>
   );
 }

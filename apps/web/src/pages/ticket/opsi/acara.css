@@ -1,0 +1,619 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Acara: 10 opsi */
+
+.o-ac-head {
+  display: grid;
+  gap: 10px;
+  margin-bottom: clamp(32px, 5vw, 60px);
+}
+.o-ac-head.c,
+.o-ac-c {
+  justify-items: center;
+  text-align: center;
+}
+.o-ac-ev {
+  display: grid;
+  gap: 4px;
+}
+.o-ac-name {
+  font: 400 clamp(30px, 3.4vw, 44px) / 1.1 var(--serif);
+}
+.o-ac-time {
+  font: 500 15px / 1.4 var(--sans);
+  letter-spacing: 0.08em;
+}
+.o-ac-venue {
+  font: 400 20px / 1.3 var(--serif);
+}
+.o-ac-addr {
+  font: italic 400 16px / 1.4 var(--serif);
+  color: var(--mute);
+}
+.o-ac-map {
+  margin-top: 14px;
+  width: fit-content;
+}
+.o-ac4-link {
+  font: 500 13px / 1.4 var(--sans);
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  border-bottom: 1px solid var(--clay);
+  width: fit-content;
+  margin-top: 6px;
+}
+
+/* 1 Hitung mundur + kartu */
+.o-ac1-count {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  max-width: 720px;
+  margin: 0 auto 40px;
+  text-align: center;
+}
+.o-ac1-count div {
+  display: grid;
+  gap: 4px;
+  padding: 18px 0;
+  border-top: 1px solid var(--ink);
+}
+.o-ac1-count b {
+  font: 400 clamp(40px, 7vw, 84px) / 1 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+.o-ac1-cards {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+.o-ac1-card {
+  padding: clamp(22px, 4vw, 40px);
+  border-radius: 24px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  display: grid;
+  gap: 10px;
+  transition: transform 0.4s var(--ease);
+}
+.o-ac1-card:hover {
+  transform: translateY(-2px);
+}
+
+/* 2 Kalender */
+.o-ac2-cal {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: 0 18px 50px rgb(43 37 32 / 0.08);
+}
+.o-ac2-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+.o-ac2-month {
+  font-size: 72px;
+}
+.o-ac2-year {
+  font: 400 22px / 1 var(--serif);
+  color: var(--mute);
+}
+.o-ac2-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+.o-ac2-dow {
+  font: 500 11px / 2 var(--sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.o-ac2-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font: 400 18px / 1 var(--serif);
+  color: var(--mute);
+}
+.ops .o-ac2-day.on {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 22px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.o-ac2-day svg {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  overflow: visible;
+}
+.o-ac2-day path {
+  fill: none;
+  stroke: var(--clay);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 180;
+  stroke-dashoffset: 180;
+}
+.o-ac2-cal.in .o-ac2-day path {
+  animation: o-ac-draw 1.4s var(--ease) forwards 0.5s;
+}
+@keyframes o-ac-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.o-ac2-detail {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.6s var(--move);
+  max-width: 520px;
+  margin: 0 auto;
+}
+.o-ac2-detail > div {
+  overflow: hidden;
+}
+.o-ac2-detail.on {
+  grid-template-rows: 1fr;
+}
+.o-ac2-row {
+  padding: 22px 4px;
+  border-bottom: 1px solid var(--rule);
+}
+.o-ac2 > .o-lbl {
+  margin-top: 16px;
+  display: block;
+}
+
+/* 3 Kalender sobek */
+.o-ac3-pad {
+  position: relative;
+  width: min(80vw, 340px);
+  aspect-ratio: 4 / 4.6;
+  margin: 0 auto;
+}
+.o-ac3-rings {
+  position: absolute;
+  z-index: 20;
+  top: -10px;
+  left: 12%;
+  right: 12%;
+  height: 22px;
+  background: radial-gradient(circle, var(--ink) 5px, transparent 6px) 0 0 / 30px 22px repeat-x;
+}
+.o-ac3-page {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  background: var(--paper);
+  border-radius: 6px 6px 14px 14px;
+  border-top: 26px solid var(--clay);
+  box-shadow:
+    0 2px 0 #e9dfcf,
+    0 14px 34px rgb(43 37 32 / 0.12);
+  transform-origin: 0 0;
+  transition:
+    transform 0.8s var(--move),
+    opacity 0.6s ease 0.2s;
+}
+.o-ac3-page b {
+  font: 400 clamp(96px, 26vw, 150px) / 0.9 var(--serif);
+}
+.o-ac3-page span:last-child {
+  font: italic 400 20px / 1.3 var(--serif);
+}
+.o-ac3-page.gone {
+  transform: rotate(-24deg) translate3d(-30%, 60%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.o-ac3-s {
+  font-size: 60px;
+}
+.o-ac3-ctl,
+.o-ac3-maps {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+.o-ac3-maps {
+  margin-top: 14px;
+}
+.o-ac3-chip {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* 4 Jadwal sehari */
+.o-ac4-list {
+  position: relative;
+  max-width: 760px;
+}
+.o-ac4-list li {
+  display: grid;
+  grid-template-columns: 76px 18px 1fr;
+  gap: 14px;
+  padding-bottom: 36px;
+  position: relative;
+}
+.o-ac4-list li::before {
+  content: "";
+  position: absolute;
+  left: 98px;
+  top: 14px;
+  bottom: -6px;
+  width: 1px;
+  background: var(--sand);
+}
+.o-ac4-list li:last-child::before {
+  display: none;
+}
+.o-ac4-t {
+  font: 400 26px / 1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--mute);
+}
+.o-ac4-dot {
+  width: 11px;
+  height: 11px;
+  margin: 8px 0 0 3px;
+  border-radius: 50%;
+  border: 1.5px solid var(--clay);
+  background: var(--bg);
+}
+.o-ac4-b {
+  display: grid;
+  gap: 4px;
+}
+.o-ac4-b b {
+  font: 400 24px / 1.2 var(--serif);
+}
+.o-ac4-b span {
+  font: italic 400 16px / 1.4 var(--serif);
+  color: var(--mute);
+}
+.o-ac4-list li.main .o-ac4-t {
+  color: var(--ink);
+}
+.o-ac4-list li.main .o-ac4-dot {
+  background: var(--clay);
+}
+.o-ac4-list li.main .o-ac4-b b {
+  font-size: clamp(32px, 4vw, 48px);
+}
+
+/* 5 Papan flip */
+.o-ac5 {
+  background: var(--ink);
+  color: var(--bg);
+}
+.o-ac5 .o-lbl {
+  color: var(--sand);
+}
+.o-ac5-board {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  margin-bottom: 44px;
+}
+.o-ac5-cell {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.o-ac5-flip {
+  display: flex;
+  gap: 3px;
+}
+.o-ac5-d {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(30px, 6vw, 58px);
+  height: clamp(44px, 8.6vw, 84px);
+  border-radius: 6px;
+  background: #3a312a;
+  color: var(--paper);
+  font: 500 clamp(26px, 5vw, 50px) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  perspective: 300px;
+  animation: o-ac-flip 0.5s var(--move) both;
+}
+.o-ac5-d::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgb(0 0 0 / 0.5);
+}
+@keyframes o-ac-flip {
+  from {
+    transform: rotateX(80deg);
+    opacity: 0.4;
+  }
+}
+.o-ac5-list {
+  border-top: 1px solid rgb(243 237 227 / 0.2);
+}
+.o-ac5-row {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  gap: 4px 14px;
+  align-items: baseline;
+  padding: 18px 0;
+  border-bottom: 1px solid rgb(243 237 227 / 0.2);
+}
+.o-ac5-time {
+  font: 500 18px / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--sand);
+}
+.o-ac5-name {
+  font: 400 26px / 1.1 var(--serif);
+}
+.o-ac5-venue {
+  grid-column: 2;
+  font: italic 400 16px / 1.3 var(--serif);
+  color: var(--sand);
+}
+.o-ac5-row .o-ac4-link {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+/* 6 Odometer */
+.o-ac6-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-bottom: 48px;
+}
+.o-ac6-unit {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.o-ac6-win {
+  display: flex;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(#e7dccb, #d8c9b2);
+  box-shadow: inset 0 2px 6px rgb(43 37 32 / 0.25);
+}
+.o-ac6-drum {
+  display: block;
+  height: 1.2em;
+  overflow: hidden;
+  font: 400 clamp(34px, 6vw, 64px) / 1.2 var(--serif);
+  width: 0.72em;
+  text-align: center;
+  background: linear-gradient(var(--paper), #fffaf2 50%, var(--paper));
+  border-left: 1px solid rgb(43 37 32 / 0.08);
+  font-variant-numeric: tabular-nums;
+}
+.o-ac6-drum > span {
+  display: grid;
+  transform: translate3d(0, calc(var(--v) * -1.2em), 0);
+  transition: transform 0.7s var(--move);
+}
+.o-ac6-drum b {
+  font-weight: 400;
+  height: 1.2em;
+}
+.o-ac6-evs {
+  display: grid;
+  gap: 32px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+}
+.o-ac6-ev {
+  padding-top: 20px;
+  border-top: 1px solid var(--ink);
+}
+
+/* 7 Belah dua */
+.o-ac7 {
+  display: grid;
+}
+.o-ac7-half {
+  display: grid;
+  background: var(--paper);
+}
+.o-ac7-half.dark {
+  background: var(--ink);
+  color: var(--bg);
+}
+.o-ac7-half.dark :is(.o-lbl, .o-ac-addr) {
+  color: var(--sand);
+}
+.o-ac7-pic {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+.o-ac7-txt {
+  padding: clamp(28px, 6vw, 64px) var(--gut);
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.o-ac7-name {
+  font-size: clamp(70px, 9vw, 120px);
+}
+.o-ac7-time {
+  font: 500 16px / 1.4 var(--sans);
+  letter-spacing: 0.08em;
+  margin-bottom: 8px;
+}
+@media (min-width: 860px) {
+  .o-ac7 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .o-ac7-pic {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* 8 Cincin teks */
+.o-ac8 {
+  display: grid;
+  justify-items: center;
+  gap: 40px;
+}
+.o-ac8-disc {
+  position: relative;
+  width: min(82vw, 420px);
+  aspect-ratio: 1;
+}
+.o-ac8-ring {
+  position: absolute;
+  inset: 0;
+  animation: o-spin 50s linear infinite;
+}
+.o-ac8-ring text {
+  font: 500 16px / 1 var(--sans);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  fill: var(--mute);
+}
+.o-ac8-mid {
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+.o-ac8-mid .o-lbl {
+  color: var(--sand);
+}
+.o-ac8-mid b {
+  font: 400 clamp(110px, 24vw, 170px) / 0.9 var(--serif);
+}
+.o-ac8-evs {
+  width: 100%;
+  display: grid;
+  gap: 28px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  text-align: center;
+}
+.o-ac8-ev,
+.o-ac8-ev .o-ac-ev {
+  display: grid;
+  justify-items: center;
+}
+
+/* 9 Cincin hitung mundur */
+.o-ac9-rings {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+  max-width: 620px;
+  margin: 0 auto 44px;
+}
+.o-ac9-r {
+  position: relative;
+  aspect-ratio: 1;
+}
+.o-ac9-r svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.o-ac9-r circle {
+  fill: none;
+  stroke-width: 3;
+}
+.o-ac9-r .bg {
+  stroke: var(--rule);
+}
+.o-ac9-r .fg {
+  stroke: var(--clay);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--f));
+  transition: stroke-dashoffset 0.8s var(--ease);
+}
+.o-ac9-r > div {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+.o-ac9-r b {
+  font: 400 clamp(40px, 7vw, 60px) / 1 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 700px) {
+  .o-ac9-rings {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* 10 Kartu klasik */
+.o-ac10-card {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px;
+  background: var(--paper);
+  border: 1px solid var(--sand);
+  box-shadow: 0 20px 60px rgb(43 37 32 / 0.1);
+}
+.o-ac10-in {
+  border: 3px double var(--clay);
+  padding: clamp(28px, 6vw, 52px) clamp(18px, 4vw, 40px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.o-ac10-in .o-draw {
+  width: min(100%, 420px);
+}
+.o-ac10-orn {
+  color: var(--clay);
+  font-size: 14px;
+  letter-spacing: 1em;
+  margin: 8px 0;
+}
+.o-ac10-ev {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0;
+}
+.o-ac10-rule {
+  width: 60px;
+  height: 1px;
+  background: var(--sand);
+  margin-bottom: 18px;
+}
+.o-ac10-big {
+  font: 400 30px / 1.1 var(--serif);
+}
+.o-ac10-v {
+  font: italic 400 20px / 1.3 var(--serif);
+}

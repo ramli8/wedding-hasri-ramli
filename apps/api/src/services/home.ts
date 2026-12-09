@@ -44,7 +44,7 @@ export async function getHome(db: Db): Promise<HomeResponse> {
   const [unreplied] = await db
     .select({ n: count() })
     .from(guestbook)
-    .where(and(isNull(guestbook.reply), eq(guestbook.isHidden, false)));
+    .where(and(isNull(guestbook.reply), isNull(guestbook.parentId), eq(guestbook.isHidden, false)));
   const couple = await getCouple(db);
   const [deviceCounts] = await db
     .select({

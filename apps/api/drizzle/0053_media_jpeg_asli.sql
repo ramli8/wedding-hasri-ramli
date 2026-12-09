@@ -1,0 +1,1 @@
+ALTER TABLE "media" ADD COLUMN "format" text DEFAULT 'webp' NOT NULL;

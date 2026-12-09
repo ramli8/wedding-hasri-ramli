@@ -1,5 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type Live, type MediaRef, SECTION_LABEL, type Section } from "@wedding/shared";
+import {
+  type Extras,
+  type Live,
+  type MediaRef,
+  SECTION_LABEL,
+  type Section,
+} from "@wedding/shared";
 import { type FormEvent, useState } from "react";
 import { ImageField } from "@/components/image-field";
 import { Alert } from "@/components/kit/alert";
@@ -24,6 +30,7 @@ export function LayoutPage() {
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <CoverForm greeting={layout.data.cover.greeting} photo={layout.data.cover.photo} />
             <LiveForm live={layout.data.live} />
+            <ExtrasForm extras={layout.data.extras} />
           </div>
           <SectionList sections={layout.data.sections} />
         </>
@@ -202,6 +209,81 @@ function LiveForm({ live }: { live: Live | null }) {
         <div className="flex justify-end">
           <Button type="submit" disabled={save.isPending}>
             {save.isPending ? "Menyimpan…" : "Simpan siaran"}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/** Instagram kisah lengkap (di bawah Cerita) dan alamat kirim kado (hanya untuk tamu berkode). */
+function ExtrasForm({ extras }: { extras: Extras }) {
+  const refresh = useRefresh();
+  const [storyInstagram, setStoryInstagram] = useState(extras.storyInstagram ?? "");
+  const [giftAddressName, setGiftAddressName] = useState(extras.giftAddressName ?? "");
+  const [giftAddress, setGiftAddress] = useState(extras.giftAddress ?? "");
+  const [closing, setClosing] = useState<MediaRef | null>(extras.closingPhoto);
+  const [igPhoto, setIgPhoto] = useState<MediaRef | null>(extras.storyIgPhoto);
+
+  const save = useMutation({
+    mutationFn: () =>
+      adminApi.invitation.saveExtras({
+        storyInstagram,
+        giftAddressName,
+        giftAddress,
+        closingPhotoMediaId: closing?.id ?? null,
+        storyIgPhotoMediaId: igPhoto?.id ?? null,
+      }),
+    onSuccess: () => refresh("invitation"),
+  });
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    save.mutate();
+  }
+
+  return (
+    <Card className="gap-4">
+      <CardHeader>
+        <CardTitle>Lainnya</CardTitle>
+      </CardHeader>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4 px-6">
+        <ImageField label="Foto penutup" value={closing} onChange={setClosing} />
+        <ImageField label="Foto profil Instagram" value={igPhoto} onChange={setIgPhoto} />
+        <Field label="Instagram kisah lengkap">
+          {(id) => (
+            <Input
+              id={id}
+              value={storyInstagram}
+              onChange={(e) => setStoryInstagram(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Penerima kado">
+          {(id) => (
+            <Input
+              id={id}
+              maxLength={120}
+              value={giftAddressName}
+              onChange={(e) => setGiftAddressName(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Alamat pengiriman kado">
+          {(id) => (
+            <Textarea
+              id={id}
+              className="min-h-20"
+              maxLength={400}
+              value={giftAddress}
+              onChange={(e) => setGiftAddress(e.target.value)}
+            />
+          )}
+        </Field>
+        {save.error && <Alert tone="error">{save.error.message}</Alert>}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending ? "Menyimpan…" : "Simpan"}
           </Button>
         </div>
       </form>

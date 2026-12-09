@@ -1,0 +1,286 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Penutup 11–15 */
+
+/* 11 Potongan tiket */
+.o-pt11-tix {
+  display: grid;
+  max-width: 980px;
+  margin: 0 auto;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  box-shadow: 0 30px 60px -40px rgb(43 37 32 / 0.55);
+}
+@media (min-width: 760px) {
+  .o-pt11-tix {
+    grid-template-columns: 1fr 240px;
+  }
+}
+.o-pt11-main {
+  padding: clamp(24px, 4vw, 52px);
+  display: grid;
+  gap: 14px;
+}
+.o-pt11-s {
+  font-size: clamp(72px, 10vw, 130px);
+}
+.o-pt11-main p {
+  font: 400 clamp(18px, 1.7vw, 21px) / 1.6 var(--serif);
+  color: var(--ink-2);
+  max-width: 520px;
+}
+.o-pt11-stub {
+  position: relative;
+  padding: 28px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  border-top: 2px dashed var(--rule);
+  transform-origin: 0 0;
+  transition: transform 1.2s var(--move) 0.9s;
+}
+@media (min-width: 760px) {
+  .o-pt11-stub {
+    border-top: 0;
+    border-left: 2px dashed var(--rule);
+  }
+  .o-pt11-tix.in .o-pt11-stub {
+    transform: translate3d(14px, 10px, 0) rotate(4deg);
+  }
+}
+.o-pt11-stub b {
+  font: 400 30px / 1.1 var(--serif);
+}
+.o-pt11-stub span {
+  font:
+    500 14px / 1 ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.1em;
+}
+
+/* 12 Surat bercap lilin */
+.o-pt12-letter {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(28px, 6vw, 72px);
+  padding-bottom: clamp(90px, 10vw, 120px);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  display: grid;
+  gap: 18px;
+  box-shadow: 0 30px 60px -40px rgb(43 37 32 / 0.5);
+}
+.o-pt12-p {
+  font: 400 clamp(19px, 1.8vw, 23px) / 1.6 var(--serif);
+  color: var(--ink-2);
+}
+.o-pt12-s {
+  font-size: clamp(64px, 8vw, 96px);
+}
+.o-pt12-seal {
+  position: absolute;
+  left: 50%;
+  bottom: -44px;
+  width: 104px;
+  height: 104px;
+  margin-left: -52px;
+  border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #b0573f, #7c2f22 70%);
+  box-shadow:
+    inset 0 0 0 8px rgb(0 0 0 / 0.12),
+    inset 0 0 0 11px rgb(255 255 255 / 0.1),
+    0 10px 20px -8px rgb(60 20 10 / 0.6);
+  opacity: 0;
+  transform: scale(1.8) rotate(-30deg);
+  transition:
+    transform 0.5s cubic-bezier(0.5, 0, 0.75, 0) 1s,
+    opacity 0.2s ease 1s;
+}
+.o-pt12-letter.in .o-pt12-seal {
+  opacity: 1;
+  transform: scale(1) rotate(-8deg);
+}
+.o-pt12-seal span {
+  font: italic 500 26px / 1 var(--serif);
+  color: rgb(255 230 215 / 0.85);
+}
+
+/* 13 Pesawat kertas */
+.o-pt13 .o-stick {
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+}
+.o-pt13-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.o-pt13-trail path {
+  fill: none;
+  stroke: var(--clay);
+  stroke-width: 2;
+  stroke-dasharray: 0.008 0.012;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.5;
+}
+.o-pt13-plane {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.o-pt13-plane svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 64px;
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transform: translate3d(
+      calc(var(--p) * 110vw - 70px),
+      calc(80svh - var(--p) * 70svh + sin(var(--p) * 6.28rad) * 8svh),
+      0
+    )
+    rotate(calc(-18deg - var(--p) * 8deg));
+}
+.o-pt13-txt {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+  justify-items: start;
+}
+.o-pt13-s {
+  font-size: clamp(60px, 8vw, 96px);
+}
+
+/* 14 Lembar terangkat */
+.o-pt14 .o-stick {
+  overflow: hidden;
+}
+.o-pt14-ph {
+  position: absolute;
+  inset: 0;
+  transform: scale(calc(1.15 - var(--p) * 0.15));
+}
+.o-pt14-end {
+  position: absolute;
+  inset-inline: 0;
+  bottom: clamp(24px, 8vh, 80px);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--paper);
+  text-align: center;
+}
+.o-pt14-end .o-lbl {
+  color: var(--paper);
+}
+.o-pt14-n {
+  font-size: clamp(76px, 15vw, 200px);
+  text-shadow: 0 2px 30px rgb(0 0 0 / 0.3);
+}
+.o-pt14-sheet {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  display: grid;
+  align-items: center;
+  box-shadow: 0 30px 50px rgb(43 37 32 / 0.35);
+  border-radius: 0 0 28px 28px;
+  transform: translate3d(0, calc(var(--p) * -112%), 0);
+  will-change: transform;
+}
+.o-pt14-in {
+  display: grid;
+  gap: 22px;
+}
+.o-pt14-msg {
+  font: 400 clamp(26px, 3.6vw, 46px) / 1.25 var(--serif);
+  max-width: 900px;
+}
+.o-pt14-fam {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 18px;
+}
+.o-pt14-fam div {
+  display: grid;
+  gap: 2px;
+  font: 400 17px / 1.4 var(--serif);
+}
+.o-pt14-hint {
+  opacity: calc(1 - var(--p) * 5);
+}
+
+/* 15 Lencana berputar */
+.o-pt15-grid {
+  display: grid;
+  gap: 32px;
+  justify-items: center;
+  text-align: center;
+}
+@media (min-width: 860px) {
+  .o-pt15-grid {
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    text-align: left;
+    gap: 72px;
+    align-items: center;
+  }
+}
+.o-pt15-badge {
+  position: relative;
+  width: min(320px, 76vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  display: grid;
+  place-items: center;
+}
+.o-pt15-badge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  animation: o-pt15-spin 30s linear infinite;
+}
+@keyframes o-pt15-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.o-pt15-badge text {
+  font: 500 15.5px var(--sans);
+  letter-spacing: 3.4px;
+  fill: var(--sand);
+}
+.o-pt15-mono {
+  font: 400 clamp(64px, 10vw, 96px) / 1 var(--serif);
+}
+.o-pt15-mono i {
+  font-size: 0.5em;
+  color: var(--sand);
+  margin: 0 4px;
+}
+.o-pt15-txt {
+  display: grid;
+  gap: 16px;
+  justify-items: inherit;
+}
+.o-pt15-msg {
+  font: 400 clamp(24px, 3vw, 38px) / 1.3 var(--serif);
+  max-width: 640px;
+}
+.o-pt15-s {
+  font-size: clamp(64px, 8vw, 100px);
+}

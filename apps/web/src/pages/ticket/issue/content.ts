@@ -12,6 +12,7 @@ export const ISSUE = {
     full: "Hasri Wiji Aqsari",
     parents: "Putri dari Bpk. Buasan & Ibu Nasu'ah",
     instagram: "hasriwiji",
+    role: "Dosen Statistika",
     pic: 4 as Pic,
   },
   groom: {
@@ -19,6 +20,7 @@ export const ISSUE = {
     full: "Mohamad Rizal Ramli",
     parents: "Putra dari Bpk. Ngatmari & Ibu Khotimah",
     instagram: "rizzal_ramli",
+    role: "Programmer",
     pic: 5 as Pic,
   },
   guest: { name: "Bpk. Andi Saputra", group: "Keluarga" },
@@ -26,10 +28,10 @@ export const ISSUE = {
   dateParts: ["21", "05", "2027"],
   target: "2027-05-21T08:00:00+07:00",
   city: "Jakarta",
-  cover: { pic: 1 as Pic },
+  cover: { pic: 4 as Pic },
   /** Sinopsis: surat singkat dari mempelai. */
   letter: [
-    "Dengan memohon rahmat dan ridha Allah SWT, kami bermaksud menyelenggarakan pernikahan kami. Ini kisah dua orang yang bertemu di ruang kuliah yang terlalu dingin, lalu memutuskan untuk berjalan bersama.",
+    "Dengan memohon rahmat dan ridha Allah SWT, kami bermaksud menyelenggarakan pernikahan kami. Ini kisah dua orang yang bertemu di bangku SMP pada 2013, sempat terpisah ratusan kilometer, lalu memutuskan untuk berjalan bersama.",
     "Kehadiran dan doa Anda adalah hadiah terbaik bagi kami. Semoga berkenan menyaksikan bab yang ini.",
   ],
   /** Kredit akhir: peran di kiri, nama di kanan. */
@@ -71,52 +73,102 @@ export const ISSUE = {
       maps: "https://maps.google.com/?q=Gedung+Graha+Bunga+Jakarta",
     },
   ],
+  /** Tanggal mulai pacaran: Mei 2013 (tanggal persisnya belum dipastikan). */
+  since: "2013-05-01T00:00:00+07:00",
+  /**
+   * Bab cerita, 2013 sampai 2027. `km` = jarak di antara kami pada tahun itu (angka contoh, kota
+   * LDR belum diisi), dipakai untuk grafik di halaman undangan.
+   */
   story: [
     {
-      year: "2019",
-      place: "Ruang kuliah",
-      title: "Bertemu",
+      year: "2013",
+      place: "SMP",
+      title: "Mulai pacaran",
+      short:
+        "Mei 2013, masih di SMP yang sama. Dimulai dari pinjam catatan yang tidak pernah dikembalikan.",
+      nerd: "t = 0. Observasi pertama. Ukuran sampel: dua remaja, satu buku catatan.",
       pic: 5 as Pic,
       body: [
-        "Kami bertemu di ruang kuliah yang terlalu dingin, dalam satu kelompok tugas yang tidak pernah selesai tepat waktu. Hasri membawa catatan paling rapi, Ramli membawa camilan paling banyak.",
-        "Tidak ada kilat atau musik latar. Hanya dua orang yang diam-diam senang karena kelompok itu tidak kunjung bubar.",
+        "Mei 2013, masih di SMP yang sama. Dimulai dari pinjam catatan yang tidak pernah dikembalikan.",
       ],
-      quote: "Tidak ada kilat atau musik latar, hanya dua orang yang diam-diam senang.",
+      quote: "Dimulai dari pinjam catatan.",
     },
     {
-      year: "2022",
-      place: "Kedai kopi",
-      title: "Mulai mengenal",
-      pic: 4 as Pic,
-      body: [
-        "Percakapan kecil di sela hari yang panjang pelan-pelan jadi kebiasaan. Kopi sore, pesan singkat sebelum tidur, dan pulang lewat jalan yang lebih jauh.",
-        "Di tahun itu kami belajar bahwa saling mengenal bukan soal tahu semua hal, tetapi soal mau terus bertanya.",
-      ],
-      quote: "Saling mengenal bukan soal tahu semua hal, tetapi mau terus bertanya.",
-    },
-    {
-      year: "2023",
-      place: "Puncak gunung",
-      title: "Memutuskan",
+      year: "2014",
+      place: "Dua SMA",
+      title: "Beda sekolah",
+      short: "SMA di sekolah yang berbeda. Jaraknya baru beberapa kilometer, tapi sudah terasa.",
+      nerd: "Dua sampel independen. Uji-t dua arah: rindu berbeda signifikan, p < 0,05.",
       pic: 2 as Pic,
+      body: ["SMA di sekolah yang berbeda. Jaraknya baru beberapa kilometer, tapi sudah terasa."],
+      quote: "Beberapa kilometer, tapi sudah terasa.",
+    },
+    {
+      year: "2016",
+      place: "Jember – Surabaya",
+      title: "Lulus, lalu LDR",
+      short:
+        "Kuliah di dua kota berbeda. Jarak diukur dalam kilometer, rindu dalam panggilan video.",
+      nerd: "Galat ruang naik tajam. Varians rindu tidak lagi konstan (heteroskedastis).",
+      pic: 3 as Pic,
       body: [
-        "Satu perjalanan panjang ke pegunungan membuat semuanya jelas. Di puncak yang berangin itu, tanpa sinyal dan tanpa rencana, kami sepakat untuk melangkah bersama.",
-        "Keputusannya sederhana. Menjalaninya yang ternyata penuh kejutan.",
+        "Kuliah di dua kota berbeda. Jarak diukur dalam kilometer, rindu dalam panggilan video.",
       ],
-      quote: "Keputusannya sederhana. Menjalaninya yang penuh kejutan.",
+      quote: "Rindu diukur dalam panggilan video.",
+    },
+    {
+      year: "2021",
+      place: "Kampus dan kantor",
+      title: "Mulai bekerja",
+      short: "Hasri mengajar statistika, Ramli menulis kode. Jaraknya pelan-pelan menyusut.",
+      nerd: 'Hasri: lm(rindu ~ jarak). Ramli: git commit -m "pulang lebih sering". Tren menurun.',
+      pic: 2 as Pic,
+      body: ["Hasri mengajar statistika, Ramli menulis kode. Jaraknya pelan-pelan menyusut."],
+      quote: "Jaraknya pelan-pelan menyusut.",
     },
     {
       year: "2026",
       place: "Rumah keluarga",
-      title: "Melamar",
-      pic: 3 as Pic,
-      body: [
-        "Dua keluarga duduk di satu meja yang sama, ditemani teh hangat dan cerita lama yang diulang-ulang. Hari itu kami tahu bahwa rumah yang kami cari ternyata sudah ada.",
-        "Kini tinggal satu bab lagi sebelum bab yang baru dimulai.",
-      ],
-      quote: "Rumah yang kami cari ternyata sudah ada.",
+      title: "Lamaran",
+      short: "Dua keluarga di satu meja, ditemani teh hangat dan cerita lama yang diulang-ulang.",
+      nerd: "Uji hipotesis dua keluarga: H\u2080 ditolak dengan suara bulat.",
+      pic: 4 as Pic,
+      body: ["Dua keluarga di satu meja, ditemani teh hangat dan cerita lama yang diulang-ulang."],
+      quote: "Dua keluarga di satu meja.",
+    },
+    {
+      year: "2027",
+      place: "Jakarta",
+      title: "Menikah",
+      short: "21 Mei. Jarak di antara kami: nol kilometer, untuk seterusnya.",
+      nerd: "lim jarak(t) = 0 saat t → 21.05.2027. Konvergen.",
+      pic: 1 as Pic,
+      body: ["21 Mei. Jarak di antara kami: nol kilometer, untuk seterusnya."],
+      quote: "Nol kilometer, untuk seterusnya.",
     },
   ],
+  /** Kisah lengkap di Instagram, ditautkan di bawah Cerita kami. */
+  storyInstagram: { handle: "storytelllens", url: "https://www.instagram.com/storytelllens/" },
+  /** Jarak per tahun (km) Jember–Surabaya ±200 km saat LDR; kapan LDR berakhir masih angka contoh. */
+  distance: [
+    [2013, 0],
+    [2013.6, 6],
+    [2014, 7],
+    [2015, 6],
+    [2016, 7],
+    [2016.6, 196],
+    [2017, 198],
+    [2018, 194],
+    [2019, 199],
+    [2020, 196],
+    [2021, 195],
+    [2022, 197],
+    [2023, 194],
+    [2024, 196],
+    [2025, 120],
+    [2026, 15],
+    [2027, 0],
+  ] as [number, number][],
   gallery: [
     { cap: "Senja di lereng", pic: 2 as Pic },
     { cap: "Kabut pagi", pic: 3 as Pic },
@@ -130,10 +182,17 @@ export const ISSUE = {
     { provider: "Mandiri", number: "9812 1212 77", holder: "Mohamad Rizal Ramli" },
     { provider: "GoPay", number: "0822 4714 1420", holder: "Hasri Wiji" },
   ],
+  /** Alamat pengiriman kado (contoh). */
+  giftAddress: {
+    name: "Hasri Wiji Aqsari",
+    address: "Jl. Melati No. 5, Kebayoran Baru, Jakarta Selatan 12160",
+  },
+  /** Daftar kado contoh. `url` = tautan produk; foto produk menyusul dari admin (photoMediaId). */
   wishes: [
     {
       id: "kopi",
       name: "Mesin kopi manual",
+      url: "https://www.tokopedia.com/search?st=product&q=mesin%20kopi%20manual",
       note: "Untuk pagi yang pelan.",
       quantity: 1,
       claimed: 0,
@@ -141,6 +200,7 @@ export const ISSUE = {
     {
       id: "piring",
       name: "Set piring keramik",
+      url: "https://www.tokopedia.com/search?st=product&q=set%20piring%20keramik",
       note: "Warna putih atau krem, 6 buah.",
       quantity: 2,
       claimed: 1,
@@ -148,6 +208,7 @@ export const ISSUE = {
     {
       id: "sprei",
       name: "Sprei katun",
+      url: "https://www.tokopedia.com/search?st=product&q=sprei%20katun",
       note: "Ukuran 180 x 200, warna netral.",
       quantity: 2,
       claimed: 0,
@@ -155,6 +216,7 @@ export const ISSUE = {
     {
       id: "blender",
       name: "Blender",
+      url: "https://www.tokopedia.com/search?st=product&q=blender",
       note: "Yang tidak terlalu berisik.",
       quantity: 1,
       claimed: 1,
@@ -162,6 +224,7 @@ export const ISSUE = {
     {
       id: "buku",
       name: "Buku resep",
+      url: "https://www.tokopedia.com/search?st=product&q=buku%20resep",
       note: "Boleh bekas, asal penuh coretan.",
       quantity: 3,
       claimed: 0,
@@ -169,6 +232,7 @@ export const ISSUE = {
     {
       id: "lampu",
       name: "Lampu meja",
+      url: "https://www.tokopedia.com/search?st=product&q=lampu%20meja",
       note: "Cahaya hangat untuk ruang baca.",
       quantity: 1,
       claimed: 0,

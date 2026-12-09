@@ -82,6 +82,7 @@ export const navGroups: NavGroup[] = [
           { title: "FAQ", url: "/admin/undangan/faq" },
           { title: "Wishlist", url: "/admin/undangan/wishlist" },
           { title: "Susunan", url: "/admin/undangan/susunan" },
+          { title: "Teks", url: "/admin/undangan/teks" },
         ],
       },
     ],

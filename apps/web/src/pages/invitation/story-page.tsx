@@ -87,8 +87,10 @@ export function StoryPage() {
                   />
                 )}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  {item.whenLabel && (
-                    <p className="text-xs font-medium text-muted-foreground">{item.whenLabel}</p>
+                  {(item.whenLabel || item.place) && (
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {[item.whenLabel, item.place].filter(Boolean).join(" · ")}
+                    </p>
                   )}
                   <p className="font-semibold">{item.title}</p>
                   {item.body && (
@@ -140,13 +142,14 @@ export function StoryPage() {
 function StoryForm({ item, onDone }: { item: StoryItem | null; onDone: () => void }) {
   const refresh = useRefresh();
   const [whenLabel, setWhenLabel] = useState(item?.whenLabel ?? "");
+  const [place, setPlace] = useState(item?.place ?? "");
   const [title, setTitle] = useState(item?.title ?? "");
   const [body, setBody] = useState(item?.body ?? "");
   const [photo, setPhoto] = useState<MediaRef | null>(item?.photo ?? null);
 
   const save = useMutation({
     mutationFn: () => {
-      const input = { whenLabel, title, body, photoMediaId: photo?.id ?? null };
+      const input = { whenLabel, place, title, body, photoMediaId: photo?.id ?? null };
       return item
         ? adminApi.invitation.updateStory(item.id, input)
         : adminApi.invitation.createStory(input);
@@ -177,6 +180,16 @@ function StoryForm({ item, onDone }: { item: StoryItem | null; onDone: () => voi
             )}
           </Field>
         </div>
+        <Field label="Tempat">
+          {(id) => (
+            <Input
+              id={id}
+              maxLength={80}
+              value={place}
+              onChange={(e) => setPlace(e.target.value)}
+            />
+          )}
+        </Field>
         <Field label="Cerita" hint={`${body.length}/1500 karakter.`}>
           {(id) => (
             <Textarea

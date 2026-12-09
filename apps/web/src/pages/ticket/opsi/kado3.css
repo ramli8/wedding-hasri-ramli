@@ -1,0 +1,317 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Tanda kasih 16–20 */
+.o-kd3-out {
+  max-width: 720px;
+  margin: 28px auto 0;
+  animation: o-kd3-up 0.6s var(--ease) both;
+}
+@keyframes o-kd3-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+}
+
+/* 16 Katalog kado */
+.o-kd16-btns {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.o-kd16-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  margin-top: 28px;
+}
+.o-kd16-card {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 20px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  animation: o-kd3-up 0.5s var(--ease) both;
+  animation-delay: calc(var(--d) * 60ms);
+}
+.o-kd16-card.closed {
+  opacity: 0.55;
+}
+.o-kd16-ini {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--bg-2);
+  font: italic 400 64px / 1 var(--serif);
+  color: var(--clay);
+}
+.o-kd16-card b {
+  font: 400 22px / 1.2 var(--serif);
+}
+.o-kd16-note {
+  color: var(--mute);
+  font-size: 14px;
+}
+.o-kd16-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--bg-2);
+  overflow: hidden;
+}
+.o-kd16-bar i {
+  display: block;
+  height: 100%;
+  background: var(--clay);
+  transform: scaleX(var(--q));
+  transform-origin: left;
+}
+.o-kd16-q {
+  font: 500 12px / 1 var(--sans);
+  color: var(--mute);
+}
+
+/* 17 Amplop disobek */
+.o-kd17-env {
+  position: relative;
+  max-width: 720px;
+  margin: 0 auto;
+  background: #e4d2b4;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 30px 60px -40px rgb(43 37 32 / 0.6);
+}
+.o-kd17-strip {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  background: #d6c09c;
+  border-block: 2px dashed rgb(43 37 32 / 0.25);
+  font: 500 11px / 1 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  transition:
+    transform 0.8s var(--move),
+    opacity 0.8s ease;
+}
+.o-kd17-env.on .o-kd17-strip {
+  transform: translate3d(105%, -10px, 0) rotate(6deg);
+  opacity: 0;
+}
+.o-kd17-front {
+  min-height: 240px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: 24px;
+}
+.o-kd17-s {
+  font-size: clamp(44px, 6vw, 70px);
+  color: var(--ink-2);
+}
+.o-kd17-in {
+  margin: 14px;
+  padding: clamp(18px, 3vw, 32px);
+  background: var(--paper);
+  border-radius: 6px;
+  display: grid;
+  gap: 16px;
+  animation: o-kd3-up 0.6s var(--ease) 0.4s both;
+}
+.o-kd17-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 18 Dua pintu lemari */
+.o-kd18-cab {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px;
+  background: #3b3029;
+  border-radius: 10px;
+  perspective: 1200px;
+  gap: 4px;
+}
+.ops .o-kd18-door {
+  height: 260px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform-style: preserve-3d;
+  transition: transform 0.9s var(--move);
+}
+.o-kd18-door.l {
+  transform-origin: left center;
+}
+.o-kd18-door.r {
+  transform-origin: right center;
+}
+.o-kd18-door.l.on {
+  transform: rotateY(-58deg);
+}
+.o-kd18-door.r.on {
+  transform: rotateY(58deg);
+}
+.o-kd18-face {
+  position: relative;
+  height: 100%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px;
+  background: var(--sand);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 10px rgb(255 255 255 / 0.12);
+}
+.o-kd18-t {
+  font: 400 clamp(19px, 3vw, 32px) / 1.1 var(--serif);
+  padding-inline: 14px;
+  text-align: center;
+}
+.o-kd18-knob {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--clay);
+}
+.o-kd18-door.l .o-kd18-knob {
+  right: 16px;
+}
+.o-kd18-door.r .o-kd18-knob {
+  left: 16px;
+}
+
+/* 19 Gulungan kertas */
+.o-kd19-row {
+  display: grid;
+  gap: 24px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+@media (min-width: 860px) {
+  .o-kd19-row {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+.ops .o-kd19-rod {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(#b38a66, #8c6446 60%, #6f4e37);
+  color: var(--paper);
+  box-shadow: 0 10px 20px -12px rgb(43 37 32 / 0.7);
+}
+.o-kd19-rod span:first-child {
+  font: 400 24px / 1 var(--serif);
+}
+.o-kd19-rod .o-lbl {
+  color: rgb(250 246 239 / 0.8);
+}
+.o-kd19-paper {
+  margin: -10px 14px 0;
+  padding: 26px 18px 20px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  transform-origin: top;
+  animation: o-kd19-unroll 0.8s var(--move) both;
+}
+@keyframes o-kd19-unroll {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* 20 Dua langkah */
+.o-kd20-steps {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin-bottom: 24px;
+}
+.o-kd20-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 14px / 1 var(--sans);
+  color: var(--mute);
+}
+.o-kd20-steps span {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rule);
+}
+.o-kd20-steps li.on {
+  color: var(--ink);
+}
+.o-kd20-steps li.on span {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+.o-kd20-steps li.done span {
+  background: var(--sand);
+  border-color: var(--sand);
+}
+.o-kd20-pick {
+  display: grid;
+  gap: 14px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+@media (min-width: 700px) {
+  .o-kd20-pick {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.ops .o-kd20-opt {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  text-align: left;
+  transition:
+    transform 0.25s var(--ease),
+    border-color 0.25s ease;
+}
+.o-kd20-opt:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--ink);
+}
+.o-kd20-opt b {
+  font: 400 28px / 1.1 var(--serif);
+}
+.o-kd20-opt span:last-child {
+  color: var(--mute);
+}
+.o-kd20-back {
+  margin-top: 18px;
+}

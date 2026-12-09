@@ -18,7 +18,7 @@ import { AppError } from "../http/errors.js";
 import { clientIp } from "../http/middleware.js";
 import { validate } from "../http/validate.js";
 import { getGuestPhoto } from "../services/booth.js";
-import { createInvitationCache, type InvitationCache } from "../services/layout.js";
+import { createInvitationCache, getGifts, type InvitationCache } from "../services/layout.js";
 import {
   findGuestByCode,
   getTicket,
@@ -44,6 +44,8 @@ export function publicRoutes(
 ) {
   const guessLimiter = new FailureLimiter({ max: 30, windowMs: WINDOW_MS });
   const writeLimiter = new FailureLimiter({ max: 20, windowMs: WINDOW_MS });
+  /** Ucapan dari pengunjung umum (tanpa kode) hanya bisa dibatasi per IP. */
+  const anonLimiter = new FailureLimiter({ max: 10, windowMs: WINDOW_MS });
   const tooMany = () =>
     new AppError(429, "RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi nanti.");
 
@@ -106,6 +108,12 @@ export function publicRoutes(
         countWrite(input.code);
         return c.json({ rsvp: await submitRsvp(db, input) });
       })
+      // Rekening, wishlist, dan alamat kirim kado: hanya untuk tamu berkode, tidak untuk `/`.
+      .get("/gifts/:code", validate("param", codeParam), async (c) => {
+        await knownCode(clientIp(c, config.trustProxy), c.req.valid("param").code);
+        c.header("cache-control", "no-store");
+        return c.json(await getGifts(db));
+      })
       // Hadiah wishlist yang dipilih tamu ini (hanya miliknya sendiri).
       .get("/claims/:code", validate("param", codeParam), async (c) => {
         const guest = await knownCode(clientIp(c, config.trustProxy), c.req.valid("param").code);
@@ -126,9 +134,15 @@ export function publicRoutes(
       })
       .post("/guestbook", validate("json", guestbookPostRequestSchema), async (c) => {
         const input = c.req.valid("json");
-        await knownCode(clientIp(c, config.trustProxy), input.code);
-        countWrite(input.code);
-        return c.json({ entry: await postGuestbook(db, input) }, 201);
+        const ip = clientIp(c, config.trustProxy);
+        if (input.code) {
+          const guest = await knownCode(ip, input.code);
+          countWrite(input.code);
+          return c.json({ entry: await postGuestbook(db, input, guest) }, 201);
+        }
+        if (anonLimiter.isBlocked(ip)) throw tooMany();
+        anonLimiter.recordFailure(ip);
+        return c.json({ entry: await postGuestbook(db, input, null) }, 201);
       })
       // Pesan suara (multipart: code, durationMs, audio). Hanya admin yang bisa mendengarkannya.
       .post(

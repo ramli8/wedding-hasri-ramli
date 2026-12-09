@@ -6,7 +6,9 @@ import {
   MEDIA_JPEG_FILE,
   MEDIA_OG_FILE,
   type Media,
+  type MediaFormat,
   type MediaVariant,
+  mediaFile,
   mediaUrl,
   OG_HEIGHT,
   OG_WIDTH,
@@ -19,6 +21,7 @@ import sharp from "sharp";
 import type { Db } from "../db/client.js";
 import { media } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
+import { stripJpegMetadata } from "./jpeg-clean.js";
 
 // Batas piksel gambar masukan (mencegah "bom dekompresi": berkas kecil yang terurai jadi raksasa).
 const MAX_INPUT_PIXELS = 50_000_000;
@@ -34,6 +37,8 @@ export const MEDIA_USERS: { table: string; column: string }[] = [
   { table: "gift_accounts", column: "qr_media_id" },
   { table: "wishlist_items", column: "photo_media_id" },
   { table: "invitation_cover", column: "photo_media_id" },
+  { table: "invitation_cover", column: "closing_photo_media_id" },
+  { table: "invitation_cover", column: "story_ig_photo_media_id" },
   { table: "settings", column: "seo_image_media_id" },
   { table: "settings", column: "logo_media_id" },
   { table: "booth_photos", column: "media_id" },
@@ -49,7 +54,7 @@ const toMedia = (row: typeof media.$inferSelect): Media => ({
   bytes: row.bytes,
   originalName: row.originalName,
   createdAt: row.createdAt.toISOString(),
-  large: mediaUrl(row.id, "large"),
+  large: mediaUrl(row.id, "large", row.format as MediaFormat),
   thumb: mediaUrl(row.id, "thumb"),
 });
 
@@ -62,14 +67,71 @@ const unsupported = () =>
  * piksel terhadap aslinya di bawah 1 dari 255, jadi detail halus dan warna tetap terjaga. WebP
  * berlossy biasa, bahkan di kualitas 95, masih mengurangi detail warna (selisih 2-5). Hanya
  * `thumb` yang dikecilkan dan berlossy.
+ *
+ * `effort: 0` untuk `large`: hanya mengatur seberapa keras encoder mencari berkas terkecil, bukan
+ * kualitas. Diukur pada foto 24 MP: effort 4 (bawaan) 68–178 detik, selisih piksel maks 1;
+ * effort 0 7 detik, selisih 0, berkas ±27% lebih besar. Tanpa ini unggahan terasa macet.
  */
 async function render(input: Buffer, variant: MediaVariant) {
   const side = variant === "large" ? MAX_LARGE_SIDE : THUMB_SIDE;
   return sharp(input, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .resize({ width: side, height: side, fit: "inside", withoutEnlargement: true })
-    .webp(variant === "large" ? { nearLossless: true, quality: 95 } : { quality: 80 })
+    .webp(variant === "large" ? { nearLossless: true, quality: 95, effort: 0 } : { quality: 80 })
     .toBuffer({ resolveWithObject: true });
+}
+
+type Prepared = {
+  format: MediaFormat;
+  large: Buffer;
+  thumb: Buffer;
+  width: number;
+  height: number;
+};
+
+/**
+ * JPEG disimpan apa adanya: data gambarnya disalin byte demi byte (tanpa kompres ulang, tanpa
+ * perkecilan), hanya metadata yang dibuang (lihat stripJpegMetadata). Jauh lebih cepat daripada
+ * mengodekan ulang (foto 24 MP: ±0,06 detik, bukan ±7 detik) dan berkasnya tetap seukuran asli.
+ * null bila bukan JPEG biasa atau melebihi MAX_LARGE_SIDE; pemanggil memakai jalur WebP.
+ */
+async function prepareOriginalJpeg(input: Buffer): Promise<Prepared | null> {
+  const meta = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  if (meta.format !== "jpeg" || !meta.width || !meta.height) return null;
+  if (meta.width * meta.height > MAX_INPUT_PIXELS) return null;
+  if (Math.max(meta.width, meta.height) > MAX_LARGE_SIDE) return null;
+  const orientation = meta.orientation ?? 1;
+  const large = stripJpegMetadata(input, orientation);
+  if (!large) return null;
+  // Thumbnail sekaligus memastikan JPEG-nya benar-benar bisa dibaca.
+  const thumb = await render(input, "thumb");
+  // Orientasi 5-8: foto diputar 90°, jadi lebar dan tinggi tampilannya tertukar.
+  const turned = orientation >= 5 && orientation <= 8;
+  return {
+    format: "jpeg",
+    large,
+    thumb: thumb.data,
+    width: turned ? meta.height : meta.width,
+    height: turned ? meta.width : meta.height,
+  };
+}
+
+async function prepare(input: Buffer): Promise<Prepared> {
+  try {
+    const original = await prepareOriginalJpeg(input);
+    if (original) return original;
+    const large = await render(input, "large");
+    const thumb = await render(input, "thumb");
+    return {
+      format: "webp",
+      large: large.data,
+      thumb: thumb.data,
+      width: large.info.width,
+      height: large.info.height,
+    };
+  } catch {
+    throw unsupported();
+  }
 }
 
 export async function saveMedia(
@@ -77,28 +139,22 @@ export async function saveMedia(
   dir: string,
   input: { buffer: Buffer; originalName: string | null },
 ): Promise<Media> {
-  let large: Awaited<ReturnType<typeof render>>;
-  let thumb: Awaited<ReturnType<typeof render>>;
-  try {
-    large = await render(input.buffer, "large");
-    thumb = await render(input.buffer, "thumb");
-  } catch {
-    throw unsupported();
-  }
+  const prepared = await prepare(input.buffer);
 
   const id = randomUUID();
   const folder = join(dir, id);
   await mkdir(folder, { recursive: true });
   try {
-    await writeFile(join(folder, "large.webp"), large.data);
-    await writeFile(join(folder, "thumb.webp"), thumb.data);
+    await writeFile(join(folder, mediaFile("large", prepared.format)), prepared.large);
+    await writeFile(join(folder, "thumb.webp"), prepared.thumb);
     const [row] = await db
       .insert(media)
       .values({
         id,
-        width: large.info.width,
-        height: large.info.height,
-        bytes: large.info.size,
+        width: prepared.width,
+        height: prepared.height,
+        bytes: prepared.large.length,
+        format: prepared.format,
         originalName: input.originalName?.slice(0, 200) || null,
       })
       .returning();
@@ -179,17 +235,26 @@ export async function sweepOrphanMedia(db: Db, dir: string, now = Date.now()): P
   return removed;
 }
 
-/** Isi berkas varian untuk disajikan, atau null bila tidak ada. */
+/** Isi satu berkas di folder gambar (mis. `large.jpg`), atau null bila tidak ada. */
+export async function readMediaFile(dir: string, id: string, file: string): Promise<Buffer | null> {
+  try {
+    return await readFile(join(dir, id, file));
+  } catch {
+    return null;
+  }
+}
+
+/** Isi berkas varian, atau null bila tidak ada. `large` bisa `large.jpg` atau `large.webp`. */
 export async function readVariant(
   dir: string,
   id: string,
   variant: MediaVariant,
 ): Promise<Buffer | null> {
-  try {
-    return await readFile(join(dir, id, `${variant}.webp`));
-  } catch {
-    return null;
-  }
+  if (variant === "thumb") return readMediaFile(dir, id, "thumb.webp");
+  return (
+    (await readMediaFile(dir, id, mediaFile("large", "jpeg"))) ??
+    readMediaFile(dir, id, mediaFile("large", "webp"))
+  );
 }
 
 /**
@@ -220,6 +285,9 @@ export async function saveJpegCopy(dir: string, id: string, input: Buffer): Prom
  * sekali dari varian `large` (near-lossless) lalu disimpan.
  */
 export async function readJpeg(dir: string, id: string): Promise<Buffer | null> {
+  // Unggahan JPEG yang disimpan apa adanya sudah berupa JPEG penuh.
+  const original = await readMediaFile(dir, id, mediaFile("large", "jpeg"));
+  if (original) return original;
   try {
     return await readFile(join(dir, id, MEDIA_JPEG_FILE));
   } catch {
@@ -229,12 +297,23 @@ export async function readJpeg(dir: string, id: string): Promise<Buffer | null> 
   }
 }
 
-/** Memastikan salinan JPEG ada (dibuat dari `large` bila belum) tanpa membaca isinya. */
-export async function ensureJpeg(dir: string, id: string): Promise<void> {
+/**
+ * Path JPEG penuh foto ini: `large.jpg` asli bila ada (tidak disalin, tidak dikodekan ulang),
+ * selain itu salinan `photo.jpg` yang dibuat sekali dari `large` bila belum ada.
+ */
+export async function ensureJpeg(dir: string, id: string): Promise<string> {
+  const original = join(dir, id, mediaFile("large", "jpeg"));
   try {
-    await access(join(dir, id, MEDIA_JPEG_FILE));
+    await access(original);
+    return original;
   } catch {
-    await readJpeg(dir, id);
+    const copy = join(dir, id, MEDIA_JPEG_FILE);
+    try {
+      await access(copy);
+    } catch {
+      await readJpeg(dir, id);
+    }
+    return copy;
   }
 }
 
@@ -267,6 +346,7 @@ async function readDerived(
 export function readOgImage(dir: string, id: string): Promise<Buffer | null> {
   return readDerived(dir, id, MEDIA_OG_FILE, (large) =>
     sharp(large, { limitInputPixels: MAX_INPUT_PIXELS })
+      .rotate()
       .resize({ width: OG_WIDTH, height: OG_HEIGHT, fit: "cover", position: "centre" })
       .flatten({ background: "#ffffff" })
       .jpeg({ quality: 82, mozjpeg: true })
@@ -282,6 +362,7 @@ export function readSiteIcon(dir: string, id: string, name: SiteIconName): Promi
     // Ikon maskable: logo di 80% tengah, sisanya latar, agar tidak terpotong lingkaran Android.
     const inner = mode === "maskable" ? Math.round(size * 0.8) : size;
     const logo = await sharp(large, { limitInputPixels: MAX_INPUT_PIXELS })
+      .rotate()
       .resize({ width: inner, height: inner, fit: "contain", background: transparent })
       .png()
       .toBuffer();

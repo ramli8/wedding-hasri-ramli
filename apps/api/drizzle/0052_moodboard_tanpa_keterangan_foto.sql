@@ -1,0 +1,1 @@
+ALTER TABLE "moodboard_photos" DROP COLUMN "caption";

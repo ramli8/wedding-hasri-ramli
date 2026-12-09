@@ -9,6 +9,8 @@ import {
   type boothConfigSchema,
   type GuestPhotoResponse,
   MEDIA_JPEG_FILE,
+  type MediaFormat,
+  mediaFile,
   mediaJpegUrl,
   mediaUrl,
 } from "@wedding/shared";
@@ -54,6 +56,7 @@ export async function getGuestPhoto(
       takenAt: boothPhotos.takenAt,
       mediaId: media.id,
       width: media.width,
+      format: media.format,
       height: media.height,
     })
     .from(boothPhotos)
@@ -69,7 +72,7 @@ export async function getGuestPhoto(
         id: row.mediaId,
         width: row.width,
         height: row.height,
-        large: mediaUrl(row.mediaId, "large"),
+        large: mediaUrl(row.mediaId, "large", row.format as MediaFormat),
         thumb: mediaUrl(row.mediaId, "thumb"),
         jpeg: mediaJpegUrl(row.mediaId),
       },
@@ -112,12 +115,15 @@ export async function saveBoothPhoto(
     buffer,
     originalName: `photobooth-${meta.takenAt.slice(0, 19).replace(/[:T]/g, "-")}.jpg`,
   });
-  try {
-    // Dibuat sekarang agar tamu yang memindai QR tidak menunggu konversi saat acara.
-    await saveJpegCopy(dir, saved.id, buffer);
-  } catch (err) {
-    await discardMedia(db, dir, saved.id);
-    throw err;
+  // Unggahan JPEG disimpan asli sebagai large.jpg, jadi itulah JPEG untuk tamu. Hanya bila bukan
+  // JPEG, salinannya dibuat sekarang agar tamu yang memindai QR tidak menunggu konversi saat acara.
+  if (!saved.large.endsWith(`/${mediaFile("large", "jpeg")}`)) {
+    try {
+      await saveJpegCopy(dir, saved.id, buffer);
+    } catch (err) {
+      await discardMedia(db, dir, saved.id);
+      throw err;
+    }
   }
   const inserted = await db
     .insert(boothPhotos)
@@ -150,6 +156,7 @@ export async function listBoothPhotos(
       deviceName: devices.name,
       mediaId: media.id,
       width: media.width,
+      format: media.format,
       height: media.height,
     })
     .from(boothPhotos)
@@ -171,7 +178,7 @@ export async function listBoothPhotos(
         id: row.mediaId,
         width: row.width,
         height: row.height,
-        large: mediaUrl(row.mediaId, "large"),
+        large: mediaUrl(row.mediaId, "large", row.format as MediaFormat),
         thumb: mediaUrl(row.mediaId, "thumb"),
         jpeg: mediaJpegUrl(row.mediaId),
       },
@@ -182,16 +189,17 @@ export async function listBoothPhotos(
 /**
  * ZIP semua foto booth (salinan JPEG resolusi asli, sama dengan unduhan tamu), urut waktu. Nama
  * berkas memuat waktu WIB agar mudah dicari, mis. `photobooth-2027-05-21_19-12-03-<id8>.jpg`.
- * Foto lama yang belum punya salinan JPEG dibuatkan dulu.
+ * Isinya JPEG asli (`large.jpg`); foto lama tanpa itu memakai salinan `photo.jpg` (dibuat bila belum ada).
  */
 export async function boothPhotosZip(db: Db, dir: string): Promise<ReadableStream<Uint8Array>> {
   const rows = await db
     .select({ id: boothPhotos.id, mediaId: boothPhotos.mediaId, takenAt: boothPhotos.takenAt })
     .from(boothPhotos)
     .orderBy(boothPhotos.takenAt, boothPhotos.id);
-  for (const row of rows) await ensureJpeg(dir, row.mediaId);
+  const sources: string[] = [];
+  for (const row of rows) sources.push(await ensureJpeg(dir, row.mediaId));
   return zipFilesStream(
-    rows.map((row) => {
+    rows.map((row, index) => {
       const wib = new Date(row.takenAt.getTime() + 7 * 60 * 60 * 1000)
         .toISOString()
         .slice(0, 19)
@@ -199,7 +207,7 @@ export async function boothPhotosZip(db: Db, dir: string): Promise<ReadableStrea
         .replace(/:/g, "-");
       return {
         name: `photobooth-${wib}-${row.id.slice(-8)}.jpg`,
-        source: join(dir, row.mediaId, MEDIA_JPEG_FILE),
+        source: sources[index] as string,
       };
     }),
   );

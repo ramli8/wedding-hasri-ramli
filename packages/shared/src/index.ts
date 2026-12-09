@@ -12,6 +12,7 @@ export * from "./guestbook.js";
 export * from "./guests.js";
 export * from "./home.js";
 export * from "./invitation.js";
+export * from "./invitation-texts.js";
 export * from "./layar.js";
 export * from "./media.js";
 export * from "./message.js";

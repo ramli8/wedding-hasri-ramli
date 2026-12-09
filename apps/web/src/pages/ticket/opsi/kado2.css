@@ -1,0 +1,373 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Tanda kasih 11–15 */
+.o-kd11-out {
+  max-width: 720px;
+  margin: 28px auto 0;
+  animation: o-kd-up 0.6s var(--ease) both;
+}
+@keyframes o-kd-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+}
+
+/* 11 Kotak kado */
+.o-kd11-box {
+  position: relative;
+  width: min(380px, 86vw);
+  margin: 70px auto 0;
+}
+.o-kd11-base {
+  height: 220px;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--sand);
+  border-radius: 6px;
+  background-image: linear-gradient(90deg, transparent 45%, var(--clay) 45% 55%, transparent 55%);
+}
+.o-kd11-lid {
+  position: absolute;
+  top: -40px;
+  left: -14px;
+  right: -14px;
+  height: 52px;
+  z-index: 2;
+  background: #cfb894;
+  background-image: linear-gradient(90deg, transparent 45%, var(--clay) 45% 55%, transparent 55%);
+  border-radius: 6px;
+  box-shadow: 0 8px 16px -10px rgb(43 37 32 / 0.5);
+  transform-origin: 0 100%;
+  transition: transform 0.9s var(--move);
+}
+.o-kd11-bow {
+  position: absolute;
+  left: 50%;
+  top: -34px;
+  width: 80px;
+  height: 40px;
+  margin-left: -40px;
+  border-radius: 50% 50% 0 0;
+  border: 10px solid var(--clay);
+  border-bottom: 0;
+}
+.o-kd11-box.on .o-kd11-lid {
+  transform: translate3d(-30px, -90px, 0) rotate(-18deg);
+}
+.o-kd11-pick {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  position: relative;
+  animation: o-kd-up 0.6s var(--ease) 0.4s both;
+}
+.o-kd11-pick .o-chip {
+  background: var(--paper);
+}
+
+/* 12 Map dibuka */
+.o-kd12-row {
+  display: grid;
+  gap: 32px;
+  max-width: 820px;
+  margin: 0 auto;
+}
+@media (min-width: 700px) {
+  .o-kd12-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.o-kd12-f {
+  position: relative;
+  height: 240px;
+  perspective: 900px;
+}
+.o-kd12-back {
+  position: absolute;
+  inset: 0;
+  background: #c9b291;
+  border-radius: 4px 14px 10px 10px;
+}
+.o-kd12-back::before {
+  content: "";
+  position: absolute;
+  top: -18px;
+  left: 0;
+  width: 42%;
+  height: 26px;
+  background: #c9b291;
+  border-radius: 10px 10px 0 0;
+}
+.o-kd12-sheet {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 14px;
+  bottom: 10px;
+  background: var(--paper);
+  padding: 16px;
+  border-radius: 4px;
+  box-shadow: 0 4px 10px -6px rgb(43 37 32 / 0.3);
+  transition: transform 0.7s var(--move);
+}
+.o-kd12-f.on .o-kd12-sheet {
+  transform: translate3d(0, -46px, 0);
+}
+.ops .o-kd12-front {
+  position: absolute;
+  inset: 34px 0 0;
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: 6px;
+  padding: 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sand);
+  text-align: left;
+  transform-origin: 50% 100%;
+  transition: transform 0.7s var(--move);
+  box-shadow: 0 -6px 18px -12px rgb(43 37 32 / 0.45);
+}
+.o-kd12-front span:first-child {
+  font: 400 clamp(28px, 3.4vw, 38px) / 1 var(--serif);
+}
+.o-kd12-f.on .o-kd12-front {
+  transform: rotateX(-38deg);
+}
+
+/* 13 Buku tabungan */
+.o-kd13-book {
+  max-width: 760px;
+  margin: 0 auto;
+  display: grid;
+}
+.ops .o-kd13-cover {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 28px;
+  min-height: 200px;
+  border: 0;
+  border-radius: 10px;
+  background: #3b3029;
+  color: var(--bg);
+  text-align: left;
+  box-shadow: 0 30px 50px -34px rgb(43 37 32 / 0.8);
+}
+.o-kd13-cover .o-lbl {
+  color: var(--sand);
+}
+.o-kd13-s {
+  font-size: clamp(48px, 7vw, 72px);
+}
+.o-kd13-book.on .o-kd13-cover {
+  min-height: 0;
+  border-radius: 10px 10px 0 0;
+}
+.o-kd13-page {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  padding: 18px clamp(14px, 3vw, 28px);
+  background-image: repeating-linear-gradient(transparent 0 55px, var(--rule) 55px 56px);
+  transform-origin: top;
+  animation: o-kd13-open 0.6s var(--ease) both;
+}
+@keyframes o-kd13-open {
+  from {
+    opacity: 0;
+    transform: scaleY(0.85);
+  }
+}
+.o-kd13-h,
+.o-kd13-r {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 4px 14px;
+  align-items: center;
+  font:
+    500 14px / 1.4 ui-monospace,
+    Menlo,
+    monospace;
+}
+.o-kd13-h {
+  color: var(--mute);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding-bottom: 10px;
+}
+.o-kd13-h span:nth-child(3) {
+  display: none;
+}
+.o-kd13-r {
+  min-height: 56px;
+  padding: 8px 0;
+}
+.o-kd13-r span:nth-child(3) {
+  grid-column: 2;
+  grid-row: 2;
+  color: var(--mute);
+  font-size: 12px;
+}
+.o-kd13-r .o-chip {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+@media (min-width: 700px) {
+  .o-kd13-h,
+  .o-kd13-r {
+    grid-template-columns: 50px 1.2fr 1fr auto;
+  }
+  .o-kd13-h span:nth-child(3) {
+    display: block;
+  }
+  .o-kd13-r span:nth-child(3) {
+    grid-column: 3;
+    grid-row: 1;
+    font-size: 14px;
+  }
+  .o-kd13-r .o-chip {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}
+.o-kd13-w {
+  margin-top: 24px;
+}
+
+/* 14 Pita ditarik */
+.o-kd14-card {
+  position: relative;
+  max-width: 720px;
+  min-height: 300px;
+  margin: 0 auto;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.o-kd14-rib {
+  position: absolute;
+  background: var(--clay);
+  z-index: 1;
+  transition:
+    transform 0.9s var(--move),
+    opacity 0.9s ease;
+}
+.o-kd14-rib.v {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 22px;
+  margin-left: -11px;
+}
+.o-kd14-rib.h {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 22px;
+  margin-top: -11px;
+}
+.o-kd14-card.on .o-kd14-rib.v {
+  transform: translate3d(0, 110%, 0);
+  opacity: 0;
+}
+.o-kd14-card.on .o-kd14-rib.h {
+  transform: translate3d(110%, 0, 0);
+  opacity: 0;
+}
+.ops .o-kd14-knot {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 18px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 500 13px / 1 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.o-kd14-in {
+  width: 100%;
+  padding: clamp(20px, 4vw, 40px);
+  display: grid;
+  gap: 18px;
+  animation: o-kd-up 0.6s var(--ease) 0.4s both;
+}
+.o-kd14-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 15 Laci kotak korek */
+.o-kd15-row {
+  display: grid;
+  gap: 28px;
+  justify-items: center;
+}
+@media (min-width: 760px) {
+  .o-kd15-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.o-kd15-box {
+  position: relative;
+  width: min(340px, 78vw);
+  height: 150px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.o-kd15-tray {
+  position: absolute;
+  inset: 10px 6px;
+  display: grid;
+  place-items: center end;
+  padding-right: 22px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  transition: transform 0.7s var(--move);
+}
+.o-kd15-box.on .o-kd15-tray {
+  transform: translate3d(42%, 0, 0);
+}
+.o-kd15-sleeve {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 6px;
+  box-shadow: 0 20px 40px -26px rgb(43 37 32 / 0.8);
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 14px,
+    rgb(255 255 255 / 0.04) 14px 15px
+  );
+  transition: transform 0.7s var(--move);
+}
+.o-kd15-box.on .o-kd15-sleeve {
+  transform: translate3d(-12%, 0, 0);
+}
+.o-kd15-sleeve .o-lbl {
+  color: var(--sand);
+}
+.o-kd15-s {
+  font-size: 64px;
+}

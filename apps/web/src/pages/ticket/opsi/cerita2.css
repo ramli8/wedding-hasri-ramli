@@ -1,0 +1,458 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Cerita 11–15 */
+
+/* 11 Buku dibalik halaman */
+.o-cr11-book {
+  position: relative;
+  display: grid;
+  max-width: 1080px;
+  margin: 0 auto;
+  perspective: 2400px;
+}
+@media (min-width: 860px) {
+  .o-cr11-book {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.o-cr11-pg {
+  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  min-height: 420px;
+}
+.o-cr11-pg.l {
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  min-height: 0;
+}
+.o-cr11-pg.l img {
+  animation: o-cr-fade 0.9s ease both;
+}
+.o-cr11-yr {
+  position: absolute;
+  left: 18px;
+  bottom: 10px;
+  font: 400 clamp(54px, 7vw, 96px) / 1 var(--serif);
+  color: var(--paper);
+}
+.o-cr11-pg.r {
+  padding: clamp(24px, 4vw, 52px);
+  display: grid;
+  align-content: center;
+  gap: 22px;
+}
+.o-cr11-q {
+  font-size: clamp(40px, 4.4vw, 56px);
+  color: var(--clay);
+}
+.o-cr11-no {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+}
+.o-cr11-leaf {
+  position: absolute;
+  inset: auto 0 0 auto;
+  top: 0;
+  width: 100%;
+  transform-origin: left center;
+  animation: o-cr11-turn 0.9s var(--move) forwards;
+  pointer-events: none;
+}
+.o-cr11-leaf .o-cr11-pg {
+  height: 100%;
+  box-shadow: -20px 0 40px -20px rgb(43 37 32 / 0.4);
+}
+@media (min-width: 860px) {
+  .o-cr11-leaf {
+    width: 50%;
+  }
+}
+@keyframes o-cr11-turn {
+  to {
+    transform: rotateY(-178deg);
+    opacity: 0;
+  }
+}
+@keyframes o-cr-fade {
+  from {
+    opacity: 0;
+  }
+}
+.o-cr11-nav {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+/* 12 Rute stasiun */
+.o-cr12-route {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  margin: 8px 0 36px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.o-cr12-line {
+  position: absolute;
+  top: 21px;
+  left: calc(50% / var(--n));
+  right: calc(50% / var(--n));
+  height: 4px;
+  border-radius: 4px;
+  background: var(--sand);
+}
+.o-cr12-train {
+  position: absolute;
+  top: 13px;
+  left: calc(50% / var(--n) - 10px);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--clay);
+  box-shadow: 0 0 0 6px rgb(154 106 75 / 0.2);
+  transition: transform 0.8s var(--move);
+  z-index: 2;
+}
+.o-cr12-route {
+  container-type: inline-size;
+}
+.o-cr12-route .o-cr12-train {
+  transform: translate3d(calc(var(--i) * 100cqw / var(--n)), 0, 0);
+}
+.ops .o-cr12-st {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 2px;
+  border: 0;
+  background: none;
+  text-align: center;
+  min-width: 0;
+}
+.o-cr12-st i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 4px solid var(--sand);
+  transition: border-color 0.4s ease;
+}
+.o-cr12-st.on i {
+  border-color: var(--ink);
+}
+.o-cr12-st b {
+  font: 500 clamp(16px, 2vw, 22px) / 1 var(--serif);
+  margin-top: 6px;
+}
+.o-cr12-st span {
+  font: 500 10px / 1.3 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+@media (max-width: 600px) {
+  .o-cr12-st span {
+    display: none;
+  }
+}
+.o-cr12-card {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+  animation: o-cr-fade 0.7s ease both;
+}
+@media (min-width: 860px) {
+  .o-cr12-card {
+    grid-template-columns: 1.1fr 1fr;
+    gap: 56px;
+  }
+}
+.o-cr12-ph {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+/* 13 Map arsip */
+.o-cr13-cab {
+  position: relative;
+  display: grid;
+  padding-top: 50px;
+}
+.o-cr13-f {
+  grid-area: 1 / 1;
+  position: relative;
+  padding-top: 44px;
+  transform: translate3d(0, calc((var(--k) - 5) * 10px), 0);
+  transition: transform 0.6s var(--move);
+}
+.o-cr13-f.on {
+  z-index: 10;
+  transform: translate3d(0, 0, 0);
+}
+.ops .o-cr13-tab {
+  position: absolute;
+  top: 0;
+  left: calc(var(--k) * (100% - 96px) / 5);
+  width: 96px;
+  height: 46px;
+  border: 1px solid var(--rule);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: hsl(34 38% calc(80% + var(--k) * 2.4%));
+  font: 500 15px / 1 var(--serif);
+  z-index: 1;
+}
+@media (max-width: 700px) {
+  .ops .o-cr13-tab {
+    width: 54px;
+    left: calc(var(--k) * (100% - 54px) / 5);
+    font-size: 13px;
+  }
+}
+.o-cr13-f.on .o-cr13-tab {
+  background: var(--paper);
+}
+.o-cr13-body {
+  position: relative;
+  background: hsl(34 38% calc(80% + var(--k) * 2.4%));
+  border: 1px solid var(--rule);
+  border-radius: 0 12px 12px 12px;
+  padding: clamp(20px, 3vw, 40px);
+  display: grid;
+  gap: 22px;
+  min-height: 460px;
+  box-shadow: 0 -10px 30px -24px rgb(43 37 32 / 0.6);
+}
+.o-cr13-f.on .o-cr13-body {
+  background: var(--paper);
+}
+.o-cr13-body > * {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.o-cr13-f.on .o-cr13-body > * {
+  opacity: 1;
+  transition-delay: 0.25s;
+}
+@media (min-width: 860px) {
+  .o-cr13-body {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+}
+.o-cr13-ph {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+/* 14 Scrapbook berselotip */
+.o-cr14-book {
+  display: grid;
+  gap: clamp(48px, 7vw, 96px);
+  max-width: 1000px;
+  margin: 0 auto;
+}
+.o-cr14-sp {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+}
+@media (min-width: 760px) {
+  .o-cr14-sp {
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+  }
+  .o-cr14-sp.r .o-cr14-ph {
+    order: 2;
+  }
+}
+.o-cr14-ph {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  padding: 10px 10px 40px;
+  background: var(--paper);
+  box-shadow: 0 20px 40px -26px rgb(43 37 32 / 0.6);
+  rotate: var(--r);
+}
+.o-cr14-ph img {
+  height: 100%;
+}
+.o-cr14-tape {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 110px;
+  height: 30px;
+  margin-left: -55px;
+  background: rgb(217 199 174 / 0.75);
+  rotate: calc(var(--r) * -2);
+  z-index: 1;
+}
+.o-cr14-note {
+  display: grid;
+  gap: 8px;
+}
+.o-cr14-yr {
+  font: 400 clamp(54px, 8vw, 100px) / 0.9 var(--serif);
+  color: var(--sand);
+}
+.o-cr14-note h3 {
+  font: 400 clamp(26px, 3vw, 36px) / 1.1 var(--serif);
+}
+.o-cr14-note p {
+  font: 400 18px / 1.6 var(--serif);
+  color: var(--ink-2);
+}
+.o-cr14-q {
+  font-size: clamp(38px, 4.4vw, 54px);
+  color: var(--clay);
+}
+
+/* 15 Cerita ala story */
+.o-cr15-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+@media (min-width: 860px) {
+  .o-cr15-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.o-cr15-p {
+  max-width: 420px;
+  margin-top: 16px;
+}
+.o-cr15-story {
+  position: relative;
+  width: 380px;
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--paper);
+  user-select: none;
+  box-shadow: 0 40px 70px -40px rgb(43 37 32 / 0.8);
+}
+.o-cr15-story > .o-cover {
+  position: absolute;
+  inset: 0;
+  animation: o-cr15-zoom 5.5s linear both;
+}
+@keyframes o-cr15-zoom {
+  from {
+    transform: scale(1.08);
+    opacity: 0.4;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.o-cr15-story::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgb(0 0 0 / 0.35),
+    transparent 22%,
+    transparent 50%,
+    rgb(20 15 12 / 0.8)
+  );
+  pointer-events: none;
+}
+.o-cr15-bars {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+  z-index: 2;
+}
+.o-cr15-bars span {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.35);
+  overflow: hidden;
+}
+.o-cr15-bars i {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.o-cr15-bars .done i {
+  transform: scaleX(1);
+}
+.o-cr15-bars .now i {
+  animation: o-cr15-bar 5s linear forwards;
+}
+.o-cr15-bars .now i.hold {
+  animation-play-state: paused;
+}
+@keyframes o-cr15-bar {
+  to {
+    transform: scaleX(1);
+  }
+}
+.o-cr15-top {
+  position: absolute;
+  top: 26px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  z-index: 2;
+  font: 500 13px / 1 var(--sans);
+}
+.o-cr15-txt {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 24px;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  animation: o-cr-fade 0.8s ease both;
+}
+.o-cr15-txt .o-lbl {
+  color: var(--sand);
+}
+.o-cr15-txt h3 {
+  font: 400 34px / 1.05 var(--serif);
+}
+.o-cr15-txt p {
+  font: 400 16px / 1.5 var(--serif);
+  opacity: 0.9;
+}
+.o-cr15-tap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  border: 0;
+  background: transparent;
+  z-index: 3;
+}
+.o-cr15-tap.l {
+  left: 0;
+}
+.o-cr15-tap.r {
+  right: 0;
+  width: 60%;
+}

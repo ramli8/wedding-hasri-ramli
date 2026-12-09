@@ -7,7 +7,7 @@ import {
   type RsvpStatus,
   type TicketResponse,
 } from "@wedding/shared";
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import {
   events,
@@ -142,6 +142,7 @@ export async function saveRsvp(
 
 const toEntry = (row: typeof guestbook.$inferSelect): GuestbookEntry => ({
   id: row.id,
+  parentId: row.parentId,
   name: row.name,
   message: row.message,
   reply: row.reply,
@@ -149,12 +150,13 @@ const toEntry = (row: typeof guestbook.$inferSelect): GuestbookEntry => ({
   createdAt: row.createdAt.toISOString(),
 });
 
+/** Ucapan utama terbaru dulu, masing-masing dengan balasan tamu (terlama dulu). */
 export async function listGuestbook(
   db: Db,
   page: number,
   pageSize: number,
 ): Promise<GuestbookListResponse> {
-  const where = eq(guestbook.isHidden, false);
+  const where = and(eq(guestbook.isHidden, false), isNull(guestbook.parentId));
   const [totalRow] = await db.select({ total: count() }).from(guestbook).where(where);
   const rows = await db
     .select()
@@ -163,17 +165,49 @@ export async function listGuestbook(
     .orderBy(desc(guestbook.createdAt), desc(guestbook.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
-  return { items: rows.map(toEntry), total: totalRow?.total ?? 0, page, pageSize };
+  const ids = rows.map((r) => r.id);
+  const replies = ids.length
+    ? await db
+        .select()
+        .from(guestbook)
+        .where(and(inArray(guestbook.parentId, ids), eq(guestbook.isHidden, false)))
+        .orderBy(asc(guestbook.createdAt), asc(guestbook.id))
+    : [];
+  const items = rows.map((r) => ({
+    ...toEntry(r),
+    replies: replies.filter((x) => x.parentId === r.id).map(toEntry),
+  }));
+  return { items, total: totalRow?.total ?? 0, page, pageSize };
 }
 
-export async function postGuestbook(db: Db, input: GuestbookPostRequest & { name: string | null }) {
-  const guest = await findGuestByCode(db, input.code);
-  if (!guest) throw notFound();
+/** Ucapan induk yang tampil untuk dibalas. Balasan atas balasan menempel ke ucapan utamanya. */
+async function replyRoot(db: Db, parentId: string) {
+  const [parent] = await db.select().from(guestbook).where(eq(guestbook.id, parentId)).limit(1);
+  const rootId = parent?.parentId ?? parent?.id;
+  const [root] = rootId
+    ? await db.select().from(guestbook).where(eq(guestbook.id, rootId)).limit(1)
+    : [];
+  if (!parent || parent.isHidden || !root || root.isHidden) {
+    throw new AppError(404, "NOT_FOUND", "Ucapan yang dibalas tidak ditemukan");
+  }
+  return root.id;
+}
+
+/** `guest` null = pengunjung umum di halaman `/` (nama wajib, sudah divalidasi skema). */
+export async function postGuestbook(
+  db: Db,
+  input: Pick<GuestbookPostRequest, "message" | "parentId"> & { name: string | null },
+  guest: { id: string; displayName: string } | null,
+) {
+  const name = input.name ?? guest?.displayName;
+  if (!name) throw new AppError(400, "VALIDATION_ERROR", "Nama wajib diisi");
+  const parentId = input.parentId ? await replyRoot(db, input.parentId) : null;
   const [row] = await db
     .insert(guestbook)
     .values({
-      guestId: guest.id,
-      name: input.name ?? guest.displayName,
+      guestId: guest?.id ?? null,
+      parentId,
+      name,
       message: input.message,
     })
     .returning();

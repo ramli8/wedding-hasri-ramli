@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  type MediaFormat,
   MOODBOARD_STARTER,
   type Moodboard,
   type MoodboardColor,
@@ -34,7 +35,7 @@ const toRef = (row: MediaRow) => ({
   id: row.id,
   width: row.width,
   height: row.height,
-  large: mediaUrl(row.id, "large"),
+  large: mediaUrl(row.id, "large", row.format as MediaFormat),
   thumb: mediaUrl(row.id, "thumb"),
 });
 
@@ -143,7 +144,7 @@ export async function getMoodboard(db: Db): Promise<Moodboard> {
         sources: row.sources,
         photos: photoRows
           .filter((p) => p.photo.sectionId === row.id)
-          .map((p) => ({ id: p.photo.id, caption: p.photo.caption, photo: toRef(p.media) })),
+          .map((p) => ({ id: p.photo.id, photo: toRef(p.media) })),
       }),
     ),
   };
@@ -307,15 +308,6 @@ export async function addMoodboardPhoto(db: Db, sectionId: string, mediaId: stri
     if (!row) throw new AppError(409, "CONFLICT", "Foto ini sudah dipakai");
     return row.id;
   });
-}
-
-export async function captionMoodboardPhoto(db: Db, id: string, caption: string | null) {
-  const [row] = await db
-    .update(moodboardPhotos)
-    .set({ caption })
-    .where(eq(moodboardPhotos.id, id))
-    .returning({ id: moodboardPhotos.id });
-  if (!row) throw photoNotFound();
 }
 
 export async function deleteMoodboardPhoto(db: Db, dir: string, id: string) {

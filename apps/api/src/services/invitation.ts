@@ -9,6 +9,7 @@ import {
   type Gift,
   type GiftData,
   type GiftKind,
+  type MediaFormat,
   type MediaRef,
   mediaUrl,
   type StoryData,
@@ -39,7 +40,7 @@ export const toRef = (row: typeof media.$inferSelect | null): MediaRef | null =>
         id: row.id,
         width: row.width,
         height: row.height,
-        large: mediaUrl(row.id, "large"),
+        large: mediaUrl(row.id, "large", row.format as MediaFormat),
         thumb: mediaUrl(row.id, "thumb"),
       }
     : null;
@@ -56,6 +57,8 @@ export async function assertPhotoUsable(db: Db, photoId: string | null, own: str
         union all select 1 from ${giftAccounts} where ${giftAccounts.qrMediaId} = ${photoId}
         union all select 1 from ${wishlistItems} where ${wishlistItems.photoMediaId} = ${photoId}
         union all select 1 from ${invitationCover} where ${invitationCover.photoMediaId} = ${photoId}
+        union all select 1 from ${invitationCover} where ${invitationCover.closingPhotoMediaId} = ${photoId}
+        union all select 1 from ${invitationCover} where ${invitationCover.storyIgPhotoMediaId} = ${photoId}
         union all select 1 from ${settings} where ${settings.seoImageMediaId} = ${photoId} limit 1`,
   );
   if (used.length > 0) {
@@ -130,6 +133,7 @@ type StoryRow = typeof storyItems.$inferSelect;
 const toStory = (row: StoryRow, photo: typeof media.$inferSelect | null): StoryItem => ({
   id: row.id,
   whenLabel: row.whenLabel,
+  place: row.place,
   title: row.title,
   body: row.body,
   photo: toRef(photo),
@@ -162,6 +166,7 @@ export async function createStoryItem(db: Db, input: StoryData): Promise<StoryIt
     .values({
       sortOrder: sql`(select coalesce(max(${storyItems.sortOrder}), 0) + 1 from ${storyItems})`,
       whenLabel: input.whenLabel,
+      place: input.place,
       title: input.title,
       body: input.body,
       photoMediaId: input.photoMediaId,
@@ -185,6 +190,7 @@ export async function updateStoryItem(
     .update(storyItems)
     .set({
       whenLabel: input.whenLabel,
+      place: input.place,
       title: input.title,
       body: input.body,
       photoMediaId: input.photoMediaId,

@@ -56,7 +56,7 @@ Struktur di bucket:
 
 ```
 prod/db/db-20270101T000000Z.dump     # satu berkas per putaran
-prod/media/<id>/large.webp           # foto disalin (tidak pernah dihapus otomatis)
+prod/media/<id>/large.jpg|large.webp # foto disalin (tidak pernah dihapus otomatis)
 prod/media/<id>/thumb.webp
 ```
 

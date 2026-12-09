@@ -28,8 +28,10 @@ import {
   doorprizeListSchema,
   doorprizeResponseSchema,
   type EventInput,
+  type ExtrasInput,
   eventListResponseSchema,
   eventResponseSchema,
+  extrasResponseSchema,
   type FaqInput,
   faqListResponseSchema,
   faqResponseSchema,
@@ -53,6 +55,7 @@ import {
   homeResponseSchema,
   importCommitResponseSchema,
   importPreviewResponseSchema,
+  invitationTextsResponseSchema,
   type LayarPortionsInput,
   type LiveInput,
   layarPortionsResponseSchema,
@@ -349,6 +352,10 @@ export const adminApi = {
     layout: () => request(`${base}/invitation/layout`, layoutResponseSchema),
     saveCover: (input: CoverInput) =>
       request(`${base}/invitation/cover`, coverResponseSchema, withBody("PUT", input)),
+    saveTexts: (texts: Record<string, string>) =>
+      request(`${base}/invitation/texts`, invitationTextsResponseSchema, withBody("PUT", texts)),
+    saveExtras: (input: ExtrasInput) =>
+      request(`${base}/invitation/extras`, extrasResponseSchema, withBody("PUT", input)),
     saveLive: (input: LiveInput) =>
       request(`${base}/invitation/live`, liveResponseSchema, withBody("PUT", input)),
     saveSections: (items: Section[]) =>
@@ -512,8 +519,6 @@ export const adminApi = {
         okSchema,
         withBody("PUT", { ids }),
       ),
-    captionPhoto: (id: string, caption: string) =>
-      request(`${base}/moodboard/photos/${id}`, okSchema, withBody("PUT", { caption })),
     removePhoto: (id: string) =>
       request(`${base}/moodboard/photos/${id}`, okSchema, withBody("DELETE")),
   },

@@ -1,6 +1,7 @@
 import {
   COMMON_VENDOR_CATEGORIES,
   dueState,
+  type MediaFormat,
   mediaUrl,
   paymentStatus,
   VENDOR_PAYMENT_KIND_LABEL,
@@ -57,7 +58,7 @@ function toVendor(row: typeof vendors.$inferSelect, payments: VendorPayment[]): 
 
 type PaymentRow = {
   payment: typeof vendorPayments.$inferSelect;
-  proof: { id: string; width: number; height: number } | null;
+  proof: { id: string; width: number; height: number; format: string } | null;
 };
 
 const toPayment = ({ payment, proof }: PaymentRow): VendorPayment => ({
@@ -71,7 +72,7 @@ const toPayment = ({ payment, proof }: PaymentRow): VendorPayment => ({
         id: proof.id,
         width: proof.width,
         height: proof.height,
-        large: mediaUrl(proof.id, "large"),
+        large: mediaUrl(proof.id, "large", proof.format as MediaFormat),
         thumb: mediaUrl(proof.id, "thumb"),
       }
     : null,
@@ -83,7 +84,7 @@ async function paymentsFor(db: Db, vendorIds: string[]) {
   const rows = await db
     .select({
       payment: vendorPayments,
-      proof: { id: media.id, width: media.width, height: media.height },
+      proof: { id: media.id, width: media.width, height: media.height, format: media.format },
     })
     .from(vendorPayments)
     .leftJoin(media, eq(media.id, vendorPayments.proofMediaId))

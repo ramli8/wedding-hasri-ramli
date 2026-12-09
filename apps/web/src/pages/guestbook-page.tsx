@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type AdminGuestbookEntry, GUESTBOOK_MAX_MESSAGE } from "@wedding/shared";
-import { Eye, EyeOff, MessagesSquare, Reply, Trash2 } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, MessagesSquare, Reply, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
@@ -52,7 +52,15 @@ function WrittenGuestbook() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-medium">{total} ucapan</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm font-medium">{total} ucapan</p>
+          <Button size="sm" variant="outline" asChild>
+            <a href="/admin/lihat-undangan" target="_blank" rel="noopener">
+              <ExternalLink aria-hidden />
+              Balas di undangan
+            </a>
+          </Button>
+        </div>
         <Tabs
           value={visibility === "" ? "semua" : visibility}
           onValueChange={(value) => {
@@ -132,7 +140,10 @@ function EntryCard({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: 
             {entry.name}
             {entry.isHidden && <Badge variant="secondary">Disembunyikan</Badge>}
           </p>
-          <p className="text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</p>
+          <p className="text-xs text-muted-foreground">
+            {formatDateTime(entry.createdAt)}
+            {entry.parentName && ` · membalas ${entry.parentName}`}
+          </p>
         </div>
         {!replying && (
           <DataTableRowActions
@@ -196,7 +207,7 @@ function EntryCard({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: 
       )}
 
       {toggleHidden.error && <Alert tone="error">{toggleHidden.error.message}</Alert>}
-      {!replying && !entry.reply && (
+      {!replying && !entry.reply && !entry.parentId && (
         <div>
           <Button size="sm" variant="outline" onClick={() => setReplying(true)}>
             <Reply aria-hidden />

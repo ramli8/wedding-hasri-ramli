@@ -45,6 +45,7 @@ import { GiftsPage } from "./pages/invitation/gifts-page.js";
 import { InvitationLayout } from "./pages/invitation/invitation-layout.js";
 import { LayoutPage } from "./pages/invitation/layout-page.js";
 import { StoryPage } from "./pages/invitation/story-page.js";
+import { TextsPage } from "./pages/invitation/texts-page.js";
 import { WishlistPage } from "./pages/invitation/wishlist-page.js";
 import { LayarPage } from "./pages/layar/layar-page.js";
 import { LayarPairPage } from "./pages/layar/layar-pair-page.js";
@@ -65,7 +66,9 @@ import { MessageSettings } from "./pages/settings/message-settings.js";
 import { SettingsLayout } from "./pages/settings/settings-layout.js";
 import { AccountSettings, BackupSettings } from "./pages/settings/settings-pages.js";
 import { SiteSettings } from "./pages/settings/site-settings.js";
-import { InvitationPage } from "./pages/ticket/invitation-page.js";
+import { InvitationPage, MempelaiInvitationPage } from "./pages/ticket/invitation-page.js";
+import { OpsiPage } from "./pages/ticket/opsi/opsi-page.js";
+import { RamliPage } from "./pages/ticket/opsi/ramli-page.js";
 import { VendorsPage } from "./pages/vendors-page.js";
 import { VipPage } from "./pages/vip-page.js";
 
@@ -73,12 +76,12 @@ type RouterContext = { queryClient: QueryClient };
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Outlet });
 
+// Halaman depan: undangan umum untuk pengunjung tanpa kode (tanpa RSVP dan tiket, bisa menulis
+// ucapan dengan nama sendiri). Admin masuk lewat /admin.
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  beforeLoad: () => {
-    throw redirect({ to: "/admin" });
-  },
+  component: InvitationPage,
 });
 
 const loginRoute = createRoute({
@@ -292,6 +295,12 @@ const layoutRoute = createRoute({
   component: LayoutPage,
 });
 
+const textsRoute = createRoute({
+  getParentRoute: () => invitationRoute,
+  path: "teks",
+  component: TextsPage,
+});
+
 const guestbookRoute = createRoute({
   getParentRoute: () => invitationRoute,
   path: "ucapan",
@@ -374,10 +383,36 @@ const ticketRoute = createRoute({
   },
 });
 
+// Undangan dalam mode mempelai: halaman umum `/` ditambah alat balas dan sembunyikan ucapan. Di
+// luar layout admin (tanpa sidebar), tetapi tetap wajib masuk.
+const mempelaiInvitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/lihat-undangan",
+  beforeLoad: async ({ context }) => {
+    const me = await context.queryClient.ensureQueryData(meQuery);
+    if (!me) throw redirect({ to: "/admin/masuk" });
+  },
+  component: MempelaiInvitationPage,
+});
+
 const guestInvitationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/u/$code/undangan",
   component: InvitationPage,
+});
+
+// Katalog opsi desain halaman tamu (sepuluh opsi per bagian) untuk dipilih pemilik. Sementara.
+const guestOptionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/u/$code/opsi",
+  component: OpsiPage,
+});
+
+// Versi Ramli: satu opsi per bagian dirakit jadi halaman tamu utuh. Sementara.
+const guestRamliRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/u/$code/ramli",
+  component: RamliPage,
 });
 
 // Foto photobooth tamu: dibuka dari QR unik di cetakan 4R, tanpa login.
@@ -483,6 +518,9 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   ticketRoute,
   guestInvitationRoute,
+  mempelaiInvitationRoute,
+  guestOptionsRoute,
+  guestRamliRoute,
   guestPhotoRoute,
   myTasksRoute,
   publicRundownRoute,
@@ -523,6 +561,7 @@ const routeTree = rootRoute.addChildren([
       faqRoute,
       wishlistRoute,
       layoutRoute,
+      textsRoute,
       guestbookRoute,
     ]),
     checkinRoute,

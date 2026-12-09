@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { access, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -133,17 +133,22 @@ describe("photobooth", () => {
     expect(jpegMeta).toMatchObject({ format: "jpeg", width: 1800, height: 1200 });
   });
 
-  it("salinan JPEG foto lama dibuat sekali dari varian large", async () => {
+  it("foto booth JPEG: asli disajikan dan di-ZIP apa adanya, tanpa salinan photo.jpg", async () => {
     const booth = await pairBooth();
     await upload(booth.token, meta, await photo());
     const [item] = (await read<BoothPhotoListResponse>(await api.get("/booth/photos"))).items;
     const mediaId = item?.media.id ?? "";
-    // Foto yang diunggah sebelum ada salinan JPEG.
-    await rm(join(TEST_MEDIA_DIR, mediaId, "photo.jpg"));
+    await expect(access(join(TEST_MEDIA_DIR, mediaId, "photo.jpg"))).rejects.toThrow();
     const res = await app.request(`/media/${mediaId}/photo.jpg`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
-    await expect(access(join(TEST_MEDIA_DIR, mediaId, "photo.jpg"))).resolves.toBeUndefined();
+    // Unggahan booth berupa JPEG, jadi large.jpg asli langsung dipakai tanpa dikodekan ulang.
+    const large = readFileSync(join(TEST_MEDIA_DIR, mediaId, "large.jpg"));
+    expect(Buffer.from(await res.arrayBuffer()).equals(large)).toBe(true);
+    // ZIP booth berisi JPEG asli byte demi byte, tanpa membuat salinan.
+    const zip = unzipSync(new Uint8Array(await (await api.get("/booth/photos.zip")).arrayBuffer()));
+    expect(Buffer.from(Object.values(zip)[0] ?? []).equals(large)).toBe(true);
+    await expect(access(join(TEST_MEDIA_DIR, mediaId, "photo.jpg"))).rejects.toThrow();
     expect((await app.request(`/media/${mediaId}/photo.png`)).status).toBe(400);
     expect(
       (await app.request("/media/0190f4c2-6b1e-7a3c-9d2e-1f2a3b4c5d00/photo.jpg")).status,
@@ -263,7 +268,7 @@ describe("photobooth", () => {
 
     const found = await read<GuestPhotoResponse>(await guestPhoto(ID));
     expect(found.photo.id).toBe(ID);
-    expect(found.photo.media.large).toMatch(/^\/media\/.+\/large\.webp$/);
+    expect(found.photo.media.large).toMatch(/^\/media\/.+\/large\.(webp|jpg)$/);
     expect(found.photo.media.jpeg).toMatch(/^\/media\/.+\/photo\.jpg$/);
     expect((await guestPhoto("bukan-uuid")).status).toBe(400);
 

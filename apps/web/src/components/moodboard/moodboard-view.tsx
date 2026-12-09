@@ -1,5 +1,6 @@
 import {
   formatEventDate,
+  type MediaRef,
   MOODBOARD_KIND_LABEL,
   MOODBOARD_KINDS,
   MOODBOARD_MATCH_LABEL,
@@ -9,9 +10,57 @@ import {
   noteLines,
 } from "@wedding/shared";
 import { Lightbulb, Music } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { safeHref } from "@/lib/safe-url";
 import { cn } from "@/lib/utils";
+
+/**
+ * Foto HD yang terasa cepat: `thumb` (beberapa KB) tampil buram lebih dulu, lalu `large` asli
+ * memudar masuk setelah selesai diunduh. Resolusi foto tidak pernah diturunkan.
+ */
+function HdImage({
+  media,
+  className,
+  eager,
+}: {
+  media: MediaRef;
+  className?: string;
+  eager?: boolean;
+}) {
+  const [loaded, setLoaded] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  // Foto yang sudah ada di cache bisa selesai sebelum onLoad terpasang. Pemanggil memberi `key`
+  // per foto, jadi ganti foto = komponen baru.
+  useEffect(() => {
+    setLoaded(!!ref.current?.complete && ref.current.naturalWidth > 0);
+  }, []);
+  return (
+    <div className={cn("relative overflow-hidden bg-muted", className)}>
+      {!loaded && (
+        <img
+          src={media.thumb}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 size-full scale-110 object-cover blur-md"
+        />
+      )}
+      <img
+        ref={ref}
+        src={media.large}
+        alt=""
+        width={media.width}
+        height={media.height}
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        className={cn(
+          "relative size-full object-cover transition-opacity duration-500",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </div>
+  );
+}
 
 /** Tombol dan isian tambahan untuk halaman admin; tanpa ini tampilan baca-saja (vendor). */
 export type MoodboardSlots = {
@@ -27,6 +76,8 @@ export type MoodboardSlots = {
   photosWrapper?: (section: MoodboardSection, children: ReactNode) => ReactNode;
   /** Ubin terakhir kisi foto (tambah foto). */
   addPhoto?: (section: MoodboardSection) => ReactNode;
+  /** Tombol tambah catatan di bagian yang belum punya catatan. */
+  addNote?: (section: MoodboardSection) => ReactNode;
   /** Menu di pojok satu foto. */
   photoActions?: (photo: MoodboardPhoto, index: number, section: MoodboardSection) => ReactNode;
   /** Di bawah semua bagian. */
@@ -48,8 +99,8 @@ const hasContent = (s: MoodboardSection) =>
 
 /**
  * Moodboard sebagai satu halaman panjang yang tinggal digulir (ala Notion): sampul, judul, info
- * acara, palet, lalu bagian "Gaya" dan "Momen". Setiap bagian: pita judul, foto dan catatan
- * berselang-seling kiri-kanan. Vendor tidak melihat bagian yang masih kosong.
+ * acara, palet, lalu bagian "Gaya" dan "Momen". Setiap bagian: pita judul, foto di kiri dan
+ * catatan di kanan (selalu sama, supaya konsisten). Vendor tidak melihat bagian yang masih kosong.
  */
 export function MoodboardView({ board, slots }: { board: Moodboard; slots?: MoodboardSlots }) {
   const admin = !!slots;
@@ -69,13 +120,7 @@ export function MoodboardView({ board, slots }: { board: Moodboard; slots?: Mood
         )}
       >
         {board.cover && (
-          <img
-            src={board.cover.large}
-            alt=""
-            width={board.cover.width}
-            height={board.cover.height}
-            className="size-full object-cover"
-          />
+          <HdImage key={board.cover.id} media={board.cover} className="size-full" eager />
         )}
       </div>
 
@@ -168,7 +213,6 @@ export function MoodboardView({ board, slots }: { board: Moodboard; slots?: Mood
             <SectionBlock
               key={section.id}
               section={section}
-              flip={all.indexOf(section) % 2 === 1}
               actions={slots?.sectionActions?.(section, index, group.sections.length)}
               slots={slots}
             />
@@ -192,12 +236,10 @@ function initials(couple: string) {
 
 function SectionBlock({
   section,
-  flip,
   actions,
   slots,
 }: {
   section: MoodboardSection;
-  flip: boolean;
   actions: ReactNode;
   slots?: MoodboardSlots;
 }) {
@@ -214,24 +256,16 @@ function SectionBlock({
       {section.photos.map((photo, index) => (
         <figure key={photo.id} className="relative min-w-0">
           <a href={photo.photo.large} target="_blank" rel="noopener" className="block">
-            <img
-              src={photo.photo.thumb}
-              alt={photo.caption ?? ""}
-              width={photo.photo.width}
-              height={photo.photo.height}
-              loading="lazy"
-              className="aspect-[4/5] w-full rounded-md bg-muted object-cover"
+            <HdImage
+              key={photo.photo.id}
+              media={photo.photo}
+              className="aspect-[4/5] w-full rounded-md"
             />
           </a>
           {slots?.photoActions && (
             <div className="absolute top-1 right-1 rounded-md bg-background/90 print:hidden">
               {slots.photoActions(photo, index, section)}
             </div>
-          )}
-          {photo.caption && (
-            <figcaption className="mt-1 text-xs leading-snug text-muted-foreground">
-              {photo.caption}
-            </figcaption>
           )}
         </figure>
       ))}
@@ -240,7 +274,8 @@ function SectionBlock({
   );
 
   const showPhotos = section.photos.length > 0 || !!slots?.addPhoto;
-  const showText = notes.length > 0 || !!section.songTitle || sources.length > 0;
+  const noteButton = notes.length === 0 ? slots?.addNote?.(section) : null;
+  const showText = notes.length > 0 || !!section.songTitle || sources.length > 0 || !!noteButton;
 
   return (
     <section id={`bagian-${section.id}`} className="mt-5 scroll-mt-20 break-inside-avoid-page">
@@ -265,16 +300,16 @@ function SectionBlock({
           className={cn(
             "mt-3 grid items-start gap-4",
             showPhotos && showText && "md:grid-cols-[1.25fr_1fr]",
-            showPhotos && showText && flip && "md:grid-cols-[1fr_1.25fr]",
           )}
         >
           {showPhotos && (
-            <div className={cn("min-w-0", showText && flip && "md:order-2")}>
+            <div className="min-w-0">
               {slots?.photosWrapper ? slots.photosWrapper(section, grid) : grid}
             </div>
           )}
           {showText && (
             <div className="flex min-w-0 flex-col gap-2">
+              {noteButton}
               {notes.length > 0 && (
                 <div className="flex gap-2.5 rounded-xl border bg-muted/40 p-3 text-sm">
                   <Lightbulb className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />

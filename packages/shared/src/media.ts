@@ -16,9 +16,22 @@ export const THUMB_SIDE = 480;
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 export const MAX_UPLOAD_MB = MAX_UPLOAD_BYTES / (1024 * 1024);
 
+/**
+ * Format berkas `large`: unggahan JPEG disimpan apa adanya (`large.jpg`, piksel tidak disentuh,
+ * hanya metadata EXIF yang dibuang); PNG/WebP dikodekan ke WebP near-lossless (`large.webp`).
+ * `thumb` selalu WebP.
+ */
+export const MEDIA_FORMATS = ["webp", "jpeg"] as const;
+export type MediaFormat = (typeof MEDIA_FORMATS)[number];
+
+/** Nama berkas varian di folder gambarnya. */
+export function mediaFile(variant: MediaVariant, format: MediaFormat = "webp"): string {
+  return variant === "large" && format === "jpeg" ? "large.jpg" : `${variant}.webp`;
+}
+
 /** Alamat gambar yang disajikan server (tanpa login, di-cache lama karena id tidak berubah). */
-export function mediaUrl(id: string, variant: MediaVariant): string {
-  return `/media/${id}/${variant}.webp`;
+export function mediaUrl(id: string, variant: MediaVariant, format: MediaFormat = "webp"): string {
+  return `/media/${id}/${mediaFile(variant, format)}`;
 }
 
 /**

@@ -365,6 +365,41 @@
       "when": 1795748437017,
       "tag": "0051_moodboard",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1795752774282,
+      "tag": "0052_moodboard_tanpa_keterangan_foto",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795753228264,
+      "tag": "0053_media_jpeg_asli",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796127826155,
+      "tag": "0054_ucapan_balasan_tamu",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796260535404,
+      "tag": "0055_undangan_dinamis",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796262454684,
+      "tag": "0056_undangan_teks_foto",
+      "breakpoints": true
     }
   ]
 }

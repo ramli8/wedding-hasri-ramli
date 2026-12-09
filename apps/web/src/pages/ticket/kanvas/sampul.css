@@ -1,0 +1,359 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per bagian sampul */
+/* biome-ignore-all lint/complexity/noImportantStyles: matikan semua animasi saat reduced motion */
+@import "@fontsource/corinthia/400.css";
+@import "@fontsource-variable/eb-garamond/wght.css";
+@import "@fontsource-variable/albert-sans/wght.css";
+
+/*
+ * Sampul "Tulisan tangan": krem hangat, tinta espresso, foto prewedding yang memudar ke krem,
+ * nama huruf sambung (Corinthia) yang tergores sendiri, label Albert Sans 12px, nama tamu
+ * EB Garamond. HP: foto di atas, isi di bawah. Desktop: foto setengah kiri, isi di kanan.
+ * Kelas berawalan `sampul` (`.sp` dan `.sm` sudah dipakai kanvas.css).
+ */
+.sampul {
+  --s-bg: #f3ede3;
+  --s-ink: #2b2520;
+  --s-mute: #6a5d4f;
+  --s-sand: #d9c7ae;
+  --s-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --s-move: cubic-bezier(0.7, 0, 0.2, 1);
+  --s-serif: "EB Garamond Variable", "Times New Roman", serif;
+  --s-sans: "Albert Sans Variable", system-ui, sans-serif;
+  --s-script: "Corinthia", cursive;
+  --s-script-size: 190px;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 16px;
+  padding: max(18px, env(safe-area-inset-top)) var(--gut, 16px)
+    max(24px, env(safe-area-inset-bottom));
+  background: var(--s-bg);
+  color: var(--s-ink);
+  font-family: var(--s-sans);
+  overflow: hidden;
+}
+.sampul ::selection {
+  background: var(--s-ink);
+  color: var(--s-bg);
+}
+.sampul-label {
+  font-family: var(--s-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--s-mute);
+}
+
+/* Label atas: krem di atas foto (HP), tinta di kolom kanan (desktop) */
+.sampul-top {
+  position: absolute;
+  z-index: 2;
+  top: max(18px, env(safe-area-inset-top));
+  left: var(--gut, 16px);
+  right: var(--gut, 16px);
+  display: flex;
+  justify-content: space-between;
+  color: var(--s-bg);
+  animation: s-fade 0.6s ease both;
+}
+
+/* Foto: mengisi sisa tinggi layar sampai tepat di atas nama, memudar ke krem di bawah */
+.sampul-photo {
+  position: relative;
+  min-height: 0;
+  margin: calc(-1 * max(18px, env(safe-area-inset-top))) calc(-1 * var(--gut, 16px)) 0;
+  overflow: hidden;
+  background: var(--s-sand);
+  /* Memudar ke krem lewat mask pada wadah ini, bukan lapisan ::after: lapisan terpisah bisa
+     dibulatkan ke piksel berbeda sehingga baris terakhir foto lolos sebagai garis tipis. */
+  mask-image: linear-gradient(180deg, #000 60%, transparent 97%);
+  mask-size: 100% 100%;
+  mask-position: top;
+  mask-repeat: no-repeat;
+  animation: s-fade 1.2s ease both;
+}
+.sampul-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: s-settle 2.4s var(--s-ease) both;
+}
+.sampul-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(43 37 32 / 0.4) 0%, transparent 28%);
+}
+
+/* Nama tergores */
+.sampul-stage {
+  position: relative;
+  z-index: 1;
+  margin-top: -9svh;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 6px;
+  min-height: 0;
+  text-align: center;
+}
+.sampul-name {
+  margin: 0;
+  width: min(100%, 720px);
+}
+.sampul-name svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.sampul-name text {
+  font-family: var(--s-script);
+  font-size: var(--s-script-size);
+  fill: var(--s-ink);
+  fill-opacity: 0;
+  stroke: var(--s-ink);
+  stroke-width: 1.4;
+  stroke-dasharray: 1600;
+  stroke-dashoffset: 1600;
+  animation:
+    s-draw 2.6s cubic-bezier(0.45, 0, 0.2, 1) forwards 0.3s,
+    s-fill 0.9s ease forwards 2.2s;
+}
+.sampul-stage .sampul-label {
+  animation: s-fade 0.8s ease both 0.6s;
+}
+
+/* Sapaan + penunjuk geser */
+.sampul-bottom {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+  animation: s-fade 0.6s ease both 0.2s;
+}
+.sampul-bottom p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.sampul-bottom b {
+  font-family: var(--s-serif);
+  font-weight: 400;
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.15;
+}
+/* Pengunjung umum: "Kepada Yth." dengan garis tipis pendek di tempat nama, seperti kartu undangan
+   yang namanya ditulis tangan. Diisi sekali, lalu disimpan. */
+.sampul-ask {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.sampul-ask input {
+  width: min(56vw, 200px);
+  min-height: 44px;
+  padding: 0 4px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--s-sand);
+  border-radius: 0;
+  background: none;
+  font: 400 clamp(24px, 2.4vw, 32px) / 1.15 var(--s-serif);
+  color: var(--s-ink);
+  text-align: center;
+  transition: border-color 0.2s ease;
+}
+.sampul-ask input::placeholder {
+  font-style: italic;
+  font-size: 20px;
+  color: var(--s-mute);
+  opacity: 0.55;
+}
+.sampul-ask input:focus {
+  outline: none;
+  border-color: var(--s-ink);
+}
+@media (min-width: 600px) {
+  .sampul-ask input {
+    font-size: 30px;
+  }
+}
+/* Penunjuk geser: garis pendek dengan kilatan yang meluncur ke atas (HP, geser ke atas) atau ke
+   bawah (desktop, gulir), tanpa teks. Area ketuknya tetap 44px. */
+.sampul-cue {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--s-ink);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sampul-cue:focus-visible {
+  outline: 2px solid var(--s-ink);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.sampul-cue-ico i {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: 32px;
+  overflow: hidden;
+  background: var(--s-sand);
+}
+.sampul-cue.down .sampul-cue-ico {
+  rotate: 180deg;
+}
+.sampul-cue-ico i::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 12px;
+  background: var(--s-ink);
+  animation: s-line 1.8s var(--s-move) infinite;
+}
+@keyframes s-line {
+  from {
+    transform: translateY(32px);
+  }
+  to {
+    transform: translateY(-12px);
+  }
+}
+
+/* Sampul = lembaran yang diangkat: ikut jari 1:1 (--sampul-pull, px, di <html>), dilepas sebelum
+   cukup jauh = turun kembali. Bayangan di tepi bawahnya baru terlihat saat terangkat. Halaman di
+   bawahnya (.und) mulai 8vh lebih rendah dan naik seiring sampul terangkat (paralaks). Hanya
+   translate, supaya dikerjakan GPU dan tetap mulus di HP. */
+.sampul {
+  touch-action: none;
+  translate: 0 calc(var(--sampul-pull, 0) * -1px);
+  transition: translate 0.45s var(--s-ease);
+  box-shadow: 0 30px 80px rgb(43 37 32 / 0.35);
+  will-change: translate;
+}
+.sampul ~ .und {
+  translate: 0 calc(8vh - var(--sampul-pull, 0) * 0.08px);
+  transition: translate 0.45s var(--s-ease);
+}
+.sampul.drag,
+.sampul.drag ~ .und {
+  transition: none;
+}
+.sampul.drag {
+  user-select: none;
+  cursor: grabbing;
+}
+
+/* Tablet ke atas: teks sedikit lebih besar */
+@media (min-width: 600px) {
+  .sampul-label {
+    font-size: 13px;
+  }
+  .sampul-bottom b {
+    font-size: 30px;
+  }
+}
+
+/* Layar mendatar lebar (desktop, tablet mendatar): foto setengah kiri, isi di kolom kanan */
+@media (min-width: 900px) and (min-aspect-ratio: 1 / 1) {
+  .sampul {
+    grid-template-columns: 1fr 1fr;
+    column-gap: clamp(32px, 5vw, 96px);
+  }
+  .sampul {
+    grid-template-rows: auto 1fr auto;
+  }
+  .sampul-top,
+  .sampul-stage,
+  .sampul-bottom {
+    grid-column: 2;
+  }
+  .sampul-top {
+    position: relative;
+    inset: auto;
+    color: var(--s-mute);
+  }
+  .sampul-photo {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 50%;
+    margin: 0;
+    mask-image: none;
+  }
+  .sampul-stage {
+    margin-top: 0;
+  }
+  .sampul-photo::after {
+    background: linear-gradient(180deg, rgb(43 37 32 / 0.18) 0%, transparent 30%);
+  }
+  .sampul-stage {
+    align-content: center;
+  }
+}
+
+/* Membuka: sampul meluncur ke atas melanjutkan geseran (ease-out, 0,75 s = LIFT di sampul.tsx),
+   halaman di bawahnya naik ke tempatnya */
+.sampul.out {
+  pointer-events: none;
+  translate: 0 -100%;
+  transition: translate 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sampul.out ~ .und {
+  translate: 0 0;
+  transition: translate 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes s-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes s-settle {
+  from {
+    transform: scale(1.12);
+  }
+}
+@keyframes s-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes s-fill {
+  to {
+    fill-opacity: 1;
+    stroke-opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sampul,
+  .sampul * {
+    animation: none !important;
+  }
+  .sampul-name text {
+    stroke-dashoffset: 0;
+    fill-opacity: 1;
+    stroke-opacity: 0;
+  }
+  .sampul,
+  .sampul ~ .und {
+    translate: none !important;
+  }
+  .sampul.out {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+}

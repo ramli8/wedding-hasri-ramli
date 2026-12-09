@@ -6,13 +6,14 @@ import type {
   Faq,
   GalleryItem,
   Gift,
+  GiftsResponse,
   InvitationResponse,
   LayoutResponse,
   Media,
   StoryItem,
   Wish,
 } from "@wedding/shared";
-import { SECTION_KEYS } from "@wedding/shared";
+import { INVITATION_TEXT_DEFAULTS, SECTION_KEYS } from "@wedding/shared";
 import { inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -44,6 +45,13 @@ beforeEach(async () => {
 });
 
 const read = async <T>(res: Response) => (await res.json()) as T;
+
+/** Tanda kasih hanya untuk tamu berkode: buat satu tamu lalu baca lewat kodenya. */
+async function guestGifts(): Promise<GiftsResponse> {
+  const res = await api.post("/guests", { displayName: "Tamu Uji", phone: "0812-3456-7890" });
+  const { code } = (await read<{ guest: { code: string } }>(res)).guest;
+  return read<GiftsResponse>(await app.request(`/api/v1/public/gifts/${code}`));
+}
 
 async function uploadPhoto(name = "foto.png"): Promise<Media> {
   const png = await sharp({
@@ -282,11 +290,15 @@ describe("isi undangan untuk tamu", () => {
     const body = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
     expect(body).toEqual({
       couple: { groom: null, bride: null },
+      names: null,
       story: [],
+      storyInstagram: null,
+      storyIgPhoto: null,
+      closingPhoto: null,
+      texts: INVITATION_TEXT_DEFAULTS,
       gallery: [],
-      gifts: [],
       faqs: [],
-      wishes: [],
+      events: [],
       cover: { greeting: null, photo: null },
       sections: SECTION_KEYS.map((key) => ({ key, visible: true })),
       live: null,
@@ -404,8 +416,11 @@ describe("amplop digital", () => {
     expect((await list()).map((i) => i.id)).toEqual([b.id, a.id]);
     expect((await api.put("/invitation/gifts/order", { ids: [a.id] })).status).toBe(400);
 
-    const body = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
-    expect(body.gifts.map((i) => i.id)).toEqual([b.id, a.id]);
+    expect((await guestGifts()).gifts.map((i) => i.id)).toEqual([b.id, a.id]);
+    // Rekening tidak boleh terbaca pengunjung tanpa kode.
+    const pub = await (await app.request("/api/v1/public/invitation")).text();
+    expect(pub).not.toContain("0813");
+    expect((await app.request("/api/v1/public/gifts/ZZZZZZ")).status).toBe(404);
   });
 
   it("menyimpan gambar QR, membersihkannya saat diganti atau dihapus", async () => {
@@ -492,8 +507,7 @@ describe("wishlist", () => {
 
     expect((await api.put("/invitation/wishes/order", { ids: [b.id, a.id] })).status).toBe(200);
     expect((await api.put("/invitation/wishes/order", { ids: [a.id] })).status).toBe(400);
-    const body = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
-    expect(body.wishes.map((i) => i.id)).toEqual([b.id, a.id]);
+    expect((await guestGifts()).wishes.map((i) => i.id)).toEqual([b.id, a.id]);
   });
 
   it("menolak jumlah dibutuhkan yang tidak masuk akal", async () => {
@@ -651,5 +665,72 @@ describe("siaran langsung", () => {
     expect((await layout()).cover.greeting).toBe("Bismillah");
     await api.put("/invitation/cover", { greeting: "Halo" });
     expect((await publicLive())?.url).toBe("https://youtu.be/x");
+  });
+});
+
+describe("isian lain dan acara di undangan", () => {
+  it("menyimpan Instagram cerita dan alamat kado; alamat hanya untuk tamu berkode", async () => {
+    const res = await api.put("/invitation/extras", {
+      storyInstagram: "https://instagram.com/storytelllens",
+      giftAddressName: "Hasri",
+      giftAddress: "Jl. Melati 5, Lumajang",
+    });
+    expect(res.status).toBe(200);
+    const pub = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
+    expect(pub.storyInstagram).toBe("storytelllens");
+    expect(JSON.stringify(pub)).not.toContain("Melati");
+    expect((await guestGifts()).address).toEqual({
+      name: "Hasri",
+      address: "Jl. Melati 5, Lumajang",
+    });
+    expect((await read<LayoutResponse>(await api.get("/invitation/layout"))).extras).toMatchObject({
+      giftAddressName: "Hasri",
+    });
+  });
+
+  it("menampilkan acara dan tempat cerita ke pengunjung", async () => {
+    await api.post("/events", {
+      name: "Resepsi",
+      startsAt: "2027-05-21T04:00:00.000Z",
+      venueName: "Gedung Graha",
+    });
+    await api.post("/invitation/story", { whenLabel: "2013", place: "SMP", title: "Mulai" });
+    const pub = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
+    expect(pub.events).toMatchObject([{ name: "Resepsi", venueName: "Gedung Graha" }]);
+    expect(pub.story[0]).toMatchObject({ place: "SMP", title: "Mulai" });
+  });
+});
+
+describe("teks dan foto tambahan undangan", () => {
+  it("menyimpan teks yang diganti; kosong kembali ke bawaan", async () => {
+    const res = await api.put("/invitation/texts", {
+      penutupJudul: "Matur nuwun",
+      ayatSumber: "  ",
+      bukanKunci: "dibuang",
+    });
+    expect(await read(res)).toEqual({ texts: { penutupJudul: "Matur nuwun" } });
+    const pub = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
+    expect(pub.texts.penutupJudul).toBe("Matur nuwun");
+    expect(pub.texts.ayatSumber).toBe(INVITATION_TEXT_DEFAULTS.ayatSumber);
+  });
+
+  it("menyimpan foto penutup dan foto Instagram, membersihkan yang diganti", async () => {
+    const a = await uploadPhoto("a.png");
+    const b = await uploadPhoto("b.png");
+    const save = (closing: string | null, ig: string | null) =>
+      api.put("/invitation/extras", { closingPhotoMediaId: closing, storyIgPhotoMediaId: ig });
+    expect((await save(a.id, a.id)).status).toBe(409);
+    expect((await save(a.id, b.id)).status).toBe(200);
+    const pub = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
+    expect(pub.closingPhoto?.id).toBe(a.id);
+    expect(pub.storyIgPhoto?.id).toBe(b.id);
+    // Foto yang sudah dipakai tidak bisa dipakai bagian lain.
+    expect((await api.put("/invitation/cover", { photoMediaId: a.id })).status).toBe(409);
+    expect((await save(null, b.id)).status).toBe(200);
+    const left = await ctx.db
+      .select()
+      .from(mediaTable)
+      .where(inArray(mediaTable.id, [a.id]));
+    expect(left).toEqual([]);
   });
 });

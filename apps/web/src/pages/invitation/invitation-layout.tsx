@@ -48,6 +48,11 @@ const SECTIONS: Record<string, { title: string; desc: string; shown: string; req
       required:
         "Foto sampul (disarankan); kalimat pembuka opsional. Bagian yang belum diisi tidak tampil walau dicentang.",
     },
+    teks: {
+      title: "Teks",
+      desc: "Judul, label, ayat, dan kalimat penutup di halaman undangan. Kosongkan untuk memakai teks bawaan; *kata* di judul dicetak miring.",
+      shown: "Seluruh halaman",
+    },
     ucapan: {
       title: "Ucapan",
       desc: "Ucapan dari tamu di buku tamu. Balas, sembunyikan, atau hapus yang tidak pantas.",

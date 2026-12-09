@@ -105,9 +105,6 @@ describe("moodboard", () => {
     expect(
       (await api.post(`/moodboard/sections/${akad.id}/photos`, { mediaId: a.id })).status,
     ).toBe(409);
-    expect((await api.put(`/moodboard/photos/${pa.id}`, { caption: "suka bunganya" })).status).toBe(
-      200,
-    );
     expect(
       (await api.put(`/moodboard/sections/${dekor.id}/photos/order`, { ids: [pb.id, pa.id] }))
         .status,
@@ -130,7 +127,6 @@ describe("moodboard", () => {
     expect(dekorSection?.time).toBeNull();
     expect(dekorSection?.songTitle).toBeNull();
     expect(dekorSection?.photos.map((p) => p.id)).toEqual([pb.id, pa.id]);
-    expect(dekorSection?.photos[1]?.caption).toBe("suka bunganya");
     expect(admin.colors).toEqual([expect.objectContaining({ name: "Sage", hex: "#A8BBA0" })]);
 
     // Vendor: tanpa login, tanpa token di isi.

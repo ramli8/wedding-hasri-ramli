@@ -1,6 +1,5 @@
 import {
   MOODBOARD_KINDS,
-  moodboardCaptionInputSchema,
   moodboardColorInputSchema,
   moodboardConceptInputSchema,
   moodboardPhotoInputSchema,
@@ -19,7 +18,6 @@ import { validate } from "../http/validate.js";
 import { discardMedia, saveMedia } from "../services/media.js";
 import {
   addMoodboardPhoto,
-  captionMoodboardPhoto,
   createMoodboardColor,
   createMoodboardSection,
   deleteMoodboardColor,
@@ -127,15 +125,6 @@ export function moodboardAdminRoutes({ db, config }: AppDeps) {
         validate("json", moodboardReorderSchema),
         async (c) => {
           await reorderMoodboardPhotos(db, c.req.valid("param").id, c.req.valid("json").ids);
-          return c.json(ok);
-        },
-      )
-      .put(
-        "/photos/:id",
-        validate("param", idParam),
-        validate("json", moodboardCaptionInputSchema),
-        async (c) => {
-          await captionMoodboardPhoto(db, c.req.valid("param").id, c.req.valid("json").caption);
           return c.json(ok);
         },
       )

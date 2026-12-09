@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeInstagram } from "./contact.js";
+import { invitationTextsSavedSchema } from "./invitation-texts.js";
 import { mediaRefSchema } from "./media.js";
 import { guestCodeSchema } from "./rsvp.js";
 
@@ -79,6 +80,8 @@ export const coupleProfileResponseSchema = z.object({ profile: coupleProfileSche
 export const storyInputSchema = z.object({
   /** Teks bebas untuk waktu, mis. "2019" atau "Mei 2022". */
   whenLabel: optionalText(60, "Waktu"),
+  /** Tempat atau keadaan saat itu, mis. "SMP" atau "Jember – Surabaya". */
+  place: optionalText(80, "Tempat"),
   title: z.string().trim().min(1, "Judul wajib diisi").max(120, "Judul maksimal 120 karakter"),
   body: z.string().trim().max(1500, "Cerita maksimal 1500 karakter").default(""),
   photoMediaId: photoId,
@@ -89,6 +92,7 @@ export type StoryData = z.output<typeof storyInputSchema>;
 export const storyItemSchema = z.object({
   id: z.uuid(),
   whenLabel: z.string().nullable(),
+  place: z.string().nullable(),
   title: z.string(),
   body: z.string(),
   photo: mediaRefSchema.nullable(),
@@ -272,11 +276,14 @@ export const wishOrderSchema = z.object({ ids: z.array(z.uuid()) });
 
 // --- Sampul dan susunan bagian --------------------------------------------------------------------
 
+/** Urutan bawaan = urutan desain. Pembuka, pengantar, dan penutup selalu di awal/akhir. */
 export const SECTION_KEYS = [
   "mempelai",
-  "siaran",
   "cerita",
   "galeri",
+  "acara",
+  "siaran",
+  "rsvp",
   "amplop",
   "wishlist",
   "faq",
@@ -290,6 +297,8 @@ export const SECTION_LABEL: Record<SectionKey, string> = {
   siaran: "Siaran langsung",
   cerita: "Cerita kami",
   galeri: "Galeri",
+  acara: "Waktu dan tempat",
+  rsvp: "Konfirmasi kehadiran",
   amplop: "Amplop digital",
   wishlist: "Wishlist hadiah",
   faq: "Tanya jawab",
@@ -350,10 +359,47 @@ export const liveSchema = z.object({ url: z.string(), note: z.string().nullable(
 export type Live = z.infer<typeof liveSchema>;
 export const liveResponseSchema = z.object({ live: liveSchema.nullable() });
 
+/** Isian kecil lain: tautan Instagram kisah lengkap dan alamat pengiriman kado. */
+export const extrasInputSchema = z.object({
+  storyInstagram: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((value, ctx) => {
+      if (!value) return null;
+      const username = normalizeInstagram(value);
+      if (!username) {
+        ctx.addIssue({ code: "custom", message: "Username Instagram tidak valid" });
+        return z.NEVER;
+      }
+      return username;
+    }),
+  giftAddressName: optionalText(120, "Nama penerima"),
+  giftAddress: optionalText(400, "Alamat pengiriman"),
+  /** Foto bagian penutup dan foto profil di tautan Instagram cerita. */
+  closingPhotoMediaId: photoId,
+  storyIgPhotoMediaId: photoId,
+});
+export type ExtrasInput = z.input<typeof extrasInputSchema>;
+export type ExtrasData = z.output<typeof extrasInputSchema>;
+
+export const extrasSchema = z.object({
+  storyInstagram: z.string().nullable(),
+  giftAddressName: z.string().nullable(),
+  giftAddress: z.string().nullable(),
+  closingPhoto: mediaRefSchema.nullable(),
+  storyIgPhoto: mediaRefSchema.nullable(),
+});
+export type Extras = z.infer<typeof extrasSchema>;
+export const extrasResponseSchema = z.object({ extras: extrasSchema });
+
 export const layoutResponseSchema = z.object({
   cover: coverSchema,
   sections: z.array(sectionSchema),
   live: liveSchema.nullable(),
+  extras: extrasSchema,
+  /** Teks yang diganti admin saja; sisanya bawaan (INVITATION_TEXT_DEFAULTS). */
+  texts: invitationTextsSavedSchema,
 });
 export type LayoutResponse = z.infer<typeof layoutResponseSchema>;
 export const coverResponseSchema = z.object({ cover: coverSchema });
@@ -361,13 +407,35 @@ export const sectionsResponseSchema = z.object({ sections: z.array(sectionSchema
 
 // --- Isi undangan untuk tamu ----------------------------------------------------------------------
 
+/** Acara untuk bagian Waktu dan tempat; sama untuk semua pengunjung (tanpa sesi atau RSVP). */
+export const invitationEventSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  startsAt: z.string().nullable(),
+  endsAt: z.string().nullable(),
+  venueName: z.string().nullable(),
+  address: z.string().nullable(),
+  mapsUrl: z.string().nullable(),
+});
+export type InvitationEvent = z.infer<typeof invitationEventSchema>;
+
+/**
+ * Isi undangan yang boleh dilihat siapa saja (juga halaman `/` tanpa kode). Rekening, wishlist, dan
+ * alamat pengiriman kado sengaja TIDAK di sini: lihat `giftsResponseSchema` (wajib kode tamu).
+ */
 export const invitationResponseSchema = z.object({
   couple: coupleSchema,
+  /** Nama mempelai dari Pengaturan, cadangan bila profil mempelai belum diisi. */
+  names: z.object({ groom: z.string(), bride: z.string() }).nullable(),
   story: z.array(storyItemSchema),
+  storyInstagram: z.string().nullable(),
+  storyIgPhoto: mediaRefSchema.nullable(),
+  closingPhoto: mediaRefSchema.nullable(),
+  /** Teks halaman, sudah digabung dengan bawaan. */
+  texts: invitationTextsSavedSchema,
   gallery: z.array(galleryItemSchema),
-  gifts: z.array(giftSchema),
   faqs: z.array(faqSchema),
-  wishes: z.array(wishSchema),
+  events: z.array(invitationEventSchema),
   cover: coverSchema,
   sections: z.array(sectionSchema),
   live: liveSchema.nullable(),
@@ -375,3 +443,11 @@ export const invitationResponseSchema = z.object({
   eventDate: z.string().nullable(),
 });
 export type InvitationResponse = z.infer<typeof invitationResponseSchema>;
+
+/** Tanda kasih untuk tamu berkode: rekening, wishlist, dan alamat pengiriman kado. */
+export const giftsResponseSchema = z.object({
+  gifts: z.array(giftSchema),
+  wishes: z.array(wishSchema),
+  address: z.object({ name: z.string().nullable(), address: z.string() }).nullable(),
+});
+export type GiftsResponse = z.infer<typeof giftsResponseSchema>;

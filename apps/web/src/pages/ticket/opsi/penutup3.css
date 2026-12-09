@@ -1,0 +1,251 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Penutup 16–20 */
+
+/* 16 Jejak terima kasih */
+.o-pt16 {
+  overflow: hidden;
+}
+.o-pt16-word {
+  display: grid;
+  justify-items: center;
+  font: 400 clamp(64px, 14vw, 220px) / 1 var(--script);
+  white-space: nowrap;
+}
+.o-pt16-word span[aria-hidden] {
+  grid-area: 1 / 1;
+  transform: translate3d(calc((var(--p, 0.5) - 0.5) * var(--k) * 70px), calc(var(--k) * -4px), 0);
+}
+.o-pt16-word .g {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--clay);
+  opacity: calc(0.65 - var(--k) * 0.08);
+}
+.o-pt16-foot {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  max-width: 680px;
+  margin-top: 24px;
+}
+.o-pt16-s {
+  font-size: clamp(48px, 6vw, 72px);
+}
+
+/* 17 Nama bergulir pelan */
+.o-pt17 {
+  display: grid;
+  gap: 28px;
+  justify-items: center;
+  text-align: center;
+}
+.o-pt17-win {
+  width: min(560px, 100%);
+  height: 420px;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+}
+.o-pt17-roll {
+  display: grid;
+  gap: 34px;
+  animation: o-pt17-up 34s linear infinite;
+}
+.o-pt17-win:hover .o-pt17-roll {
+  animation-play-state: paused;
+}
+@keyframes o-pt17-up {
+  to {
+    transform: translate3d(0, calc(-50% - 17px), 0);
+  }
+}
+.o-pt17-it {
+  display: grid;
+  gap: 6px;
+  font: 400 clamp(22px, 3vw, 30px) / 1.25 var(--serif);
+}
+.o-pt17-end {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: 620px;
+}
+.o-pt17-s {
+  font-size: clamp(56px, 7vw, 84px);
+}
+
+/* 18 Polaroid yang muncul */
+.o-pt18 {
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+  text-align: center;
+}
+.o-pt18-pol {
+  width: min(420px, 88vw);
+  padding: 16px 16px 0;
+  background: #fbf8f2;
+  box-shadow: 0 30px 60px -36px rgb(43 37 32 / 0.6);
+  rotate: -2deg;
+}
+.o-pt18-ph {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #2a2420;
+}
+.o-pt18-dev {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, #3a332d, #6b5e52);
+  opacity: 1;
+  transition: opacity 3.2s ease 0.6s;
+}
+.o-pt18-pol.in .o-pt18-dev {
+  opacity: 0;
+}
+.o-pt18-pol figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 6px 22px;
+}
+.o-pt18-s {
+  font-size: clamp(44px, 6vw, 60px);
+}
+.o-pt18-pol figcaption span:last-child {
+  font:
+    500 13px / 1 ui-monospace,
+    Menlo,
+    monospace;
+  color: var(--mute);
+}
+.o-pt18-msg {
+  max-width: 560px;
+}
+
+/* 19 Senja */
+.o-pt19-in {
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+}
+.o-pt19-sky {
+  position: absolute;
+  inset: 0;
+}
+.o-pt19-sky.a {
+  background: linear-gradient(#efe6d6, #f6e3c8);
+}
+.o-pt19-sky.b {
+  background: linear-gradient(#d9b48f, #f0c590 60%, #f6d8b0);
+  opacity: clamp(0, calc(var(--p) * 2), 1);
+}
+.o-pt19-sky.c {
+  background: linear-gradient(#4a3a33, #9a6a4b 55%, #d89b6a);
+  opacity: clamp(0, calc(var(--p) * 2 - 0.9), 1);
+}
+.o-pt19-sun {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: clamp(140px, 22vw, 260px);
+  aspect-ratio: 1;
+  margin-left: calc(clamp(140px, 22vw, 260px) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3dc, #f3c58c 70%);
+  transform: translate3d(0, calc(var(--p) * 38svh), 0);
+}
+.o-pt19-hill {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -6svh;
+  height: 52svh;
+  border-radius: 50% 50% 0 0;
+  background: #2d2520;
+}
+.o-pt19-txt {
+  position: absolute;
+  inset-inline: 0;
+  bottom: max(4svh, 24px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  color: var(--paper);
+}
+.o-pt19-txt .o-lbl {
+  color: var(--sand);
+}
+.o-pt19-txt p {
+  max-width: 560px;
+  font: 400 18px / 1.6 var(--serif);
+  opacity: 0.9;
+}
+.o-pt19-n {
+  font-size: clamp(64px, 11vw, 140px);
+}
+
+/* 20 Tanda tangan berdua */
+.o-pt20-sheet {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: clamp(26px, 5vw, 64px);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  display: grid;
+  gap: 18px;
+  box-shadow: 0 30px 60px -40px rgb(43 37 32 / 0.45);
+}
+.o-pt20-msg {
+  font: 400 clamp(22px, 2.6vw, 32px) / 1.4 var(--serif);
+}
+.o-pt20-with {
+  font: italic 400 20px / 1 var(--serif);
+  color: var(--mute);
+}
+.o-pt20-signs {
+  display: grid;
+  gap: 24px;
+}
+@media (min-width: 700px) {
+  .o-pt20-signs {
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+  }
+}
+.o-pt20-sg {
+  display: grid;
+  gap: 8px;
+}
+.o-pt20-sg svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.o-pt20-sg text {
+  font: 400 150px var(--script);
+  fill: var(--ink);
+  fill-opacity: 0;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+}
+.o-pt20-sheet.in .o-pt20-sg .one text {
+  animation:
+    o-draw 2.2s ease forwards 0.3s,
+    o-fill 0.7s ease forwards 2.2s;
+}
+.o-pt20-sheet.in .o-pt20-sg .two text {
+  animation:
+    o-draw 2.2s ease forwards 2.4s,
+    o-fill 0.7s ease forwards 4.3s;
+}
+.o-pt20-line {
+  height: 1px;
+  background: var(--ink);
+}
+.o-pt20-date {
+  justify-self: end;
+}

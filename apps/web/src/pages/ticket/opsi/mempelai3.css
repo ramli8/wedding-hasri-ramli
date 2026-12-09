@@ -1,0 +1,352 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Mempelai 16–20 */
+.o-mp3-hd {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+  margin-bottom: clamp(28px, 4vw, 52px);
+}
+
+/* 16 Dua lingkaran bertemu */
+.o-mp16-in {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 28px;
+}
+.o-mp16-venn {
+  position: relative;
+  width: min(760px, 100%);
+  height: min(46vw, 330px);
+  display: grid;
+  place-items: center;
+}
+.o-mp16-c {
+  position: absolute;
+  top: 0;
+  width: min(46vw, 330px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 4px solid var(--bg);
+}
+.o-mp16-c.l {
+  left: 50%;
+  margin-left: calc(min(46vw, 330px) * -0.8);
+}
+.o-mp16-c.r {
+  left: 50%;
+  margin-left: calc(min(46vw, 330px) * -0.2);
+  mix-blend-mode: multiply;
+}
+.o-mp16-c {
+  --q: clamp(0, var(--p) * 1.4, 1);
+}
+.o-mp16-c.l {
+  transform: translate3d(calc((1 - var(--q)) * -60%), 0, 0);
+}
+.o-mp16-c.r {
+  transform: translate3d(calc((1 - var(--q)) * 60%), 0, 0);
+}
+.o-mp16-mid {
+  position: relative;
+  z-index: 2;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--paper);
+  font:
+    500 13px / 1 ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.08em;
+  opacity: calc(var(--p) * 3 - 1.6);
+}
+.o-mp16-names {
+  width: min(760px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  text-align: center;
+  opacity: calc(var(--p) * 3 - 1.4);
+}
+.o-mp16-names > div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.o-mp16-s {
+  font-size: clamp(50px, 7vw, 84px);
+}
+
+/* 17 Nama dengan foto melayang */
+.o-mp17 {
+  position: relative;
+}
+.o-mp17-row {
+  border-bottom: 1px solid var(--rule);
+  padding: 18px 0;
+}
+.o-mp17 > .o-lbl {
+  display: block;
+  margin-bottom: 16px;
+}
+.ops .o-mp17-name {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 400 clamp(40px, 7vw, 104px) / 1 var(--serif);
+  letter-spacing: -0.02em;
+}
+.o-mp17-no {
+  font: 500 13px / 1 var(--sans);
+  color: var(--mute);
+}
+.o-mp17-full {
+  transition:
+    transform 0.4s var(--ease),
+    color 0.3s ease;
+}
+.o-mp17-row.on .o-mp17-full {
+  font-style: italic;
+  transform: translate3d(12px, 0, 0);
+  color: var(--clay);
+}
+.o-mp17-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: baseline;
+  margin-top: 10px;
+  padding-left: 34px;
+}
+.o-mp17-inline {
+  display: none;
+}
+.o-mp17-float {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 240px;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(calc(var(--x, 0px) + 30px), calc(var(--y, 0px) - 160px), 0) rotate(4deg);
+  transition: opacity 0.3s ease;
+  z-index: 3;
+  box-shadow: 0 30px 50px -30px rgb(43 37 32 / 0.7);
+}
+.o-mp17-float.on {
+  opacity: 1;
+}
+.o-mp17-float img {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.o-mp17-float img.on {
+  opacity: 1;
+}
+@media (hover: none) {
+  .o-mp17-float {
+    display: none;
+  }
+  .o-mp17-row.on .o-mp17-inline {
+    display: block;
+    margin-top: 14px;
+    aspect-ratio: 4 / 5;
+    max-width: 360px;
+    border-radius: 8px;
+    overflow: hidden;
+    animation: o-mp3-in 0.5s var(--ease) both;
+  }
+}
+@keyframes o-mp3-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+/* 18 Lengkung tinggi + nama tegak */
+.o-mp18-h {
+  font: 400 clamp(38px, 6vw, 80px) / 1 var(--serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.o-mp18-row {
+  display: grid;
+  gap: 48px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+@media (min-width: 760px) {
+  .o-mp18-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.o-mp18-it {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+}
+.o-mp18-v {
+  grid-row: 1 / 3;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  font: 400 clamp(20px, 2.4vw, 30px) / 1 var(--serif);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: right;
+}
+.o-mp18-arch {
+  aspect-ratio: 3 / 5;
+  border-radius: 999px 999px 4px 4px;
+  overflow: hidden;
+}
+.o-mp18-txt {
+  display: grid;
+  gap: 4px;
+}
+
+/* 19 Lingkaran terbelah */
+.o-mp19-in {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.o-mp19-half {
+  position: absolute;
+  top: 50%;
+  width: min(39vw, 260px);
+  height: min(78vw, 520px);
+  margin-top: calc(min(78vw, 520px) / -2);
+  overflow: hidden;
+  --q: clamp(0, var(--p) * 1.6, 1);
+}
+.o-mp19-half.l {
+  right: 50%;
+  transform: translate3d(calc(var(--q) * -100%), 0, 0);
+}
+.o-mp19-half.r {
+  left: 50%;
+  transform: translate3d(calc(var(--q) * 100%), 0, 0);
+}
+.o-mp19-disc {
+  position: absolute;
+  top: 0;
+  width: 200%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.o-mp19-half.l .o-mp19-disc {
+  left: 0;
+}
+.o-mp19-half.r .o-mp19-disc {
+  right: 0;
+}
+.o-mp19-mid {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  max-width: min(60vw, 420px);
+  opacity: calc(var(--p) * 2.4 - 0.9);
+}
+.o-mp19-mid .o-mp-info {
+  justify-items: center;
+}
+.o-mp19-amp {
+  font: italic 400 40px / 1 var(--serif);
+  color: var(--clay);
+}
+@media (max-width: 700px) {
+  .o-mp19-half {
+    width: 44vw;
+    height: 88vw;
+    margin-top: -44vw;
+  }
+  .o-mp19-half.l {
+    transform: translate3d(calc(var(--q) * -48%), calc(var(--q) * -34svh), 0);
+  }
+  .o-mp19-half.r {
+    transform: translate3d(calc(var(--q) * 48%), calc(var(--q) * 34svh), 0);
+  }
+  .o-mp19-mid {
+    max-width: calc(100vw - 32px);
+  }
+  .o-mp19-mid .o-mp-full {
+    font-size: 22px;
+  }
+}
+
+/* 20 Nama lengkap berjalan */
+.o-mp20 {
+  overflow: hidden;
+  display: grid;
+  gap: 8px;
+}
+.o-mp20-mq {
+  overflow: hidden;
+  border-block: 1px solid var(--rule);
+  padding: 10px 0;
+}
+.o-mp20-track {
+  display: flex;
+  width: max-content;
+  animation: o-mp20-run 40s linear infinite;
+}
+.o-mp20-track.rev {
+  animation-direction: reverse;
+}
+@keyframes o-mp20-run {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.o-mp20-it {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  padding-right: 24px;
+  white-space: nowrap;
+  font: 400 clamp(44px, 7vw, 100px) / 1.1 var(--serif);
+  letter-spacing: -0.02em;
+}
+.o-mp20-ph {
+  display: inline-block;
+  width: 1.5em;
+  height: 1em;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.o-mp20-it em {
+  font: 400 0.32em / 1 var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mute);
+  font-style: normal;
+}
+.o-mp20-it i {
+  font-style: normal;
+  font-size: 0.4em;
+  color: var(--clay);
+}
+.o-mp20-info {
+  display: grid;
+  gap: 28px;
+  margin-top: 36px;
+}
+@media (min-width: 760px) {
+  .o-mp20-info {
+    grid-template-columns: 1fr 1fr;
+  }
+}

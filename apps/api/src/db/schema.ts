@@ -287,14 +287,16 @@ export const checkinEvents = pgTable(
   ],
 );
 
-// Gambar unggahan admin. Berkasnya ada di disk (config.mediaDir/<id>/{large,thumb}.webp), bukan di
-// database. Satu baris dimiliki satu tempat (foto mempelai, butir cerita, dst.).
+// Gambar unggahan admin. Berkasnya ada di disk (config.mediaDir/<id>/: large.jpg atau large.webp,
+// plus thumb.webp), bukan di database. Satu baris dimiliki satu tempat (foto mempelai, butir cerita, dst.).
 export const media = pgTable("media", {
   id: uuid().primaryKey().defaultRandom(),
   width: integer().notNull(),
   height: integer().notNull(),
   bytes: integer().notNull(),
   originalName: text(),
+  /** "jpeg": `large.jpg` asli apa adanya; "webp": `large.webp` (lihat MediaFormat). */
+  format: text().notNull().default("webp"),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -402,6 +404,14 @@ export const invitationCover = pgTable(
     // Siaran langsung ikut disimpan di baris tunggal ini.
     liveUrl: text(),
     liveNote: text(),
+    // Username Instagram kisah lengkap (di bawah Cerita) dan alamat pengiriman kado wishlist.
+    storyInstagram: text(),
+    giftAddressName: text(),
+    giftAddress: text(),
+    closingPhotoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
+    storyIgPhotoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
+    // Teks halaman yang diganti admin (kunci INVITATION_TEXT_KEYS); sisanya bawaan.
+    texts: jsonb().$type<Record<string, string>>().notNull().default({}),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check("invitation_cover_singleton", sql`${table.id} = 1`)],
@@ -418,6 +428,7 @@ export const storyItems = pgTable("story_items", {
   id: uuid().primaryKey().defaultRandom(),
   sortOrder: integer().notNull(),
   whenLabel: text(),
+  place: text(),
   title: text().notNull(),
   body: text().notNull().default(""),
   photoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
@@ -445,12 +456,15 @@ export const rsvps = pgTable(
   ],
 );
 
-// Ucapan tamu. Tamu yang dihapus tidak menghapus ucapannya (guest_id jadi NULL).
+// Ucapan tamu. Tamu yang dihapus tidak menghapus ucapannya (guest_id jadi NULL). `parent_id` terisi
+// bila ucapan ini balasan tamu lain atas sebuah ucapan (satu tingkat; balasan atas balasan menempel
+// ke ucapan induknya). `reply` tetap balasan mempelai.
 export const guestbook = pgTable(
   "guestbook",
   {
     id: uuid().primaryKey().defaultRandom(),
     guestId: uuid().references(() => guests.id, { onDelete: "set null" }),
+    parentId: uuid().references((): AnyPgColumn => guestbook.id, { onDelete: "cascade" }),
     name: text().notNull(),
     message: text().notNull(),
     reply: text(),
@@ -458,7 +472,10 @@ export const guestbook = pgTable(
     isHidden: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("guestbook_created_idx").on(table.createdAt)],
+  (table) => [
+    index("guestbook_created_idx").on(table.createdAt),
+    index("guestbook_parent_idx").on(table.parentId),
+  ],
 );
 
 // Keputusan admin atas duplikat check-in untuk satu (tamu, acara).
@@ -898,7 +915,6 @@ export const moodboardPhotos = pgTable(
       .notNull()
       .references(() => moodboardSections.id, { onDelete: "cascade" }),
     sortOrder: integer().notNull(),
-    caption: text(),
     mediaId: uuid()
       .notNull()
       .unique()

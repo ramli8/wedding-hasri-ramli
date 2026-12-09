@@ -126,8 +126,8 @@ hanya perlu memastikan tidak ada jalan memutar dan satu sumber tidak bisa mengha
 ## Gambar unggahan
 
 Foto yang diunggah admin disimpan di volume Docker `media` (dipasang di `/data/media` pada container
-api, variabel `MEDIA_DIR`) dalam folder per gambar: `<id>/large.webp` (resolusi asli, near-lossless,
-sehingga cukup besar) dan `<id>/thumb.webp`. Caddy meneruskan `/media/*` ke API, yang memberi
+api, variabel `MEDIA_DIR`) dalam folder per gambar: `<id>/large.jpg` (JPEG asli apa adanya) atau
+`<id>/large.webp` (PNG/WebP, near-lossless; keduanya resolusi asli, cukup besar) dan `<id>/thumb.webp`. Caddy meneruskan `/media/*` ke API, yang memberi
 `Cache-Control: immutable`.
 
 - **Volume ini harus ikut backup**, bersama `pg_dump`. Database hanya menyimpan metadatanya;

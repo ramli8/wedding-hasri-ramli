@@ -1,0 +1,399 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Galeri: 10 opsi */
+
+.o-gl-head {
+  display: grid;
+  gap: 10px;
+  margin-bottom: clamp(28px, 5vw, 56px);
+}
+.o-gl-head.c,
+.o-gl-center {
+  justify-items: center;
+  text-align: center;
+}
+.ops :where([class*="o-gl"]) :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Lightbox */
+.o-lb {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  animation: o-lb-in 0.3s ease both;
+}
+.ops .o-lb-bg {
+  position: absolute;
+  inset: 0;
+  background: rgb(43 37 32 / 0.92);
+}
+.o-lb-img {
+  position: relative;
+  max-height: 86svh;
+  max-width: 100%;
+  width: auto;
+  border-radius: 6px;
+  animation: o-lb-zoom 0.5s var(--ease) both;
+}
+.ops .o-lb-x {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--paper);
+  font: 500 13px / 1 var(--sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+@keyframes o-lb-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes o-lb-zoom {
+  from {
+    transform: scale(0.94);
+  }
+}
+
+/* 1 Bento */
+.o-gl1-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: 42vw;
+  gap: 10px;
+}
+.o-gl1-t {
+  overflow: hidden;
+  border-radius: 14px;
+  cursor: zoom-in;
+}
+.o-gl1-t img {
+  transition: transform 0.7s var(--ease);
+}
+.o-gl1-t:hover img {
+  transform: scale(1.03);
+}
+.o-gl1-t0 {
+  grid-row: span 2;
+}
+.o-gl1-t3 {
+  grid-column: span 2;
+}
+@media (min-width: 860px) {
+  .o-gl1-grid {
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: 260px;
+  }
+  .o-gl1-t0 {
+    grid-column: span 2;
+  }
+  .o-gl1-t3 {
+    grid-column: span 1;
+    grid-row: span 2;
+  }
+}
+
+/* 2 Tiga kolom parallax */
+.o-gl2 {
+  overflow: hidden;
+}
+.o-gl2-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(8px, 1.6vw, 20px);
+  padding: 0 clamp(8px, 1.6vw, 20px);
+}
+.o-gl2-col {
+  display: grid;
+  gap: clamp(8px, 1.6vw, 20px);
+  transform: translate3d(0, calc((var(--p, 0.5) - 0.5) * var(--s) * 18%), 0);
+  will-change: transform;
+}
+.o-gl2-img {
+  aspect-ratio: 3 / 4.2;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+/* 3 Geser */
+.o-gl3-top {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+}
+.o-gl3-count {
+  font: 400 22px / 1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: clamp(28px, 5vw, 56px);
+}
+.o-gl3-rail {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 0 var(--gut);
+  scroll-padding: 0 var(--gut);
+  scrollbar-width: none;
+}
+.o-gl3-rail::-webkit-scrollbar {
+  display: none;
+}
+.o-gl3-slide {
+  flex: none;
+  width: min(82vw, 520px);
+  aspect-ratio: 4 / 5;
+  scroll-snap-align: start;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.o-gl3-hint {
+  margin-top: 16px;
+}
+
+/* 4 Kipas kartu */
+.o-gl4-fan {
+  position: relative;
+  height: min(120vw, 560px);
+  display: grid;
+  place-items: center;
+}
+.o-gl4-card {
+  position: absolute;
+  width: min(48vw, 280px);
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgb(43 37 32 / 0.2);
+  transform-origin: 50% 130%;
+  transform: rotate(calc(var(--k) * 5deg)) translate3d(calc(var(--k) * 4px), 0, 0);
+  transition: transform 0.7s var(--ease);
+  z-index: calc(5 - max(var(--k), -1 * var(--k)));
+}
+.o-gl4-fan.open .o-gl4-card,
+.o-gl4-fan:focus-within .o-gl4-card {
+  transform: rotate(calc(var(--k) * 14deg)) translate3d(calc(var(--k) * 12%), 0, 0);
+}
+.o-gl4-card.front {
+  z-index: 9;
+}
+.o-gl4-fan.open .o-gl4-card.front {
+  transform: rotate(calc(var(--k) * 14deg)) translate3d(calc(var(--k) * 12%), -8%, 0) scale(1.06);
+}
+
+/* 5 Roda melengkung */
+.o-gl5-title {
+  position: absolute;
+  inset: auto 0 clamp(24px, 8vh, 80px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.o-gl5-s {
+  font-size: clamp(60px, 9vw, 120px);
+}
+.o-gl5-wheel {
+  position: absolute;
+  inset: 16vh 0 0;
+}
+.o-gl5-card {
+  --a: calc((var(--i) - 4.5) * 14deg - (var(--p) - 0.5) * 70deg);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: min(40vw, 240px);
+  aspect-ratio: 3 / 4;
+  margin-left: calc(min(40vw, 240px) / -2);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgb(43 37 32 / 0.18);
+  transform-origin: 50% 260%;
+  transform: rotate(var(--a));
+  will-change: transform;
+}
+
+/* 6 Abu-abu jadi berwarna */
+.o-gl6-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.o-gl6-t {
+  aspect-ratio: 1;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.o-gl6-t img {
+  filter: grayscale(1) contrast(1.05);
+  transition:
+    filter 0.6s ease,
+    transform 0.8s var(--ease);
+}
+.o-gl6-t:hover img,
+.o-gl6-t:focus-visible img {
+  filter: none;
+  transform: scale(1.03);
+}
+@media (hover: none) {
+  .o-gl6-t img {
+    filter: grayscale(0.6) sepia(0.15);
+  }
+}
+@media (min-width: 860px) {
+  .o-gl6-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* 7 Selayar bergantian */
+.o-gl7-f {
+  --t: clamp(0, var(--p) * var(--n) - var(--i) + 0.6, 1);
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc((1 - var(--t)) * 100%) 0 0 0);
+  will-change: clip-path;
+}
+.o-gl7-f:first-child {
+  clip-path: none;
+}
+.o-gl7-f img {
+  transform: scale(calc(1.2 - var(--t) * 0.2));
+}
+.o-gl7-cap {
+  position: absolute;
+  left: var(--gut);
+  bottom: 24px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+/* 8 Bilah melebar */
+.o-gl8-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 120vw;
+  max-height: 720px;
+}
+.o-gl8-s {
+  position: relative;
+  flex: 1;
+  min-height: 48px;
+  overflow: hidden;
+  border-radius: 14px;
+  transition: flex-grow 0.7s var(--move);
+}
+.o-gl8-s.on {
+  flex-grow: 6;
+}
+.o-gl8-s img {
+  position: absolute;
+  inset: 0;
+}
+.o-gl8-n {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  font: 400 18px / 1 var(--serif);
+  color: var(--paper);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+}
+@media (min-width: 860px) {
+  .o-gl8-row {
+    flex-direction: row;
+    height: 70vh;
+  }
+}
+
+/* 9 Tumpukan digeser */
+.o-gl9-stack {
+  position: relative;
+  width: min(78vw, 360px);
+  aspect-ratio: 3 / 4;
+  margin: 0 auto;
+  touch-action: pan-y;
+}
+.o-gl9-card {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 8px solid var(--paper);
+  box-shadow: 0 14px 34px rgb(43 37 32 / 0.18);
+  transform: translate3d(var(--x), calc(var(--d) * 12px), 0)
+    rotate(calc(var(--d) * 3deg - 4deg + var(--r, 0) * 1deg)) scale(calc(1 - var(--d) * 0.04));
+  transition: transform 0.5s var(--ease);
+  cursor: grab;
+  user-select: none;
+}
+.o-gl9-card.drag {
+  transition: none;
+  cursor: grabbing;
+}
+.o-gl9-card img {
+  pointer-events: none;
+}
+.o-gl9-ctl {
+  display: flex;
+  justify-content: center;
+  margin-top: 40px;
+}
+
+/* 10 Bingkai di dinding */
+.o-gl10 {
+  background: var(--bg-2);
+}
+.o-gl10-wall {
+  position: relative;
+  display: flex;
+  gap: clamp(16px, 4vw, 48px);
+  overflow-x: auto;
+  padding: 0 var(--gut) 24px;
+  scrollbar-width: none;
+}
+.o-gl10-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  background: linear-gradient(#b9a68c, #8c7a62);
+  min-width: 100%;
+}
+.o-gl10-frame {
+  position: relative;
+  flex: none;
+  margin-top: calc(var(--h) * 1px + 40px);
+  width: calc(min(58vw, 260px) * var(--w));
+  transform-origin: 50% calc(var(--h) * -1px - 40px);
+  transition: transform 0.6s var(--ease);
+}
+.o-gl10-frame:hover {
+  transform: rotate(-1.5deg);
+}
+.o-gl10-wire {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 1px;
+  height: calc(var(--h) * 1px + 40px);
+  background: #8c7a62;
+}
+.o-gl10-mat {
+  aspect-ratio: 4 / 5;
+  padding: 14px;
+  background: var(--paper);
+  border: 10px solid #4a3f36;
+  box-shadow: 0 18px 30px rgb(43 37 32 / 0.22);
+}
+.o-gl10-mat img {
+  height: 100%;
+}

@@ -1,10 +1,15 @@
 import {
   type Cover,
   type CoverData,
+  type Extras,
+  type ExtrasData,
+  type GiftsResponse,
   type InvitationResponse,
+  type InvitationTexts,
   type LayoutResponse,
   type Live,
   type LiveData,
+  resolveInvitationTexts,
   SECTION_KEYS,
   type Section,
   type SectionKey,
@@ -12,6 +17,7 @@ import {
 import { asc, eq, min } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { events, invitationCover, invitationSections, media, settings } from "../db/schema.js";
+import { AppError } from "../http/errors.js";
 import {
   assertPhotoUsable,
   getCouple,
@@ -23,6 +29,8 @@ import {
   toRef,
 } from "./invitation.js";
 import { discardMedia } from "./media.js";
+
+type InvitationTextsSaved = Partial<InvitationTexts>;
 
 // --- Sampul ---------------------------------------------------------------------------------------
 
@@ -75,6 +83,64 @@ export async function saveLive(db: Db, input: LiveData): Promise<Live | null> {
   return getLive(db);
 }
 
+// --- Isian lain (Instagram cerita, alamat kirim kado) ---------------------------------------------
+
+export async function getExtras(db: Db): Promise<Extras> {
+  const [row] = await db.select().from(invitationCover).limit(1);
+  const photo = async (id: string | null | undefined) => {
+    if (!id) return null;
+    const [m] = await db.select().from(media).where(eq(media.id, id)).limit(1);
+    return toRef(m ?? null);
+  };
+  return {
+    storyInstagram: row?.storyInstagram ?? null,
+    giftAddressName: row?.giftAddressName ?? null,
+    giftAddress: row?.giftAddress ?? null,
+    closingPhoto: await photo(row?.closingPhotoMediaId),
+    storyIgPhoto: await photo(row?.storyIgPhotoMediaId),
+  };
+}
+
+export async function saveExtras(db: Db, dir: string, input: ExtrasData): Promise<Extras> {
+  const [existing] = await db.select().from(invitationCover).limit(1);
+  await assertPhotoUsable(db, input.closingPhotoMediaId, existing?.closingPhotoMediaId ?? null);
+  await assertPhotoUsable(db, input.storyIgPhotoMediaId, existing?.storyIgPhotoMediaId ?? null);
+  if (input.closingPhotoMediaId && input.closingPhotoMediaId === input.storyIgPhotoMediaId) {
+    throw new AppError(409, "CONFLICT", "Gambar ini sudah dipakai di bagian lain");
+  }
+  const values = { ...input, updatedAt: new Date() };
+  await db
+    .insert(invitationCover)
+    .values({ id: 1, ...values })
+    .onConflictDoUpdate({ target: invitationCover.id, set: values });
+  // Foto lama yang diganti atau dilepas tidak dipakai lagi: hapus berkasnya.
+  for (const [old, now] of [
+    [existing?.closingPhotoMediaId, input.closingPhotoMediaId],
+    [existing?.storyIgPhotoMediaId, input.storyIgPhotoMediaId],
+  ] as const) {
+    if (old && old !== now) await discardMedia(db, dir, old);
+  }
+  return getExtras(db);
+}
+
+// --- Teks halaman ---------------------------------------------------------------------------------
+
+export async function getTexts(db: Db): Promise<InvitationTextsSaved> {
+  const [row] = await db.select({ texts: invitationCover.texts }).from(invitationCover).limit(1);
+  return row?.texts ?? {};
+}
+
+export async function saveTexts(
+  db: Db,
+  texts: InvitationTextsSaved,
+): Promise<InvitationTextsSaved> {
+  await db
+    .insert(invitationCover)
+    .values({ id: 1, texts, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: invitationCover.id, set: { texts, updatedAt: new Date() } });
+  return getTexts(db);
+}
+
 // --- Susunan bagian -------------------------------------------------------------------------------
 
 /** Semua bagian berurutan: yang tersimpan menurut urutannya, sisanya (belum diatur) menyusul. */
@@ -107,7 +173,13 @@ export async function saveSections(db: Db, items: Section[]): Promise<Section[]>
 }
 
 export async function getLayout(db: Db): Promise<LayoutResponse> {
-  return { cover: await getCover(db), sections: await getSections(db), live: await getLive(db) };
+  return {
+    cover: await getCover(db),
+    sections: await getSections(db),
+    live: await getLive(db),
+    extras: await getExtras(db),
+    texts: await getTexts(db),
+  };
 }
 
 // --- Untuk tamu -----------------------------------------------------------------------------------
@@ -115,18 +187,47 @@ export async function getLayout(db: Db): Promise<LayoutResponse> {
 export async function getInvitation(db: Db): Promise<InvitationResponse> {
   // Hitung mundur: waktu di Pengaturan, atau tanggal acara pertama.
   const [first] = await db.select({ at: min(events.startsAt) }).from(events);
-  const [config] = await db.select({ at: settings.countdownAt }).from(settings).limit(1);
+  const [config] = await db
+    .select({ at: settings.countdownAt, groom: settings.groomName, bride: settings.brideName })
+    .from(settings)
+    .limit(1);
+  const extras = await getExtras(db);
+  const eventRows = await db.select().from(events).orderBy(asc(events.startsAt), asc(events.name));
   return {
     couple: await getCouple(db),
+    names: config ? { groom: config.groom, bride: config.bride } : null,
     story: await listStory(db),
+    storyInstagram: extras.storyInstagram,
+    storyIgPhoto: extras.storyIgPhoto,
+    closingPhoto: extras.closingPhoto,
+    texts: resolveInvitationTexts(await getTexts(db)),
     gallery: await listGallery(db),
-    gifts: await listGifts(db),
     faqs: await listFaqs(db),
-    wishes: await listWishes(db),
+    events: eventRows.map((e) => ({
+      id: e.id,
+      name: e.name,
+      startsAt: e.startsAt?.toISOString() ?? null,
+      endsAt: e.endsAt?.toISOString() ?? null,
+      venueName: e.venueName,
+      address: e.address,
+      mapsUrl: e.mapsUrl,
+    })),
     cover: await getCover(db),
     sections: await getSections(db),
     live: await getLive(db),
     eventDate: (config?.at ?? first?.at)?.toISOString() ?? null,
+  };
+}
+
+/** Tanda kasih untuk tamu berkode (rute publik memeriksa kodenya dulu). */
+export async function getGifts(db: Db): Promise<GiftsResponse> {
+  const extras = await getExtras(db);
+  return {
+    gifts: await listGifts(db),
+    wishes: await listWishes(db),
+    address: extras.giftAddress
+      ? { name: extras.giftAddressName, address: extras.giftAddress }
+      : null,
   };
 }
 

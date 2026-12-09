@@ -29,11 +29,12 @@ import {
   Send,
   Tags,
   Trash2,
+  Upload,
   Wallet,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
-import { ImageField } from "@/components/image-field";
+import { ImageField, uploadSizeError } from "@/components/image-field";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
@@ -257,6 +258,10 @@ export function VendorsPage() {
               setForm({ kind: "edit", vendor: detail });
             }}
             onPay={(payment) => setPaying({ vendorId: detail.id, payment })}
+            onDelete={() => {
+              setDetailId(null);
+              setDeleting(detail);
+            }}
           />
         )}
       </Dialog>
@@ -738,12 +743,14 @@ function VendorDetail({
   onSelect,
   onEdit,
   onPay,
+  onDelete,
 }: {
   vendor: Vendor;
   busy: boolean;
   onSelect: (selected: boolean) => void;
   onEdit: () => void;
   onPay: (payment: VendorPayment | null) => void;
+  onDelete: () => void;
 }) {
   const refresh = useRefresh();
   const [deleting, setDeleting] = useState<VendorPayment | null>(null);
@@ -869,9 +876,7 @@ function VendorDetail({
                       <img src={payment.proof.thumb} alt="" className="size-full object-cover" />
                     </a>
                   ) : (
-                    <span className="grid size-11 shrink-0 place-items-center rounded-md border bg-muted/40">
-                      <Receipt className="size-4 text-muted-foreground" aria-hidden />
-                    </span>
+                    <ProofUpload vendorId={vendor.id} payment={payment} />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
@@ -905,6 +910,9 @@ function VendorDetail({
       )}
 
       <DialogActions>
+        <Button variant="outline" onClick={onDelete} aria-label="Hapus vendor" title="Hapus vendor">
+          <Trash2 aria-hidden className="text-destructive" />
+        </Button>
         <Button variant="outline" onClick={onEdit}>
           <Pencil aria-hidden />
           Ubah
@@ -1257,6 +1265,56 @@ function PaymentForm({
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
       <FormFooter onCancel={onDone} pending={save.isPending} />
     </form>
+  );
+}
+
+/**
+ * Unggah bukti bayar langsung dari daftar pembayaran, tanpa membuka dialog Ubah. Foto diunggah
+ * dulu, lalu pembayaran disimpan ulang dengan isian yang sama ditambah rujukan foto itu.
+ */
+function ProofUpload({ vendorId, payment }: { vendorId: string; payment: VendorPayment }) {
+  const refresh = useRefresh();
+  const save = useMutation({
+    mutationFn: async (file: File) => {
+      const { media } = await adminApi.media.upload(file);
+      const { kind, amount, paidOn, note } = payment;
+      return adminApi.vendors.updatePayment(vendorId, payment.id, {
+        kind,
+        amount,
+        paidOn,
+        note,
+        proofMediaId: media.id,
+      });
+    },
+    meta: { toast: "Bukti tersimpan" },
+    onSuccess: () => refresh("vendors"),
+    onError: (error) => toast(error.message, "error"),
+  });
+
+  return (
+    <label
+      className={cn(
+        "grid size-11 shrink-0 cursor-pointer place-items-center rounded-md border border-dashed bg-muted/40 text-muted-foreground transition-colors hover:bg-muted focus-within:ring-2 focus-within:ring-ring",
+        save.isPending && "pointer-events-none animate-pulse",
+      )}
+    >
+      <span className="sr-only">Unggah bukti bayar</span>
+      <Upload className="size-4" aria-hidden />
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="sr-only"
+        disabled={save.isPending}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          const sizeError = uploadSizeError(file);
+          if (sizeError) toast(sizeError, "error");
+          else save.mutate(file);
+        }}
+      />
+    </label>
   );
 }
 

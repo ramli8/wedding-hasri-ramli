@@ -1,0 +1,270 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: aturan dikelompokkan per opsi */
+/* Pengantar 11–15 */
+
+/* 11 Mesin ketik */
+.o-pg11-in {
+  display: grid;
+  align-content: center;
+  gap: 24px;
+  max-width: 1000px;
+}
+.o-pg11-txt {
+  font: 400 clamp(24px, 3.6vw, 46px) / 1.35 var(--serif);
+}
+.o-pg11-txt span[aria-hidden] {
+  opacity: clamp(0, calc(var(--p) * 1.15 * var(--n) - var(--i)), 1);
+}
+.o-pg11-caret {
+  display: inline-block;
+  width: 2px;
+  height: 0.9em;
+  margin-left: 2px;
+  vertical-align: -0.1em;
+  background: var(--clay);
+  animation: o-pg11-blink 1s steps(1) infinite;
+}
+@keyframes o-pg11-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* 12 Coretan draf */
+.o-pg12 {
+  max-width: 980px;
+  display: grid;
+  gap: 28px;
+}
+.o-pg12-lines {
+  display: grid;
+  gap: 10px;
+}
+.o-pg12-l {
+  font: 400 clamp(28px, 5vw, 60px) / 1.25 var(--serif);
+}
+.o-pg12-l del {
+  position: relative;
+  text-decoration: none;
+  color: var(--mute);
+}
+.o-pg12-l del::after {
+  content: "";
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  top: 55%;
+  height: 0.08em;
+  background: var(--clay);
+  border-radius: 2px;
+  transform: scaleX(0) rotate(-2deg);
+  transform-origin: left;
+  transition: transform 0.6s var(--ease) calc(var(--d, 0) * 90ms + 0.5s);
+}
+.o-pg12-l ins {
+  text-decoration: none;
+  font-family: var(--script);
+  font-size: 1.3em;
+  line-height: 0.8;
+  color: var(--clay);
+  display: inline-block;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition:
+    opacity 0.6s ease calc(var(--d, 0) * 90ms + 1.1s),
+    transform 0.6s var(--ease) calc(var(--d, 0) * 90ms + 1.1s);
+}
+.o-pg12-l.in del::after {
+  transform: scaleX(1) rotate(-2deg);
+}
+.o-pg12-l.in ins {
+  opacity: 1;
+  transform: none;
+}
+.o-pg12-p {
+  max-width: 640px;
+}
+.o-pg12-s {
+  font-size: clamp(56px, 8vw, 92px);
+}
+
+/* 13 Baris terbelah */
+.o-pg13 {
+  overflow: hidden;
+  display: grid;
+  gap: 32px;
+}
+.o-pg13-lines {
+  display: grid;
+  gap: 4px;
+}
+.o-pg13-l {
+  position: relative;
+  font: 400 clamp(46px, 11vw, 160px) / 1 var(--serif);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  padding-inline: var(--gut);
+}
+.o-pg13-l:nth-child(even) {
+  font-style: italic;
+  text-align: right;
+}
+.o-pg13-l .ghost {
+  visibility: hidden;
+}
+.o-pg13-l .t,
+.o-pg13-l .b {
+  position: absolute;
+  inset: 0;
+  padding-inline: var(--gut);
+  --x: clamp(0, calc(1 - var(--p) * 2.4 + var(--i) * 0.12), 1);
+}
+.o-pg13-l .t {
+  clip-path: inset(0 0 50% 0);
+  transform: translate3d(calc(var(--x) * -40vw), 0, 0);
+}
+.o-pg13-l .b {
+  clip-path: inset(50% 0 0 0);
+  transform: translate3d(calc(var(--x) * 40vw), 0, 0);
+  color: var(--clay);
+}
+.o-pg13-p {
+  max-width: 680px;
+}
+
+/* 14 Kartu lipat tiga */
+.o-pg14 {
+  perspective: 1800px;
+}
+.o-pg14-fold {
+  display: grid;
+  transform-style: preserve-3d;
+}
+@media (min-width: 900px) {
+  .o-pg14-fold {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.o-pg14-pn {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: clamp(22px, 3vw, 40px);
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  transition: transform 1.4s var(--move) 0.3s;
+  backface-visibility: hidden;
+}
+.o-pg14-pn.l {
+  transform-origin: right center;
+  transform: rotateY(-170deg);
+}
+.o-pg14-pn.r {
+  transform-origin: left center;
+  transform: rotateY(170deg);
+}
+@media (max-width: 899px) {
+  .o-pg14-pn.l {
+    transform-origin: center bottom;
+    transform: rotateX(170deg);
+  }
+  .o-pg14-pn.r {
+    transform-origin: center top;
+    transform: rotateX(-170deg);
+  }
+}
+.o-pg14-fold.in .o-pg14-pn {
+  transform: none;
+}
+.o-pg14-ayat {
+  font: italic 400 clamp(20px, 2vw, 26px) / 1.5 var(--serif);
+}
+.o-pg14-ph {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  width: 100%;
+  border-radius: 999px 999px 0 0;
+}
+.o-pg14-p {
+  font: 400 18px / 1.6 var(--serif);
+  color: var(--ink-2);
+}
+.o-pg14-s {
+  font-size: clamp(52px, 6vw, 76px);
+}
+
+/* 15 Surat berperangko */
+.o-pg15-card {
+  position: relative;
+  max-width: 820px;
+  margin: 0 auto;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: clamp(28px, 5vw, 64px);
+  padding-top: clamp(150px, 18vw, 170px);
+  display: grid;
+  gap: 18px;
+  box-shadow: 0 30px 60px -40px rgb(43 37 32 / 0.45);
+}
+.o-pg15-stamp {
+  position: absolute;
+  top: clamp(20px, 3vw, 36px);
+  right: clamp(20px, 3vw, 36px);
+  width: 96px;
+  aspect-ratio: 4 / 5;
+  padding: 6px;
+  background: var(--paper);
+  outline: 2px dotted var(--sand);
+  outline-offset: 2px;
+  box-shadow: 0 4px 10px -6px rgb(43 37 32 / 0.4);
+  transform: rotate(3deg);
+}
+.o-pg15-stamp span {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  font: 600 10px / 1 var(--sans);
+  color: var(--paper);
+  letter-spacing: 0.08em;
+}
+.o-pg15-mark {
+  position: absolute;
+  top: clamp(26px, 4vw, 44px);
+  right: clamp(90px, 13vw, 112px);
+  width: 120px;
+  color: var(--clay);
+  opacity: 0;
+  transform: scale(1.8) rotate(-24deg);
+  transition:
+    transform 0.5s cubic-bezier(0.5, 0, 0.75, 0) 0.7s,
+    opacity 0.2s ease 0.7s;
+}
+.o-pg15-card.in .o-pg15-mark {
+  opacity: 0.85;
+  transform: scale(1) rotate(-14deg);
+}
+.o-pg15-mark svg {
+  display: block;
+  width: 100%;
+}
+.o-pg15-mark circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+}
+.o-pg15-mark text {
+  fill: currentColor;
+  font: 600 15px var(--sans);
+  letter-spacing: 2px;
+}
+.o-pg15-mark text.d {
+  font: 500 26px var(--serif);
+  letter-spacing: 0;
+}
+.o-pg15-p {
+  font: 400 clamp(18px, 1.7vw, 21px) / 1.65 var(--serif);
+  color: var(--ink-2);
+}
+.o-pg15-s {
+  font-size: clamp(56px, 7vw, 84px);
+  justify-self: end;
+}

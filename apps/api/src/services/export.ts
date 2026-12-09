@@ -42,7 +42,7 @@ export async function exportAllData(db: Db, appVersion: string) {
 }
 
 /**
- * ZIP seluruh foto (`<id>/large.webp` dan `thumb.webp`) sebagai aliran: satu berkas diproses per
+ * ZIP seluruh foto (`<id>/large.jpg` atau `large.webp`, dan `thumb.webp`) sebagai aliran: satu berkas diproses per
  * tarikan, jadi memori tetap kecil walau fotonya banyak dan besar. WebP sudah terkompresi,
  * jadi disimpan tanpa kompresi ulang.
  */
@@ -59,9 +59,10 @@ export async function mediaZipStream(dir: string): Promise<ReadableStream<Uint8A
   }
   return zipFilesStream(
     ids.flatMap((id) =>
-      ["large", "thumb"].map((variant) => ({
-        name: `${id}/${variant}.webp`,
-        source: join(dir, id, `${variant}.webp`),
+      // `large` berupa large.jpg (JPEG asli) atau large.webp; yang tidak ada dilewati.
+      ["large.jpg", "large.webp", "thumb.webp"].map((file) => ({
+        name: `${id}/${file}`,
+        source: join(dir, id, file),
       })),
     ),
   );

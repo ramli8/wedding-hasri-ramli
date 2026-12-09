@@ -5,6 +5,7 @@ import type {
   RsvpStatus,
 } from "@wedding/shared";
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.js";
 import { events, guestbook, guestEvents, guestGroups, guests, rsvps } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
@@ -106,8 +107,19 @@ export async function rsvpHadirPax(db: Db, eventId: string): Promise<number> {
 
 // --- Ucapan -------------------------------------------------------------------------------------
 
-const toAdminEntry = (row: typeof guestbook.$inferSelect): AdminGuestbookEntry => ({
+const parent = alias(guestbook, "parent");
+const adminCols = { row: guestbook, parentName: parent.name };
+
+const toAdminEntry = ({
+  row,
+  parentName,
+}: {
+  row: typeof guestbook.$inferSelect;
+  parentName: string | null;
+}): AdminGuestbookEntry => ({
   id: row.id,
+  parentId: row.parentId,
+  parentName,
   name: row.name,
   message: row.message,
   reply: row.reply,
@@ -124,8 +136,9 @@ export async function listGuestbookAdmin(
   const where = params.hidden === undefined ? undefined : eq(guestbook.isHidden, params.hidden);
   const [totalRow] = await db.select({ total: count() }).from(guestbook).where(where);
   const rows = await db
-    .select()
+    .select(adminCols)
     .from(guestbook)
+    .leftJoin(parent, eq(parent.id, guestbook.parentId))
     .where(where)
     .orderBy(desc(guestbook.createdAt), desc(guestbook.id))
     .limit(params.pageSize)
@@ -140,14 +153,25 @@ export async function listGuestbookAdmin(
 
 const missing = () => new AppError(404, "NOT_FOUND", "Ucapan tidak ditemukan");
 
+async function adminEntry(db: Db, id: string) {
+  const [row] = await db
+    .select(adminCols)
+    .from(guestbook)
+    .leftJoin(parent, eq(parent.id, guestbook.parentId))
+    .where(eq(guestbook.id, id))
+    .limit(1);
+  if (!row) throw missing();
+  return toAdminEntry(row);
+}
+
 export async function replyGuestbook(db: Db, id: string, reply: string | null) {
   const [row] = await db
     .update(guestbook)
     .set({ reply, repliedAt: reply ? new Date() : null })
     .where(eq(guestbook.id, id))
-    .returning();
+    .returning({ id: guestbook.id });
   if (!row) throw missing();
-  return toAdminEntry(row);
+  return adminEntry(db, id);
 }
 
 export async function hideGuestbook(db: Db, id: string, hidden: boolean) {
@@ -155,11 +179,12 @@ export async function hideGuestbook(db: Db, id: string, hidden: boolean) {
     .update(guestbook)
     .set({ isHidden: hidden })
     .where(eq(guestbook.id, id))
-    .returning();
+    .returning({ id: guestbook.id });
   if (!row) throw missing();
-  return toAdminEntry(row);
+  return adminEntry(db, id);
 }
 
+/** Menghapus ucapan beserta balasan tamu atasnya (cascade). */
 export async function deleteGuestbook(db: Db, id: string) {
   const deleted = await db
     .delete(guestbook)

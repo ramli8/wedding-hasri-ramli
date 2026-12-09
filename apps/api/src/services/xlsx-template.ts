@@ -155,10 +155,11 @@ export const GUEST_COLUMNS: XlsxColumn[] = [
   { header: "instagram", width: 18 },
   { header: "kelompok", width: 24 },
   { header: "rombongan", width: 12 },
+  { header: "balas_kondangan", width: 16 },
   { header: "catatan_penjaga", width: 32 },
 ];
 
-/** Dropdown kelompok (dari lembar tersembunyi "Kelompok") dan rombongan ya/tidak. */
+/** Dropdown kelompok (dari lembar tersembunyi "Kelompok"), rombongan dan balas kondangan ya/tidak. */
 export function guestLists(groupCount: number): XlsxSheet["lists"] {
   return {
     ...(groupCount
@@ -170,6 +171,7 @@ export function guestLists(groupCount: number): XlsxSheet["lists"] {
         }
       : {}),
     rombongan: { formula: '"ya,tidak"', error: "Isi ya atau tidak." },
+    balas_kondangan: { formula: '"ya,tidak"', error: "Isi ya atau tidak." },
   };
 }
 
@@ -184,14 +186,23 @@ export const EXAMPLE_GUESTS = [
     hp: "0812-3456-7801",
     ig: "",
     rombongan: "ya",
+    balas: "ya",
     catatan: "Bawa kursi roda",
   },
-  { nama: "Sari Lestari", hp: "", ig: "sarilestari", rombongan: "tidak", catatan: "" },
+  {
+    nama: "Sari Lestari",
+    hp: "",
+    ig: "sarilestari",
+    rombongan: "tidak",
+    balas: "tidak",
+    catatan: "",
+  },
   {
     nama: "Ibu Ratna Dewi",
     hp: "0813-2222-3333",
     ig: "ratna.dewi",
     rombongan: "tidak",
+    balas: "ya",
     catatan: "",
   },
   {
@@ -199,6 +210,7 @@ export const EXAMPLE_GUESTS = [
     hp: "0857-1111-2222",
     ig: "",
     rombongan: "ya",
+    balas: "tidak",
     catatan: "Sekitar 10 orang",
   },
   {
@@ -206,6 +218,7 @@ export const EXAMPLE_GUESTS = [
     hp: "+62 811-555-6666",
     ig: "",
     rombongan: "tidak",
+    balas: "tidak",
     catatan: "Tamu kehormatan",
   },
 ];
@@ -231,6 +244,7 @@ export function exampleRows(groups: string[]): string[][] {
     e.ig,
     group(order[i] ?? 0),
     e.rombongan,
+    e.balas,
     e.catatan,
   ]);
 }

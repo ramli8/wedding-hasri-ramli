@@ -943,7 +943,7 @@ describe("ekspor dan template CSV", () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = new TextDecoder().decode(bytes);
     expect(text.startsWith("kode,nama_undangan")).toBe(true);
-    // Pihak dan balas kondangan: kolom informasi, diabaikan saat impor.
+    // Pihak: kolom informasi, diabaikan saat impor. Balas kondangan ikut diimpor ulang.
     expect(text.split(/\r?\n/)[0]).toContain("kelompok,pihak,rombongan,balas_kondangan,");
     expect(text).toContain(`https://nikah.example/u/${guest.code}`);
     expect(text).toContain("Keluarga");
@@ -959,6 +959,7 @@ describe("ekspor dan template CSV", () => {
       displayName: "Budi, Ani & Anak",
       phone: "0812-1111-2222",
       isRombongan: true,
+      isBalasKondangan: true,
     });
     const exported = await (await api.get("/guests/export.csv")).text();
 
@@ -967,7 +968,31 @@ describe("ekspor dan template CSV", () => {
     const res = await reset.post("/guests/import/preview", { csv: exported });
     const result = await read<ImportPreview>(res);
     expect(result.counts).toEqual({ ok: 1, duplicate: 0, error: 0 });
-    expect(result.rows[0]).toMatchObject({ displayName: "Budi, Ani & Anak", isRombongan: true });
+    expect(result.rows[0]).toMatchObject({
+      displayName: "Budi, Ani & Anak",
+      isRombongan: true,
+      isBalasKondangan: true,
+    });
+  });
+
+  it("mengimpor kolom balas_kondangan (ya/tidak, alias balen) dan menolak isian lain", async () => {
+    const csv = [
+      "nama_undangan,kelompok,balen",
+      "Pak Ahmad,Tetangga,ya",
+      "Bu Siti,Tetangga,",
+      "Pak Salah,Tetangga,mungkin",
+    ].join("\n");
+    const result = await read<ImportPreview>(await api.post("/guests/import/preview", { csv }));
+    expect(result.rows.map((r) => [r.status, r.isBalasKondangan])).toEqual([
+      ["ok", true],
+      ["ok", false],
+      ["error", null],
+    ]);
+    expect(result.rows[2]?.messages).toEqual(['Kolom balas_kondangan harus "ya" atau "tidak"']);
+
+    await api.post("/guests/import/commit", { csv: csv.split("\n").slice(0, 3).join("\n") });
+    const names = (await listGuests("?balasKondangan=true")).items.map((g) => g.displayName);
+    expect(names).toEqual(["Pak Ahmad"]);
   });
 
   it("template Excel: dropdown kelompok dari kelompok yang ada, rombongan ya/tidak, kolom teks", async () => {

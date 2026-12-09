@@ -156,12 +156,12 @@ export function ImportPage() {
         <div className="grid gap-1 text-sm text-muted-foreground">
           <p>
             Paling mudah: unduh <b>template Excel</b>, isi, lalu pilih berkasnya di sini. Kolom
-            kelompok dan rombongan berupa pilihan (dropdown). Lima baris pertama adalah contoh:
-            boleh ditimpa atau dihapus, dan bila dibiarkan otomatis dilewati.
+            kelompok, rombongan, dan balas_kondangan berupa pilihan (dropdown). Lima baris pertama
+            adalah contoh: boleh ditimpa atau dihapus, dan bila dibiarkan otomatis dilewati.
           </p>
           <p>
-            Kolom: {IMPORT_COLUMNS.join(", ")}. Wajib: <b>nama_undangan</b>, <b>kelompok</b>, dan
-            salah satu dari hp atau instagram. Acara yang diundang mengikuti kelompok.{" "}
+            Kolom: {IMPORT_COLUMNS.join(", ")}. Wajib: <b>nama_undangan</b> dan <b>kelompok</b>; hp
+            dan instagram boleh kosong. Acara yang diundang mengikuti kelompok.{" "}
             {groupNames.length > 0
               ? `Kelompok yang ada: ${groupNames.join(", ")}.`
               : "Belum ada kelompok; buat dulu di menu Kelompok."}

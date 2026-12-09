@@ -38,10 +38,15 @@ const HEADER_ALIASES: Record<string, string> = {
   ig: "instagram",
   group: "kelompok",
   events: "acara",
+  balas: "balas_kondangan",
+  balen: "balas_kondangan",
 };
 
 const ROMBONGAN_YES = new Set(["ya", "y", "yes", "1", "true", "rombongan"]);
 const ROMBONGAN_NO = new Set(["tidak", "t", "no", "n", "0", "false"]);
+/** Jawaban ya/tidak untuk kolom balas_kondangan. */
+const YES = new Set(["ya", "y", "yes", "1", "true"]);
+const NO = ROMBONGAN_NO;
 
 const normalizeHeader = (raw: string) => {
   const name = raw
@@ -140,6 +145,10 @@ async function analyze(db: Db, csv: string) {
     if (rombongan && !ROMBONGAN_YES.has(rombongan) && !ROMBONGAN_NO.has(rombongan)) {
       fail('Kolom rombongan harus "ya" atau "tidak"');
     }
+    const balas = (record.balas_kondangan ?? "").trim().toLowerCase();
+    if (balas && !YES.has(balas) && !NO.has(balas)) {
+      fail('Kolom balas_kondangan harus "ya" atau "tidak"');
+    }
 
     // Kelompok wajib (tamu selalu berkelompok); nama yang belum ada dibuat saat impor. Acara yang
     // diundang mengikuti kelompoknya, jadi kolom acara (bila ada) diabaikan.
@@ -151,6 +160,7 @@ async function analyze(db: Db, csv: string) {
       phone: record.hp,
       instagram: record.instagram,
       isRombongan: ROMBONGAN_YES.has(rombongan),
+      isBalasKondangan: YES.has(balas),
       usherNote: record.catatan_penjaga,
       // Kelompok diperiksa lewat nama di atas; id aslinya baru diketahui saat impor dijalankan.
       groupId: GROUP_PLACEHOLDER,
@@ -206,6 +216,7 @@ export async function previewImport(db: Db, csv: string): Promise<ImportPreview>
       instagram: row.data?.instagram ?? null,
       groupName: row.groupName,
       isRombongan: row.data?.isRombongan ?? null,
+      isBalasKondangan: row.data?.isBalasKondangan ?? null,
     })),
     newGroups,
     counts,
@@ -262,6 +273,7 @@ export async function commitImport(
           instagram: data.instagram,
           groupId: groupId.get((row.groupName ?? "").toLowerCase()) ?? null,
           isRombongan: data.isRombongan,
+          isBalasKondangan: data.isBalasKondangan,
           usherNote: data.usherNote,
           source: "import" as const,
         },
@@ -357,7 +369,6 @@ async function exportRecords(db: Db) {
     kelompok: g.groupId ? (groupName.get(g.groupId) ?? "") : "",
     pihak: g.groupId ? (groupSide.get(g.groupId) ?? "") : "",
     rombongan: g.isRombongan ? "ya" : "tidak",
-    // Informasi saja; impor mengabaikan kolom ini.
     balas_kondangan: g.isBalasKondangan ? "ya" : "tidak",
     catatan_penjaga: g.usherNote ?? "",
     acara: invitations
@@ -385,7 +396,15 @@ export async function exportGuestsCsv(db: Db): Promise<string> {
 
 /** Template impor. Tanpa kolom acara: acara yang diundang mengikuti kelompok. */
 export async function importTemplateCsv(): Promise<string> {
-  const columns = ["nama_undangan", "hp", "instagram", "kelompok", "rombongan", "catatan_penjaga"];
+  const columns = [
+    "nama_undangan",
+    "hp",
+    "instagram",
+    "kelompok",
+    "rombongan",
+    "balas_kondangan",
+    "catatan_penjaga",
+  ];
   const examples = [
     {
       nama_undangan: "Bpk. Budi & Keluarga",
@@ -393,6 +412,7 @@ export async function importTemplateCsv(): Promise<string> {
       instagram: "",
       kelompok: "Keluarga",
       rombongan: "ya",
+      balas_kondangan: "ya",
       catatan_penjaga: "",
     },
     {
@@ -401,6 +421,7 @@ export async function importTemplateCsv(): Promise<string> {
       instagram: "@sari.rahma",
       kelompok: "Teman Kuliah",
       rombongan: "tidak",
+      balas_kondangan: "tidak",
       catatan_penjaga: "",
     },
   ];

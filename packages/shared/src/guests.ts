@@ -175,6 +175,7 @@ export const IMPORT_COLUMNS = [
   "instagram",
   "kelompok",
   "rombongan",
+  "balas_kondangan",
   "catatan_penjaga",
 ] as const;
 
@@ -191,6 +192,7 @@ export const importRowSchema = z.object({
   instagram: z.string().nullable(),
   groupName: z.string().nullable(),
   isRombongan: z.boolean().nullable(),
+  isBalasKondangan: z.boolean().nullable(),
 });
 
 export const importPreviewResponseSchema = z.object({

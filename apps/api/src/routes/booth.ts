@@ -21,6 +21,7 @@ import {
   saveBoothPhoto,
 } from "../services/booth.js";
 import { touchDevice } from "../services/devices.js";
+import { withUndo } from "../services/undo.js";
 
 const MAX_MB = BOOTH_MAX_UPLOAD_BYTES / (1024 * 1024);
 const tooLarge = () => new AppError(400, "VALIDATION_ERROR", `Ukuran foto maksimal ${MAX_MB} MB`);
@@ -95,7 +96,10 @@ export function boothAdminRoutes({ db, config }: AppDeps) {
       return c.body(await boothPhotosZip(db, config.mediaDir));
     })
     .delete("/photos/:id", validate("param", idParam), async (c) => {
-      await deleteBoothPhoto(db, config.mediaDir, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "booth_photos", id, (tx) =>
+        deleteBoothPhoto(tx, config.mediaDir, id),
+      );
+      return c.json({ ok: true, undoId });
     });
 }

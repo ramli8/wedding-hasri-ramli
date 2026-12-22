@@ -213,7 +213,8 @@ printer Epson L3110 untuk photobooth, beberapa foto JPG, dan satu lagu MP3.
   pindahkan.
   **Harusnya**: keduanya kini diundang Akad + Resepsi. Kembalikan: B ke `Teman Kuliah`, D ke
   `Teman Kantor`.
-- [ ] **5.12** Hapus tamu D. **Harusnya**: hilang dari daftar. Buka filter **Lainnya → Tempat
+- [ ] **5.12** Hapus tamu D, lalu ketuk **Urungkan** di notifikasi. **Harusnya**: tamu D kembali.
+  Hapus lagi tanpa mengetuknya. **Harusnya**: hilang dari daftar. Buka filter **Lainnya → Tempat
   sampah**, klik **Pulihkan**: tamu D kembali.
 - [ ] **5.13** Klik **⋯** di kanan atas → **Cetak kartu QR**.
   **Harusnya**: halaman **Daftar tamu cetak** untuk meja penerima tamu (cadangan bila semua HP

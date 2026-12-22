@@ -15,7 +15,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { guestUploads, media } from "../src/db/schema.js";
 import { splitZip } from "../src/services/guest-uploads.js";
 import { sweepOrphanMedia } from "../src/services/media.js";
-import { type adminClient, createTestContext, loggedInClient, TEST_MEDIA_DIR } from "./helpers.js";
+import {
+  type adminClient,
+  createTestContext,
+  expireUndo,
+  loggedInClient,
+  TEST_MEDIA_DIR,
+} from "./helpers.js";
 
 const ctx = createTestContext();
 afterAll(() => ctx.close());
@@ -76,6 +82,7 @@ describe("foto dari tamu", () => {
     expect(await sweepOrphanMedia(ctx.db, TEST_MEDIA_DIR, Date.now() + 86_400_000)).toBe(0);
 
     expect((await api.delete(`/guest-uploads/${item.id}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(await mine(sari.code)).toEqual({ items: [], remaining: GUEST_UPLOAD_MAX });
     expect(existsSync(join(TEST_MEDIA_DIR, photo?.media.id ?? "-"))).toBe(false);
     expect((await api.delete(`/guest-uploads/${item.id}`)).status).toBe(404);

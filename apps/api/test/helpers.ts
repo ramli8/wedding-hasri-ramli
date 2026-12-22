@@ -8,6 +8,7 @@ import { loadConfig } from "../src/config.js";
 import { createDb } from "../src/db/client.js";
 import { admins } from "../src/db/schema.js";
 import { createLogger } from "../src/logger.js";
+import { purgeUndo, UNDO_TTL_MS } from "../src/services/undo.js";
 
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? "postgres://wedding:wedding@localhost:5433/wedding_test";
@@ -35,9 +36,13 @@ export function createTestContext(overrides: Record<string, string> = {}) {
 
 export async function resetDb(db: ReturnType<typeof createDb>["db"]) {
   await db.execute(
-    sql`truncate table admins, settings, events, guest_groups, guests, devices, rsvps, guestbook, media, couple_profiles, story_items, gallery_items, gift_accounts, faq_items, wishlist_items, wishlist_claims, invitation_cover, invitation_sections, received_gifts, vendor_payments, vendors, vendor_categories, booth_config, booth_photos, booth_photo_deletions, thanks_template, buwuh_entries, buwuh_config, seserahan_items, panitia_tasks, panitia_members, rundown_items, rundown_config, vip_config, layar_config, doorprize_winners, doorprize_prizes, voice_messages, guest_uploads, invitation_opens, moodboard_photos, moodboard_sections, moodboard_colors, moodboard_config restart identity cascade`,
+    sql`truncate table admins, settings, events, guest_groups, guests, devices, rsvps, guestbook, media, couple_profiles, story_items, gallery_items, gift_accounts, faq_items, wishlist_items, wishlist_claims, invitation_cover, invitation_sections, received_gifts, vendor_payments, vendors, vendor_categories, booth_config, booth_photos, booth_photo_deletions, thanks_template, buwuh_entries, buwuh_config, seserahan_items, panitia_tasks, panitia_members, rundown_items, rundown_config, vip_config, layar_config, doorprize_winners, doorprize_prizes, voice_messages, guest_uploads, invitation_opens, moodboard_photos, moodboard_sections, moodboard_colors, moodboard_config, undo_entries, undo_media restart identity cascade`,
   );
 }
+
+/** Seolah waktu "Urungkan" sudah habis: berkas dari data yang dihapus dibuang permanen. */
+export const expireUndo = (db: ReturnType<typeof createDb>["db"]) =>
+  purgeUndo(db, TEST_MEDIA_DIR, Date.now() + UNDO_TTL_MS + 1_000);
 
 export async function insertAdmin(
   db: ReturnType<typeof createDb>["db"],

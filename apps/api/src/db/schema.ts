@@ -952,3 +952,42 @@ export const moodboardPhotos = pgTable(
   },
   (table) => [index("moodboard_photos_section_idx").on(table.sectionId, table.sortOrder)],
 );
+
+export type UndoSnapshot = {
+  /** Baris yang hilang, induk lebih dulu. */
+  rows: { table: string; rows: Record<string, unknown>[] }[];
+  /** Kolom di tabel lain yang menunjuk ke baris itu; isinya kunci utama + nilai lamanya. */
+  links: { table: string; column: string; key: string[]; rows: Record<string, unknown>[] }[];
+  /** Hapus lunak: barisnya tetap ada, hanya kolom ini yang dikembalikan. */
+  soft?: { table: string; columns: string[]; row: Record<string, unknown> };
+  /** Undangan tamu kelompok yang dihapus, supaya status "terkirim" tidak hilang. */
+  guestEvents?: Record<string, unknown>[];
+};
+
+// Salinan data yang baru dihapus admin, untuk tombol "Urungkan" (services/undo.ts). Hanya disimpan
+// beberapa menit. `undo_media` menahan fotonya supaya berkasnya belum dibuang.
+export const undoEntries = pgTable(
+  "undo_entries",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    snapshot: jsonb().$type<UndoSnapshot>().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("undo_entries_created_idx").on(table.createdAt)],
+);
+
+export const undoMedia = pgTable(
+  "undo_media",
+  {
+    entryId: uuid()
+      .notNull()
+      .references(() => undoEntries.id, { onDelete: "cascade" }),
+    mediaId: uuid()
+      .notNull()
+      .references(() => media.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entryId, table.mediaId] }),
+    index("undo_media_media_idx").on(table.mediaId),
+  ],
+);

@@ -1,9 +1,18 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { Button } from "./button";
 
-type Toast = { id: number; message: string; tone: "success" | "error"; at: number };
+type ToastOptions = {
+  tone?: "success" | "error";
+  ms?: number;
+  /** Menampilkan tombol "Urungkan". */
+  onUndo?: (() => void) | undefined;
+};
+type Toast = { id: number; message: string; tone: "success" | "error"; onUndo?: () => void };
 
 const SHOW_MS = 4_000;
+/** Lebih lama bila ada tombol yang perlu sempat diketuk. */
+const SHOW_UNDO_MS = 8_000;
 let toasts: Toast[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
@@ -12,15 +21,17 @@ const emit = () => {
 };
 
 /** Notifikasi di atas layar yang menyebut aksinya, mis. "Tamu ditambahkan". Hilang setelah 4 detik. */
-export function toast(message: string, tone: Toast["tone"] = "success", showMs = SHOW_MS) {
-  const item = { id: nextId++, message, tone, at: Date.now() };
+export function toast(message: string, { tone = "success", ms, onUndo }: ToastOptions = {}) {
+  const item: Toast = { id: nextId++, message, tone, ...(onUndo && { onUndo }) };
   // Satu pesan saja yang tampil: simpan beruntun tidak menumpuk.
   toasts = [item];
   emit();
-  setTimeout(() => {
-    toasts = toasts.filter((t) => t.id !== item.id);
-    emit();
-  }, showMs);
+  setTimeout(() => dismiss(item.id), ms ?? (onUndo ? SHOW_UNDO_MS : SHOW_MS));
+}
+
+function dismiss(id: number) {
+  toasts = toasts.filter((t) => t.id !== id);
+  emit();
 }
 
 const subscribe = (listener: () => void) => {
@@ -34,6 +45,7 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
+      data-toaster
       className="pointer-events-none fixed inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-[100] flex justify-center px-4"
     >
       {items.map((t) => (
@@ -48,6 +60,18 @@ export function Toaster() {
             <CircleAlert className="size-5 shrink-0 text-destructive" aria-hidden />
           )}
           {t.message}
+          {t.onUndo && (
+            <Button
+              variant="outline"
+              className="-my-1 -me-1.5"
+              onClick={() => {
+                dismiss(t.id);
+                t.onUndo?.();
+              }}
+            >
+              Urungkan
+            </Button>
+          )}
         </div>
       ))}
     </div>

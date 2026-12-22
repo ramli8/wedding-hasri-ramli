@@ -12,10 +12,11 @@ import {
   setEventReminder,
   updateEvent,
 } from "../services/events.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
-export function eventRoutes({ db }: AppDeps) {
+export function eventRoutes({ db, config }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/", async (c) => c.json({ items: await listEvents(db) }))
     .post("/", validate("json", eventInputSchema), async (c) => {
@@ -51,7 +52,8 @@ export function eventRoutes({ db }: AppDeps) {
       },
     )
     .delete("/:id", validate("param", idParam), async (c) => {
-      await deleteEvent(db, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "events", id, (tx) => deleteEvent(tx, id));
+      return c.json({ ok: true, undoId });
     });
 }

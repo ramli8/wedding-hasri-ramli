@@ -385,7 +385,7 @@ async function copy(text: string, what: string) {
     await navigator.clipboard.writeText(text);
     toast(`${what} disalin`);
   } catch {
-    toast(`Gagal menyalin ${what.toLowerCase()}; salin manual saja`, "error");
+    toast(`Gagal menyalin ${what.toLowerCase()}; salin manual saja`, { tone: "error" });
   }
 }
 

@@ -840,6 +840,14 @@ Permintaan pemilik: buang ciri tampilan yang terasa buatan AI. Sembilan bagian m
 - Teks yang hanya menjelaskan (di bawah judul halaman, di bawah isian, kotak saran, penghitung karakter) dihapus dari seluruh admin. Contoh isian pindah ke `placeholder`; saran foto tinggal ukurannya. Yang tetap: peringatan, akibat penghapusan, status, dan langkah yang menghalangi.
 - Notifikasi pindah dari bawah ke atas layar, tampil 4 detik, dan menyebut aksinya ("Tamu ditambahkan", "Rekening dihapus"), bukan lagi "Tersimpan"/"Terhapus" untuk semuanya.
 
+### Urungkan hapus (22 Des 2026)
+
+- Notifikasi hapus di admin punya tombol **Urungkan** (tampil 8 detik). Datanya kembali dengan id yang sama, beserta anak yang ikut terhapus (pembayaran vendor, balasan ucapan, foto moodboard), rujukan yang dilepas (tugas panitia, rundown), dan fotonya. Menghapus kelompok sambil memindahkan tamu juga kembali seperti semula.
+- `services/undo.ts`: setiap rute hapus dibungkus `withUndo(deps, tabel, id, hapus)`, yang menyalin barisnya ke `undo_entries` dalam transaksi yang sama dan mengembalikan `undoId`. Relasinya dibaca dari katalog Postgres, jadi tabel anak baru ikut tanpa kode tambahan. Hapus lunak (tamu, vendor, buwuh) dan musik latar hanya mencatat kolom yang berubah (`SOFT_COLUMNS`).
+- Berkas foto, suara, dan musik ditahan 2 menit (`UNDO_TTL_MS`), lalu dibuang permanen oleh `purgeUndo` (timer per penghapusan, saat API mulai, dan tiap jam). Selama itu alamat fotonya masih bisa dibuka.
+- Berlaku sekali. Ditolak 409 bila data lain sudah berubah (nama yang sama dibuat lagi, atau induknya ikut dihapus).
+- Tidak ada Urungkan untuk pembatalan check-in, pencabutan perangkat, dan melepas pilihan tamu di wishlist: ketiganya bukan penghapusan data.
+
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 
 - Desain dan format undangan (ide game 2D; sebaiknya "mode jelajah" opsional yang dimuat belakangan agar sinyal lemah tetap lancar).

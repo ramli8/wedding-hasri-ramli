@@ -115,7 +115,7 @@ import {
   wishResponseSchema,
 } from "@wedding/shared";
 import { z } from "zod";
-import { okSchema, request, requestWithProgress, withBody } from "./api.js";
+import { deletedSchema, okSchema, request, requestWithProgress, withBody } from "./api.js";
 
 /** Tanggapan berisi id baris yang baru dibuat. */
 const idResponse = z.object({ id: z.string() });
@@ -159,6 +159,8 @@ function queryString(params: Record<string, string | number | boolean | undefine
 }
 
 export const adminApi = {
+  /** Mengembalikan data yang baru dihapus. */
+  undo: (id: string) => request(`${base}/undo/${id}`, okSchema, withBody("POST", {})),
   seo: {
     get: () => request(`${base}/seo`, seoResponseSchema),
     save: (input: SeoInput) => request(`${base}/seo`, seoResponseSchema, withBody("PUT", input)),
@@ -189,7 +191,7 @@ export const adminApi = {
         eventResponseSchema,
         withBody("PUT", { reminderTemplate }),
       ),
-    remove: (id: string) => request(`${base}/events/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) => request(`${base}/events/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   groups: {
@@ -200,7 +202,7 @@ export const adminApi = {
       request(`${base}/groups/${id}`, groupResponseSchema, withBody("PUT", input)),
     /** `moveTo`: id kelompok tujuan atau "none" (tanpa kelompok); tanpa itu, kelompok berisi ditolak. */
     remove: (id: string, moveTo?: string) =>
-      request(`${base}/groups/${id}${queryString({ moveTo })}`, okSchema, withBody("DELETE")),
+      request(`${base}/groups/${id}${queryString({ moveTo })}`, deletedSchema, withBody("DELETE")),
   },
 
   guests: {
@@ -210,7 +212,7 @@ export const adminApi = {
       request(`${base}/guests`, guestResponseSchema, withBody("POST", input)),
     update: (id: string, input: GuestInput) =>
       request(`${base}/guests/${id}`, guestResponseSchema, withBody("PUT", input)),
-    remove: (id: string) => request(`${base}/guests/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) => request(`${base}/guests/${id}`, deletedSchema, withBody("DELETE")),
     restore: (id: string) =>
       request(`${base}/guests/${id}/restore`, guestResponseSchema, withBody("POST", {})),
     bulk: (input: GuestBulkRequest) =>
@@ -250,7 +252,7 @@ export const adminApi = {
       ),
     revoke: (id: string) =>
       request(`${base}/devices/${id}/revoke`, deviceResponseSchema, withBody("POST", {})),
-    remove: (id: string) => request(`${base}/devices/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) => request(`${base}/devices/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   rsvps: {
@@ -296,7 +298,7 @@ export const adminApi = {
     updateStory: (id: string, input: StoryInput) =>
       request(`${base}/invitation/story/${id}`, storyItemResponseSchema, withBody("PUT", input)),
     removeStory: (id: string) =>
-      request(`${base}/invitation/story/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/invitation/story/${id}`, deletedSchema, withBody("DELETE")),
     reorderStory: (ids: string[]) =>
       request(`${base}/invitation/story/order`, storyListResponseSchema, withBody("PUT", { ids })),
     gallery: () => request(`${base}/invitation/gallery`, galleryListResponseSchema),
@@ -309,7 +311,7 @@ export const adminApi = {
         withBody("PUT", input),
       ),
     removeGallery: (id: string) =>
-      request(`${base}/invitation/gallery/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/invitation/gallery/${id}`, deletedSchema, withBody("DELETE")),
     reorderGallery: (ids: string[]) =>
       request(
         `${base}/invitation/gallery/order`,
@@ -322,7 +324,7 @@ export const adminApi = {
     updateGift: (id: string, input: GiftInput) =>
       request(`${base}/invitation/gifts/${id}`, giftResponseSchema, withBody("PUT", input)),
     removeGift: (id: string) =>
-      request(`${base}/invitation/gifts/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/invitation/gifts/${id}`, deletedSchema, withBody("DELETE")),
     reorderGifts: (ids: string[]) =>
       request(`${base}/invitation/gifts/order`, giftListResponseSchema, withBody("PUT", { ids })),
     faqs: () => request(`${base}/invitation/faqs`, faqListResponseSchema),
@@ -331,7 +333,7 @@ export const adminApi = {
     updateFaq: (id: string, input: FaqInput) =>
       request(`${base}/invitation/faqs/${id}`, faqResponseSchema, withBody("PUT", input)),
     removeFaq: (id: string) =>
-      request(`${base}/invitation/faqs/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/invitation/faqs/${id}`, deletedSchema, withBody("DELETE")),
     reorderFaqs: (ids: string[]) =>
       request(`${base}/invitation/faqs/order`, faqListResponseSchema, withBody("PUT", { ids })),
     wishes: () => request(`${base}/invitation/wishes`, wishListResponseSchema),
@@ -340,7 +342,7 @@ export const adminApi = {
     updateWish: (id: string, input: WishInput) =>
       request(`${base}/invitation/wishes/${id}`, wishResponseSchema, withBody("PUT", input)),
     removeWish: (id: string) =>
-      request(`${base}/invitation/wishes/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/invitation/wishes/${id}`, deletedSchema, withBody("DELETE")),
     removeWishClaim: (wishId: string, guestId: string) =>
       request(
         `${base}/invitation/wishes/${wishId}/claims/${guestId}`,
@@ -373,7 +375,7 @@ export const adminApi = {
         body: form,
       });
     },
-    removeMusic: () => request(`${base}/invitation/music`, okSchema, withBody("DELETE")),
+    removeMusic: () => request(`${base}/invitation/music`, deletedSchema, withBody("DELETE")),
     saveSections: (items: Section[]) =>
       request(`${base}/invitation/sections`, sectionsResponseSchema, withBody("PUT", { items })),
   },
@@ -395,14 +397,14 @@ export const adminApi = {
         withBody("PUT", { name }),
       ),
     removeCategory: (id: string) =>
-      request(`${base}/vendors/categories/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/vendors/categories/${id}`, deletedSchema, withBody("DELETE")),
     addCommonCategories: () =>
       request(`${base}/vendors/categories/common`, addedSchema, withBody("POST", {})),
     create: (input: VendorInput) =>
       request(`${base}/vendors`, vendorResponseSchema, withBody("POST", input)),
     update: (id: string, input: VendorInput) =>
       request(`${base}/vendors/${id}`, vendorResponseSchema, withBody("PUT", input)),
-    remove: (id: string) => request(`${base}/vendors/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) => request(`${base}/vendors/${id}`, deletedSchema, withBody("DELETE")),
     select: (id: string, selected: boolean) =>
       request(`${base}/vendors/${id}/select`, vendorResponseSchema, withBody("POST", { selected })),
     addPayment: (id: string, input: VendorPaymentInput) =>
@@ -416,7 +418,7 @@ export const adminApi = {
     removePayment: (id: string, paymentId: string) =>
       request(
         `${base}/vendors/${id}/payments/${paymentId}`,
-        vendorResponseSchema,
+        vendorResponseSchema.extend({ undoId: z.uuid().nullish() }),
         withBody("DELETE"),
       ),
   },
@@ -444,7 +446,8 @@ export const adminApi = {
         receivedGiftResponseSchema,
         withBody("POST", { thanked }),
       ),
-    remove: (id: string) => request(`${base}/received-gifts/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) =>
+      request(`${base}/received-gifts/${id}`, deletedSchema, withBody("DELETE")),
     thanksTemplate: () =>
       request(`${base}/received-gifts/thanks-template`, thanksTemplateResponseSchema),
     saveThanksTemplate: (body: string) =>
@@ -477,7 +480,7 @@ export const adminApi = {
         adminGuestbookResponseSchema,
         withBody("POST", { hidden }),
       ),
-    remove: (id: string) => request(`${base}/guestbook/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) => request(`${base}/guestbook/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   rundown: {
@@ -492,7 +495,8 @@ export const adminApi = {
         z.object({ shifted: z.number() }),
         withBody("POST", { minutes }),
       ),
-    remove: (id: string) => request(`${base}/rundown/items/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) =>
+      request(`${base}/rundown/items/${id}`, deletedSchema, withBody("DELETE")),
     resetToken: () =>
       request(`${base}/rundown/token`, z.object({ token: z.string() }), withBody("POST", {})),
   },
@@ -508,13 +512,13 @@ export const adminApi = {
     updateColor: (id: string, input: MoodboardColorInput) =>
       request(`${base}/moodboard/colors/${id}`, z.object({}).loose(), withBody("PUT", input)),
     removeColor: (id: string) =>
-      request(`${base}/moodboard/colors/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/moodboard/colors/${id}`, deletedSchema, withBody("DELETE")),
     addSection: (input: MoodboardSectionInput) =>
       request(`${base}/moodboard/sections`, idResponse, withBody("POST", input)),
     updateSection: (id: string, input: MoodboardSectionInput) =>
       request(`${base}/moodboard/sections/${id}`, okSchema, withBody("PUT", input)),
     removeSection: (id: string) =>
-      request(`${base}/moodboard/sections/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/moodboard/sections/${id}`, deletedSchema, withBody("DELETE")),
     reorderSections: (kind: MoodboardKind, ids: string[]) =>
       request(`${base}/moodboard/sections/order/${kind}`, okSchema, withBody("PUT", { ids })),
     addPhoto: (sectionId: string, mediaId: string) =>
@@ -536,7 +540,7 @@ export const adminApi = {
         withBody("PUT", { ids }),
       ),
     removePhoto: (id: string) =>
-      request(`${base}/moodboard/photos/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/moodboard/photos/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   doorprize: {
@@ -545,7 +549,8 @@ export const adminApi = {
       request(`${base}/doorprize/prizes`, doorprizeResponseSchema, withBody("POST", input)),
     update: (id: string, input: DoorprizeInput) =>
       request(`${base}/doorprize/prizes/${id}`, doorprizeResponseSchema, withBody("PUT", input)),
-    remove: (id: string) => request(`${base}/doorprize/prizes/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) =>
+      request(`${base}/doorprize/prizes/${id}`, deletedSchema, withBody("DELETE")),
     draw: (id: string) =>
       request(
         `${base}/doorprize/prizes/${id}/draw`,
@@ -559,20 +564,21 @@ export const adminApi = {
         withBody("POST", {}),
       ),
     removeWinner: (winnerId: string) =>
-      request(`${base}/doorprize/winners/${winnerId}`, okSchema, withBody("DELETE")),
+      request(`${base}/doorprize/winners/${winnerId}`, deletedSchema, withBody("DELETE")),
   },
 
   voice: {
     list: () => request(`${base}/voice`, voiceListSchema),
     hide: (id: string, hidden: boolean) =>
       request(`${base}/voice/${id}/hide`, voiceMessageResponseSchema, withBody("POST", { hidden })),
-    remove: (id: string) => request(`${base}/voice/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) => request(`${base}/voice/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   guestUploads: {
     list: (page: number) =>
       request(`${base}/guest-uploads${queryString({ page, pageSize: 24 })}`, guestUploadListSchema),
-    remove: (id: string) => request(`${base}/guest-uploads/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) =>
+      request(`${base}/guest-uploads/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   layar: {
@@ -600,7 +606,7 @@ export const adminApi = {
         withBody("POST", {}),
       ),
     removeMember: (id: string) =>
-      request(`${base}/panitia/members/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/panitia/members/${id}`, deletedSchema, withBody("DELETE")),
     createTask: (input: PanitiaTaskInput) =>
       request(`${base}/panitia/tasks`, panitiaTaskResponseSchema, withBody("POST", input)),
     updateTask: (id: string, input: PanitiaTaskInput) =>
@@ -612,7 +618,7 @@ export const adminApi = {
         withBody("POST", { done }),
       ),
     removeTask: (id: string) =>
-      request(`${base}/panitia/tasks/${id}`, okSchema, withBody("DELETE")),
+      request(`${base}/panitia/tasks/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   seserahan: {
@@ -627,7 +633,7 @@ export const adminApi = {
         seserahanResponseSchema,
         withBody("POST", { status }),
       ),
-    remove: (id: string) => request(`${base}/seserahan/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) => request(`${base}/seserahan/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   buwuh: {
@@ -636,7 +642,7 @@ export const adminApi = {
       request(`${base}/buwuh`, buwuhResponseSchema, withBody("POST", input)),
     update: (id: string, input: BuwuhInput) =>
       request(`${base}/buwuh/${id}`, buwuhResponseSchema, withBody("PUT", input)),
-    remove: (id: string) => request(`${base}/buwuh/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) => request(`${base}/buwuh/${id}`, deletedSchema, withBody("DELETE")),
     catalog: () => request(`${base}/buwuh/catalog`, buwuhCatalogResponseSchema),
     saveCatalog: (input: BuwuhCatalogInput) =>
       request(`${base}/buwuh/catalog`, buwuhCatalogResponseSchema, withBody("PUT", input)),
@@ -654,7 +660,8 @@ export const adminApi = {
         `${base}/booth/photos${queryString({ page, pageSize: 24 })}`,
         boothPhotoListResponseSchema,
       ),
-    remove: (id: string) => request(`${base}/booth/photos/${id}`, okSchema, withBody("DELETE")),
+    remove: (id: string) =>
+      request(`${base}/booth/photos/${id}`, deletedSchema, withBody("DELETE")),
   },
 
   checkins: {

@@ -22,6 +22,7 @@ import { rundownAdminRoutes } from "./rundown.js";
 import { seoRoutes } from "./seo.js";
 import { seserahanRoutes } from "./seserahan.js";
 import { settingsRoutes } from "./settings.js";
+import { undoRoutes } from "./undo.js";
 import { vendorRoutes } from "./vendors.js";
 import { vipAdminRoutes } from "./vip.js";
 import { voiceAdminRoutes } from "./voice.js";
@@ -62,5 +63,6 @@ export function adminRoutes(deps: AppDeps, onChange: () => void = () => {}) {
       .route("/guest-uploads", guestUploadAdminRoutes(deps))
       .route("/rsvps", rsvpAdminRoutes(deps))
       .route("/guestbook", guestbookAdminRoutes(deps))
+      .route("/undo", undoRoutes(deps))
   );
 }

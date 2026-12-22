@@ -19,6 +19,8 @@ export class ApiError extends Error {
 }
 
 export const okSchema = z.object({ ok: z.literal(true) });
+/** Jawaban rute hapus; `undoId` untuk tombol "Urungkan" di notifikasi (lihat main.tsx). */
+export const deletedSchema = okSchema.extend({ undoId: z.uuid().nullish() });
 
 export async function request<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}) {
   let res: Response;

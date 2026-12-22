@@ -20,11 +20,12 @@ import {
   setThanked,
   updateReceivedGift,
 } from "../services/received-gifts.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
 /** Catatan amplop, transfer, dan barang yang diterima (admin). */
-export function receivedGiftRoutes({ db }: AppDeps) {
+export function receivedGiftRoutes({ db, config }: AppDeps) {
   return (
     new Hono<AppEnv>()
       .get("/", validate("query", receivedGiftListQuerySchema), async (c) => {
@@ -79,8 +80,11 @@ export function receivedGiftRoutes({ db }: AppDeps) {
         },
       )
       .delete("/:id", validate("param", idParam), async (c) => {
-        await deleteReceivedGift(db, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "received_gifts", id, (tx) =>
+          deleteReceivedGift(tx, id),
+        );
+        return c.json({ ok: true, undoId });
       })
   );
 }

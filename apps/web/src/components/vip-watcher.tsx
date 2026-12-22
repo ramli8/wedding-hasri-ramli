@@ -28,8 +28,7 @@ export function VipWatcher() {
       names.length === 1
         ? `Tamu VIP datang: ${names[0]}`
         : `Tamu VIP datang: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` dan ${names.length - 3} lainnya` : ""}`,
-      "success",
-      10_000,
+      { ms: 10_000 },
     );
     feedback("vip", true);
   }, [data]);

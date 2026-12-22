@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sendAudio } from "../http/audio.js";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { validate } from "../http/validate.js";
+import { withUndo } from "../services/undo.js";
 import { deleteVoice, listVoice, setVoiceHidden, voiceFile, voiceZip } from "../services/voice.js";
 
 const idParam = z.object({ id: z.uuid() });
@@ -34,8 +35,11 @@ export function voiceAdminRoutes({ db, config }: AppDeps) {
           }),
       )
       .delete("/:id", validate("param", idParam), async (c) => {
-        await deleteVoice(db, config.mediaDir, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "voice_messages", id, (tx) =>
+          deleteVoice(tx, id),
+        );
+        return c.json({ ok: true, undoId });
       })
   );
 }

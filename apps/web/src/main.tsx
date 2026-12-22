@@ -4,8 +4,10 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "./components/kit/toast.js";
+import { adminApi } from "./lib/admin-api.js";
 import { ApiError } from "./lib/api.js";
 import { meQuery } from "./lib/queries.js";
+import { undoIdsOf } from "./lib/undo.js";
 import "./lib/pwa.js";
 import { router } from "./router.js";
 import "./styles.css";
@@ -24,8 +26,22 @@ function onUnauthenticated(error: unknown) {
   void router.navigate({ to: "/admin/masuk" });
 }
 
+/** Tombol "Urungkan" di notifikasi hapus. Semua data dimuat ulang karena anaknya ikut kembali. */
+async function undo(ids: string[]) {
+  const results = await Promise.allSettled(ids.map(adminApi.undo));
+  await queryClient.invalidateQueries();
+  const failed = results.find((result) => result.status === "rejected");
+  if (!failed) return toast("Dikembalikan");
+  const { reason } = failed;
+  toast(reason instanceof Error ? reason.message : "Gagal mengurungkan", {
+    tone: "error",
+    ms: 6_000,
+  });
+}
+
 // Setiap mutasi yang berhasil menampilkan notifikasi (Toaster di AppLayout). Isinya aksi yang terjadi,
-// lewat `meta: { toast: "Tamu dihapus" }`; tanpa meta tertulis "Tersimpan", `false` mematikannya.
+// lewat `meta: { toast: "Tamu dihapus" }`; tanpa meta tertulis "Tersimpan", `false` mematikannya. Jawaban hapus membawa `undoId`,
+// yang memunculkan tombol "Urungkan".
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -37,10 +53,13 @@ const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({ onError: onUnauthenticated }),
   mutationCache: new MutationCache({
     onError: onUnauthenticated,
-    onSuccess: (_data, _variables, _context, mutation) => {
+    onSuccess: (data, _variables, _context, mutation) => {
       const message = mutation.meta?.toast;
       if (message === false) return;
-      toast(typeof message === "string" ? message : "Tersimpan");
+      const undoIds = undoIdsOf(data);
+      toast(typeof message === "string" ? message : "Tersimpan", {
+        onUndo: undoIds.length > 0 ? () => void undo(undoIds) : undefined,
+      });
     },
   }),
 });

@@ -33,7 +33,8 @@ export async function getMusic(db: Db): Promise<Music | null> {
   return row?.file ? { url: musicUrl(row.file), name: row.name ?? row.file } : null;
 }
 
-async function setMusic(db: Db, dir: string, file: string | null, name: string | null) {
+/** Mengganti lagu; mengembalikan nama berkas lama yang tidak dipakai lagi. */
+async function setMusic(db: Db, file: string | null, name: string | null) {
   const [existing] = await db
     .select({ file: invitationCover.musicFile })
     .from(invitationCover)
@@ -43,9 +44,7 @@ async function setMusic(db: Db, dir: string, file: string | null, name: string |
     .insert(invitationCover)
     .values({ id: 1, ...values })
     .onConflictDoUpdate({ target: invitationCover.id, set: values });
-  if (existing?.file && existing.file !== file) {
-    await rm(join(dir, MUSIC_DIR, existing.file), { force: true });
-  }
+  return existing?.file && existing.file !== file ? existing.file : null;
 }
 
 /** Menyimpan lagu baru (apa adanya) dan menghapus lagu sebelumnya. */
@@ -59,12 +58,14 @@ export async function saveMusic(
   const file = `${randomUUID()}.${ext}`;
   await mkdir(join(dir, MUSIC_DIR), { recursive: true });
   await writeFile(join(dir, MUSIC_DIR, file), input.data);
-  await setMusic(db, dir, file, input.name.slice(0, 200) || file);
+  const old = await setMusic(db, file, input.name.slice(0, 200) || file);
+  if (old) await rm(join(dir, MUSIC_DIR, old), { force: true });
   return getMusic(db);
 }
 
-export async function removeMusic(db: Db, dir: string): Promise<void> {
-  await setMusic(db, dir, null, null);
+/** Berkasnya dibuang purgeUndo setelah penghapusan tidak bisa diurungkan lagi. */
+export async function removeMusic(db: Db): Promise<void> {
+  await setMusic(db, null, null);
 }
 
 /** Berkas musik untuk tamu; nama harus sudah cocok dengan MUSIC_FILE_RE. */

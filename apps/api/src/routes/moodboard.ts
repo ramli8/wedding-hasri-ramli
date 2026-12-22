@@ -34,6 +34,7 @@ import {
   updateMoodboardSection,
 } from "../services/moodboard.js";
 import { fetchPinImage } from "../services/pin-fetch.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 const kindParam = z.object({ kind: z.enum(MOODBOARD_KINDS) });
@@ -62,8 +63,11 @@ export function moodboardAdminRoutes({ db, config }: AppDeps) {
           }),
       )
       .delete("/colors/:id", validate("param", idParam), async (c) => {
-        await deleteMoodboardColor(db, c.req.valid("param").id);
-        return c.json(ok);
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "moodboard_colors", id, (tx) =>
+          deleteMoodboardColor(tx, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .post("/sections", validate("json", moodboardSectionInputSchema), async (c) =>
         c.json({ id: await createMoodboardSection(db, c.req.valid("json")) }, 201),
@@ -87,8 +91,11 @@ export function moodboardAdminRoutes({ db, config }: AppDeps) {
         },
       )
       .delete("/sections/:id", validate("param", idParam), async (c) => {
-        await deleteMoodboardSection(db, config.mediaDir, c.req.valid("param").id);
-        return c.json(ok);
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "moodboard_sections", id, (tx) =>
+          deleteMoodboardSection(tx, config.mediaDir, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .post(
         "/sections/:id/photos",
@@ -129,8 +136,11 @@ export function moodboardAdminRoutes({ db, config }: AppDeps) {
         },
       )
       .delete("/photos/:id", validate("param", idParam), async (c) => {
-        await deleteMoodboardPhoto(db, config.mediaDir, c.req.valid("param").id);
-        return c.json(ok);
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "moodboard_photos", id, (tx) =>
+          deleteMoodboardPhoto(tx, config.mediaDir, id),
+        );
+        return c.json({ ok: true, undoId });
       })
   );
 }

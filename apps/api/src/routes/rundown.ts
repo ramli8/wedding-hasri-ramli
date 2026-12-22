@@ -16,11 +16,12 @@ import {
   shiftRundown,
   updateRundownItem,
 } from "../services/rundown.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
 /** Rundown (admin): /api/v1/admin/rundown. */
-export function rundownAdminRoutes({ db }: AppDeps) {
+export function rundownAdminRoutes({ db, config }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/", async (c) => c.json(await listRundown(db)))
     .post("/token", async (c) => c.json({ token: await resetRundownToken(db) }))
@@ -44,8 +45,11 @@ export function rundownAdminRoutes({ db }: AppDeps) {
         }),
     )
     .delete("/items/:id", validate("param", idParam), async (c) => {
-      await deleteRundownItem(db, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "rundown_items", id, (tx) =>
+        deleteRundownItem(tx, id),
+      );
+      return c.json({ ok: true, undoId });
     });
 }
 

@@ -624,7 +624,7 @@ function VipLinkMenu() {
       await navigator.clipboard.writeText(link);
       toast("Tautan Kabar VIP disalin");
     } catch {
-      toast("Gagal menyalin; salin manual saja", "error");
+      toast("Gagal menyalin; salin manual saja", { tone: "error" });
     }
   }
 

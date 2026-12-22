@@ -10,6 +10,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type adminClient,
   createTestContext,
+  expireUndo,
   loggedInClient,
   login,
   TEST_MEDIA_DIR,
@@ -78,6 +79,7 @@ describe("pesan suara", () => {
     expect(zip.headers.get("content-type")).toBe("application/zip");
 
     expect((await api.delete(`/voice/${id}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(existsSync(join(TEST_MEDIA_DIR, "voice", `${id}.webm`))).toBe(false);
     // Tanpa login tidak bisa mendengarkan.
     expect((await app.request(`/api/v1/admin/voice/${items[1]?.id}/audio`)).status).toBe(401);

@@ -30,6 +30,7 @@ import {
   restoreGuest,
   updateGuest,
 } from "../services/guests.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
@@ -40,7 +41,7 @@ const csvHeaders = (filename: string) => ({
   "cache-control": "no-store",
 });
 
-export function guestRoutes({ db }: AppDeps) {
+export function guestRoutes({ db, config }: AppDeps) {
   return (
     new Hono<AppEnv>()
       .get("/", validate("query", guestListQuerySchema), async (c) => {
@@ -98,8 +99,11 @@ export function guestRoutes({ db }: AppDeps) {
         return c.json({ guest });
       })
       .delete("/:id", validate("param", idParam), async (c) => {
-        await deleteGuest(db, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "guests", id, (tx) =>
+          deleteGuest(tx, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .post("/:id/restore", validate("param", idParam), async (c) => {
         return c.json({ guest: await restoreGuest(db, c.req.valid("param").id) });

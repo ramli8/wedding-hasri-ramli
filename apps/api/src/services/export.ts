@@ -6,8 +6,11 @@ import { Zip, ZipPassThrough } from "fflate";
 import type { Db } from "../db/client.js";
 import * as schema from "../db/schema.js";
 
-/** Tabel yang tidak ikut diekspor: akun admin dan sesinya (berisi kata sandi dan token). */
-const EXCLUDED_TABLES = new Set(["admins", "admin_sessions"]);
+/**
+ * Tabel yang tidak ikut diekspor: akun admin dan sesinya (berisi kata sandi dan token), serta
+ * salinan sementara data yang baru dihapus.
+ */
+const EXCLUDED_TABLES = new Set(["admins", "admin_sessions", "undo_entries", "undo_media"]);
 /** Kolom rahasia yang dibuang dari tabel lain. */
 const SECRET_COLUMNS: Record<string, string[]> = {
   devices: ["pairingCodeHash", "pairingCode", "tokenHash"],

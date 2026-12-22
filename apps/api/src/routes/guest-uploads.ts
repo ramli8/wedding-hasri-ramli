@@ -5,6 +5,7 @@ import type { AppDeps, AppEnv } from "../http/env.js";
 import { validate } from "../http/validate.js";
 import { deleteUpload, listUploads, uploadsZip } from "../services/guest-uploads.js";
 import { todayWib } from "../services/received-gifts.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 const partQuery = z.object({ part: z.coerce.number().int().min(1).default(1) });
@@ -27,7 +28,10 @@ export function guestUploadAdminRoutes({ db, config }: AppDeps) {
       return c.body(await uploadsZip(db, config.mediaDir, part));
     })
     .delete("/:id", validate("param", idParam), async (c) => {
-      await deleteUpload(db, config.mediaDir, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "guest_uploads", id, (tx) =>
+        deleteUpload(tx, config.mediaDir, id),
+      );
+      return c.json({ ok: true, undoId });
     });
 }

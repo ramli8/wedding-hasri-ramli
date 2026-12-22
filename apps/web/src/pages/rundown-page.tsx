@@ -84,7 +84,7 @@ export function RundownPage() {
       await navigator.clipboard.writeText(shareLink);
       toast("Tautan rundown disalin");
     } catch {
-      toast("Gagal menyalin; salin manual saja", "error");
+      toast("Gagal menyalin; salin manual saja", { tone: "error" });
     }
   }
 

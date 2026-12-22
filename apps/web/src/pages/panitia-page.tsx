@@ -85,7 +85,7 @@ export function PanitiaPage() {
       await navigator.clipboard.writeText(text);
       toast("Tautan disalin");
     } catch {
-      toast("Gagal menyalin; salin manual saja", "error");
+      toast("Gagal menyalin; salin manual saja", { tone: "error" });
     }
   }
 

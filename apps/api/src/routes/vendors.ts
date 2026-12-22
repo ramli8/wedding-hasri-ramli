@@ -8,6 +8,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { validate } from "../http/validate.js";
+import { withUndo } from "../services/undo.js";
 import {
   addCommonCategories,
   addPayment,
@@ -62,8 +63,11 @@ export function vendorRoutes({ db, config }: AppDeps) {
         },
       )
       .delete("/categories/:id", validate("param", idParam), async (c) => {
-        await deleteCategory(db, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "vendor_categories", id, (tx) =>
+          deleteCategory(tx, id),
+        );
+        return c.json({ ok: true, undoId });
       })
 
       .post("/", validate("json", vendorInputSchema), async (c) => {
@@ -75,8 +79,11 @@ export function vendorRoutes({ db, config }: AppDeps) {
         });
       })
       .delete("/:id", validate("param", idParam), async (c) => {
-        await deleteVendor(db, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "vendors", id, (tx) =>
+          deleteVendor(tx, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .post(
         "/:id/select",
@@ -114,7 +121,13 @@ export function vendorRoutes({ db, config }: AppDeps) {
       )
       .delete("/:id/payments/:paymentId", validate("param", paymentParam), async (c) => {
         const { id, paymentId } = c.req.valid("param");
-        return c.json({ vendor: await deletePayment(db, config.mediaDir, id, paymentId) });
+        const { undoId, result: vendor } = await withUndo(
+          { db, config },
+          "vendor_payments",
+          paymentId,
+          (tx) => deletePayment(tx, config.mediaDir, id, paymentId),
+        );
+        return c.json({ vendor, undoId });
       })
   );
 }

@@ -12,11 +12,12 @@ import {
   redrawDoorprize,
   updateDoorprize,
 } from "../services/doorprize.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
 /** Doorprize (admin): /api/v1/admin/doorprize. */
-export function doorprizeRoutes({ db }: AppDeps) {
+export function doorprizeRoutes({ db, config }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/", async (c) => c.json(await listDoorprize(db)))
     .post("/prizes", validate("json", doorprizeInputSchema), async (c) =>
@@ -30,8 +31,11 @@ export function doorprizeRoutes({ db }: AppDeps) {
         c.json({ prize: await updateDoorprize(db, c.req.valid("param").id, c.req.valid("json")) }),
     )
     .delete("/prizes/:id", validate("param", idParam), async (c) => {
-      await deleteDoorprize(db, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "doorprize_prizes", id, (tx) =>
+        deleteDoorprize(tx, id),
+      );
+      return c.json({ ok: true, undoId });
     })
     .post("/prizes/:id/draw", validate("param", idParam), async (c) =>
       c.json(await drawDoorprize(db, c.req.valid("param").id)),
@@ -40,7 +44,10 @@ export function doorprizeRoutes({ db }: AppDeps) {
       c.json(await redrawDoorprize(db, c.req.valid("param").id)),
     )
     .delete("/winners/:id", validate("param", idParam), async (c) => {
-      await deleteDoorprizeWinner(db, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "doorprize_winners", id, (tx) =>
+        deleteDoorprizeWinner(tx, id),
+      );
+      return c.json({ ok: true, undoId });
     });
 }

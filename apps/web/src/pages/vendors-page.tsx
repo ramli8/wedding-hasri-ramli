@@ -1294,7 +1294,7 @@ function ProofUpload({ vendorId, payment }: { vendorId: string; payment: VendorP
     },
     meta: { toast: "Bukti disimpan" },
     onSuccess: () => refresh("vendors"),
-    onError: (error) => toast(error.message, "error"),
+    onError: (error) => toast(error.message, { tone: "error" }),
   });
 
   return (
@@ -1316,7 +1316,7 @@ function ProofUpload({ vendorId, payment }: { vendorId: string; payment: VendorP
           event.target.value = "";
           if (!file) return;
           const sizeError = uploadSizeError(file);
-          if (sizeError) toast(sizeError, "error");
+          if (sizeError) toast(sizeError, { tone: "error" });
           else save.mutate(file);
         }}
       />

@@ -58,6 +58,9 @@ export function Dialog({ open, onClose, title, description, wide, children }: Di
   const [confirming, setConfirming] = useState(false);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const submittedAt = useRef(0);
+  // Selama animasi menutup, datanya sudah kosong: pertahankan judul terakhir ("Hapus 0 tamu?").
+  const lastTitle = useRef(title);
+  if (open) lastTitle.current = title;
 
   // Tanda "masih ada isian di bawah": `data-more` selama isi dialog belum digulir sampai dasar.
   const updateMore = useCallback(() => {
@@ -115,6 +118,10 @@ export function Dialog({ open, onClose, title, description, wide, children }: Di
             dirty.current = true;
           }}
           ref={setContent}
+          // Mengetuk notifikasi (tombol "Urungkan") bukan ketukan di luar dialog.
+          onInteractOutside={(event) => {
+            if ((event.target as Element | null)?.closest("[data-toaster]")) event.preventDefault();
+          }}
           onSubmitCapture={() => {
             submittedAt.current = Date.now();
           }}
@@ -131,9 +138,9 @@ export function Dialog({ open, onClose, title, description, wide, children }: Di
           )}
         >
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
+            <DialogTitle>{lastTitle.current}</DialogTitle>
             <DialogDescription className={description ? undefined : "sr-only"}>
-              {description ?? title}
+              {description ?? lastTitle.current}
             </DialogDescription>
           </DialogHeader>
           {children}

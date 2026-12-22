@@ -12,7 +12,13 @@ import {
 import { unzipSync } from "fflate";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { type adminClient, createTestContext, loggedInClient, TEST_MEDIA_DIR } from "./helpers.js";
+import {
+  type adminClient,
+  createTestContext,
+  expireUndo,
+  loggedInClient,
+  TEST_MEDIA_DIR,
+} from "./helpers.js";
 
 const ctx = createTestContext();
 afterAll(() => ctx.close());
@@ -187,6 +193,7 @@ describe("photobooth", () => {
     expect(existsSync(folder)).toBe(true);
 
     expect((await api.delete(`/booth/photos/${ID}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(existsSync(folder)).toBe(false);
     expect((await api.delete(`/booth/photos/${ID}`)).status).toBe(404);
 

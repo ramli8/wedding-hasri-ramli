@@ -10,11 +10,12 @@ import {
   listSeserahan,
   updateSeserahan,
 } from "../services/seserahan.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
 /** Mahar, seserahan, dan hantaran (admin): /api/v1/admin/seserahan. */
-export function seserahanRoutes({ db }: AppDeps) {
+export function seserahanRoutes({ db, config }: AppDeps) {
   return (
     new Hono<AppEnv>()
       .get("/", async (c) => c.json(await listSeserahan(db)))
@@ -47,8 +48,11 @@ export function seserahanRoutes({ db }: AppDeps) {
           }),
       )
       .delete("/:id", validate("param", idParam), async (c) => {
-        await deleteSeserahan(db, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "seserahan_items", id, (tx) =>
+          deleteSeserahan(tx, id),
+        );
+        return c.json({ ok: true, undoId });
       })
   );
 }

@@ -103,7 +103,7 @@ export function MoodboardPage() {
       await navigator.clipboard.writeText(shareLink);
       toast("Tautan moodboard disalin");
     } catch {
-      toast("Gagal menyalin; salin manual saja", "error");
+      toast("Gagal menyalin; salin manual saja", { tone: "error" });
     }
   }
 
@@ -136,7 +136,7 @@ export function MoodboardPage() {
     meta: { toast: false },
     onSettled: () => setProgress(null),
     onSuccess: ({ added, failures }) => {
-      if (failures.length > 0) toast(`Gagal: ${failures.join("; ")}`, "error", 6_000);
+      if (failures.length > 0) toast(`Gagal: ${failures.join("; ")}`, { tone: "error", ms: 6_000 });
       else if (added > 0) toast(`${added} foto ditambahkan`);
     },
   });
@@ -146,7 +146,7 @@ export function MoodboardPage() {
       adminApi.moodboard.addPhotoFromUrl(sectionId, url),
     meta: { toast: "Foto dari Pinterest ditambahkan" },
     onSuccess: () => refresh("moodboard"),
-    onError: (error) => toast(error.message, "error", 5_000),
+    onError: (error) => toast(error.message, { tone: "error", ms: 5_000 }),
   });
 
   const busySection = upload.isPending

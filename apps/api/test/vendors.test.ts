@@ -2,7 +2,7 @@ import { dueState, type Vendor, type VendorCategory, type VendorOverview } from 
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { media } from "../src/db/schema.js";
-import { adminClient, createTestContext, loggedInClient } from "./helpers.js";
+import { adminClient, createTestContext, expireUndo, loggedInClient } from "./helpers.js";
 
 const ctx = createTestContext();
 afterAll(() => ctx.close());
@@ -360,6 +360,7 @@ describe("jenis dan bukti pembayaran", () => {
     expect(await ctx.db.select().from(media).where(eq(media.id, proof))).toEqual([]);
 
     await api.delete(`/vendors/${v.id}/payments/${payment?.id}`);
+    await expireUndo(ctx.db);
     expect(await ctx.db.select().from(media).where(eq(media.id, replacement))).toEqual([]);
   });
 

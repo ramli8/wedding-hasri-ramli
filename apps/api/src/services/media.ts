@@ -45,6 +45,8 @@ export const MEDIA_USERS: { table: string; column: string }[] = [
   { table: "moodboard_config", column: "cover_media_id" },
   { table: "moodboard_photos", column: "media_id" },
   { table: "guest_uploads", column: "media_id" },
+  // Foto dari data yang baru dihapus, ditahan selama masih bisa diurungkan (services/undo.ts).
+  { table: "undo_media", column: "media_id" },
 ];
 
 const toMedia = (row: typeof media.$inferSelect): Media => ({

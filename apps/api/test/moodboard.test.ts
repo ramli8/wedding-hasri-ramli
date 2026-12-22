@@ -7,6 +7,7 @@ import { findPinImage, isAllowedPinHost, originalPinImage } from "../src/service
 import {
   adminClient,
   createTestContext,
+  expireUndo,
   insertAdmin,
   login,
   ORIGIN,
@@ -151,6 +152,7 @@ describe("moodboard", () => {
     // Hapus bagian: foto dan berkasnya ikut terhapus.
     expect(onDisk(a.id)).toBe(true);
     expect((await api.delete(`/moodboard/sections/${dekor.id}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(onDisk(a.id)).toBe(false);
     expect(onDisk(b.id)).toBe(false);
   });
@@ -178,6 +180,7 @@ describe("moodboard", () => {
       await api.post(`/moodboard/sections/${first}/photos`, { mediaId: photo.id }),
     );
     expect((await api.delete(`/moodboard/photos/${added.id}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(onDisk(photo.id)).toBe(false);
 
     const c1 = await uploadPhoto("s1.png");

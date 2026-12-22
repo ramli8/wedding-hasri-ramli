@@ -5,6 +5,7 @@ import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
 import { createLogger } from "./logger.js";
+import { purgeUndo, scheduleUndoPurge } from "./services/undo.js";
 
 const config = loadConfig();
 const logger = createLogger(config);
@@ -29,10 +30,15 @@ if ("headersTimeout" in server) {
 const cleanup = setInterval(
   () => {
     deleteExpiredSessions(db).catch((err) => logger.error({ err }, "gagal membersihkan sesi"));
+    purgeUndo(db, config.mediaDir).catch((err) =>
+      logger.error({ err }, "gagal membuang data terhapus"),
+    );
   },
   60 * 60 * 1000,
 );
 cleanup.unref();
+// Data yang dihapus sesaat sebelum API dimulai ulang.
+scheduleUndoPurge(db, config.mediaDir);
 
 function shutdown(signal: string) {
   logger.info({ signal }, "mematikan api");

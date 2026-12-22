@@ -133,7 +133,7 @@ async function copyLink(url: string) {
     await navigator.clipboard.writeText(url);
     toast("Tautan disalin");
   } catch {
-    toast("Gagal menyalin tautan; salin manual saja", "error");
+    toast("Gagal menyalin tautan; salin manual saja", { tone: "error" });
   }
 }
 

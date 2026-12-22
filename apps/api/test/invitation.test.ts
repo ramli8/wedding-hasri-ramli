@@ -21,6 +21,7 @@ import { invitationSections, media as mediaTable } from "../src/db/schema.js";
 import {
   adminClient,
   createTestContext,
+  expireUndo,
   insertAdmin,
   login,
   ORIGIN,
@@ -228,6 +229,7 @@ describe("cerita", () => {
     expect(item.photo?.id).toBe(photo.id);
 
     expect((await api.delete(`/invitation/story/${item.id}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(onDisk(photo)).toBe(false);
     expect(await mediaCount()).toBe(0);
     expect((await api.delete(`/invitation/story/${item.id}`)).status).toBe(404);
@@ -355,6 +357,7 @@ describe("galeri", () => {
     const item = (await read<{ item: GalleryItem }>(res)).item;
     expect(onDisk(photo)).toBe(true);
     expect((await api.delete(`/invitation/gallery/${item.id}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(onDisk(photo)).toBe(false);
     expect(await list()).toEqual([]);
     expect((await api.delete(`/invitation/gallery/${item.id}`)).status).toBe(404);
@@ -428,6 +431,7 @@ describe("amplop digital", () => {
     expect(onDisk(qr2)).toBe(true);
 
     expect((await api.delete(`/invitation/gifts/${item.id}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(onDisk(qr2)).toBe(false);
     expect((await api.delete(`/invitation/gifts/${item.id}`)).status).toBe(404);
   });
@@ -523,6 +527,7 @@ describe("wishlist", () => {
     await api.put(`/invitation/wishes/${item.id}`, { name: "Blender", photoMediaId: p2.id });
     expect(onDisk(p1)).toBe(false);
     expect((await api.delete(`/invitation/wishes/${item.id}`)).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(onDisk(p2)).toBe(false);
   });
 

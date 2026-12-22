@@ -1,4 +1,4 @@
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { VOICE_MAX_PER_GUEST, type VoiceMessage, type VoiceUploadResponse } from "@wedding/shared";
 import { count, desc, eq } from "drizzle-orm";
@@ -124,13 +124,13 @@ export async function setVoiceHidden(db: Db, id: string, hidden: boolean): Promi
   return getVoice(db, id);
 }
 
-export async function deleteVoice(db: Db, mediaDir: string, id: string): Promise<void> {
+/** Berkasnya dibuang purgeUndo setelah penghapusan tidak bisa diurungkan lagi. */
+export async function deleteVoice(db: Db, id: string): Promise<void> {
   const [row] = await db
     .delete(voiceMessages)
     .where(eq(voiceMessages.id, id))
-    .returning({ mimeType: voiceMessages.mimeType });
+    .returning({ id: voiceMessages.id });
   if (!row) throw new AppError(404, "NOT_FOUND", "Pesan suara tidak ditemukan");
-  await rm(voicePath(mediaDir, id, row.mimeType), { force: true });
 }
 
 /** ZIP pesan suara yang tidak disembunyikan, nama berkas = waktu WIB + nama tamu. */

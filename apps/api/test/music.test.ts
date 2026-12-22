@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type adminClient,
   createTestContext,
+  expireUndo,
   loggedInClient,
   login,
   ORIGIN,
@@ -70,6 +71,7 @@ describe("musik latar", () => {
     expect(await stored()).toHaveLength(before + 1);
 
     expect((await api.delete("/invitation/music")).status).toBe(200);
+    await expireUndo(ctx.db);
     expect(await publicUrl()).toBeNull();
     expect((await app.request(next.music.url)).status).toBe(404);
     expect(await stored()).toHaveLength(before);

@@ -63,6 +63,7 @@ import {
   saveTexts,
 } from "../services/layout.js";
 import { removeMusic, saveMusic } from "../services/music.js";
+import { withUndo } from "../services/undo.js";
 import {
   adminWish,
   listAdminWishes,
@@ -115,8 +116,11 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
         },
       )
       .delete("/story/:id", validate("param", idParam), async (c) => {
-        await deleteStoryItem(db, config.mediaDir, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "story_items", id, (tx) =>
+          deleteStoryItem(tx, config.mediaDir, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .get("/gallery", async (c) => c.json({ items: await listGallery(db) }))
       .post("/gallery", validate("json", galleryInputSchema), async (c) => {
@@ -140,8 +144,11 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
         },
       )
       .delete("/gallery/:id", validate("param", idParam), async (c) => {
-        await deleteGalleryItem(db, config.mediaDir, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "gallery_items", id, (tx) =>
+          deleteGalleryItem(tx, config.mediaDir, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .get("/gifts", async (c) => c.json({ items: await listGifts(db) }))
       .post("/gifts", validate("json", giftInputSchema), async (c) => {
@@ -166,8 +173,11 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
         },
       )
       .delete("/gifts/:id", validate("param", idParam), async (c) => {
-        await deleteGift(db, config.mediaDir, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "gift_accounts", id, (tx) =>
+          deleteGift(tx, config.mediaDir, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .get("/faqs", async (c) => c.json({ items: await listFaqs(db) }))
       .post("/faqs", validate("json", faqInputSchema), async (c) => {
@@ -181,8 +191,11 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
         return c.json({ item: await updateFaq(db, c.req.valid("param").id, c.req.valid("json")) });
       })
       .delete("/faqs/:id", validate("param", idParam), async (c) => {
-        await deleteFaq(db, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "faq_items", id, (tx) =>
+          deleteFaq(tx, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .get("/wishes", async (c) => c.json({ items: await listAdminWishes(db) }))
       .post("/wishes", validate("json", wishInputSchema), async (c) => {
@@ -223,8 +236,11 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
         },
       )
       .delete("/wishes/:id", validate("param", idParam), async (c) => {
-        await deleteWish(db, config.mediaDir, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "wishlist_items", id, (tx) =>
+          deleteWish(tx, config.mediaDir, id),
+        );
+        return c.json({ ok: true, undoId });
       })
       .get("/layout", async (c) => c.json(await getLayout(db)))
       .put("/cover", validate("json", coverInputSchema), async (c) => {
@@ -262,8 +278,10 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
         },
       )
       .delete("/music", async (c) => {
-        await removeMusic(db, config.mediaDir);
-        return c.json({ ok: true });
+        const { undoId } = await withUndo({ db, config }, "invitation_cover", 1, (tx) =>
+          removeMusic(tx),
+        );
+        return c.json({ ok: true, undoId });
       })
       .put("/extras", validate("json", extrasInputSchema), async (c) => {
         return c.json({ extras: await saveExtras(db, config.mediaDir, c.req.valid("json")) });

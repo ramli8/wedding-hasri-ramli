@@ -19,6 +19,7 @@ import {
   recordRsvp,
   replyGuestbook,
 } from "../services/engage.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
@@ -42,7 +43,7 @@ export function rsvpAdminRoutes({ db }: AppDeps) {
     );
 }
 
-export function guestbookAdminRoutes({ db }: AppDeps) {
+export function guestbookAdminRoutes({ db, config }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/", validate("query", adminGuestbookQuerySchema), async (c) => {
       return c.json(await listGuestbookAdmin(db, c.req.valid("query")));
@@ -66,7 +67,10 @@ export function guestbookAdminRoutes({ db }: AppDeps) {
       },
     )
     .delete("/:id", validate("param", idParam), async (c) => {
-      await deleteGuestbook(db, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "guestbook", id, (tx) =>
+        deleteGuestbook(tx, id),
+      );
+      return c.json({ ok: true, undoId });
     });
 }

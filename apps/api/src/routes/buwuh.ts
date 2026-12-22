@@ -22,6 +22,7 @@ import {
   saveBuwuhCatalog,
   updateBuwuh,
 } from "../services/buwuh.js";
+import { withUndo } from "../services/undo.js";
 
 /**
  * HP meja buwuh: /api/v1/buwuh/*. Dipasangkan seperti scanner (token perangkat), tetapi tidak
@@ -40,7 +41,7 @@ export function buwuhRoutes(deps: AppDeps) {
 const idParam = z.object({ id: z.uuid() });
 
 /** Admin meja buwuh: /api/v1/admin/buwuh/*. */
-export function buwuhAdminRoutes({ db }: AppDeps) {
+export function buwuhAdminRoutes({ db, config }: AppDeps) {
   return (
     new Hono<AppEnv>()
       .get("/", async (c) => c.json(await listBuwuh(db)))
@@ -77,8 +78,11 @@ export function buwuhAdminRoutes({ db }: AppDeps) {
         return c.json({ entry });
       })
       .delete("/:id", validate("param", idParam), async (c) => {
-        await deleteBuwuh(db, c.get("admin").id, c.req.valid("param").id);
-        return c.json({ ok: true });
+        const { id } = c.req.valid("param");
+        const { undoId } = await withUndo({ db, config }, "buwuh_entries", id, (tx) =>
+          deleteBuwuh(tx, c.get("admin").id, id),
+        );
+        return c.json({ ok: true, undoId });
       })
   );
 }

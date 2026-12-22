@@ -24,11 +24,12 @@ import {
   updateMember,
   updateTask,
 } from "../services/panitia.js";
+import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
 /** Panitia dan tugasnya (admin): /api/v1/admin/panitia. */
-export function panitiaAdminRoutes({ db }: AppDeps) {
+export function panitiaAdminRoutes({ db, config }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/", async (c) => c.json(await getPanitia(db)))
     .post("/members", validate("json", panitiaMemberInputSchema), async (c) =>
@@ -45,8 +46,11 @@ export function panitiaAdminRoutes({ db }: AppDeps) {
       c.json({ member: await resetMemberToken(db, c.req.valid("param").id) }),
     )
     .delete("/members/:id", validate("param", idParam), async (c) => {
-      await deleteMember(db, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "panitia_members", id, (tx) =>
+        deleteMember(tx, id),
+      );
+      return c.json({ ok: true, undoId });
     })
     .post("/tasks", validate("json", panitiaTaskInputSchema), async (c) =>
       c.json({ task: await createTask(db, c.req.valid("json")) }, 201),
@@ -68,8 +72,11 @@ export function panitiaAdminRoutes({ db }: AppDeps) {
         }),
     )
     .delete("/tasks/:id", validate("param", idParam), async (c) => {
-      await deleteTask(db, c.req.valid("param").id);
-      return c.json({ ok: true });
+      const { id } = c.req.valid("param");
+      const { undoId } = await withUndo({ db, config }, "panitia_tasks", id, (tx) =>
+        deleteTask(tx, id),
+      );
+      return c.json({ ok: true, undoId });
     });
 }
 

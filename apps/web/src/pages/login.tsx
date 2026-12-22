@@ -5,7 +5,7 @@ import { type FormEvent, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Field } from "@/components/kit/field";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ThemeProvider } from "@/context/theme-provider";
 import { useDocumentTitle } from "@/lib/document-title";
@@ -56,7 +56,6 @@ function LoginForm() {
         <Card className="gap-6">
           <CardHeader className="text-center">
             <CardTitle className="text-xl tracking-tight">Masuk</CardTitle>
-            <CardDescription>Masukkan email dan kata sandi akun admin Anda.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={onSubmit} className="grid gap-4">
@@ -126,9 +125,6 @@ function LoginForm() {
               <HandCoins aria-hidden /> Masuk ke meja buwuh
             </Link>
           </Button>
-          <p className="text-center text-xs text-muted-foreground">
-            Untuk penjaga pintu, photobooth, dan meja buwuh, memakai kode pairing dari admin.
-          </p>
         </div>
       </div>
     </main>

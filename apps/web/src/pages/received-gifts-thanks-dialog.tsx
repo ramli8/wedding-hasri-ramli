@@ -47,7 +47,6 @@ export function ThanksSendDialog({
       onClose={onClose}
       wide
       title={`Kirim terima kasih: ${gift?.giverName ?? ""}`}
-      description="Pesan dibuka di WhatsApp atau Instagram, lalu Anda menekan kirim sendiri."
     >
       {gift && <SendBody key={gift.id} gift={gift} />}
     </Dialog>
@@ -76,6 +75,7 @@ function SendForm({ gift, initialText }: { gift: ReceivedGift; initialText: stri
 
   const mark = useMutation({
     mutationFn: (thanked: boolean) => adminApi.receivedGifts.thank(gift.id, thanked),
+    meta: { toast: "Tanda dibalas diperbarui" },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["received-gifts"] }),
   });
 
@@ -161,7 +161,6 @@ function SendForm({ gift, initialText }: { gift: ReceivedGift; initialText: stri
 
         <SwitchRow
           title="Sudah dibalas"
-          description="Tandai manual bila Anda membalasnya lewat cara lain."
           checked={gift.thankedAt !== null}
           onCheckedChange={(checked) => mark.mutate(checked)}
         />
@@ -178,13 +177,7 @@ function SendForm({ gift, initialText }: { gift: ReceivedGift; initialText: stri
  */
 export function ThanksQueueDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      wide
-      title="Kirim terima kasih beruntun"
-      description="Tekan Buka WhatsApp, kirim di WhatsApp, lalu kembali ke sini untuk pemberi berikutnya."
-    >
+    <Dialog open={open} onClose={onClose} wide title="Kirim terima kasih beruntun">
       {open && <QueueBody />}
     </Dialog>
   );

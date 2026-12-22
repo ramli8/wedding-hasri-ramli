@@ -16,7 +16,7 @@ import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
-import { EmptyState, FormFooter, Tip, Toolbar } from "@/components/kit/invitation-kit";
+import { EmptyState, FormFooter, Toolbar } from "@/components/kit/invitation-kit";
 import { toast } from "@/components/kit/toast";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -75,6 +75,7 @@ export function GalleryPage() {
 
   const reorder = useMutation({
     mutationFn: (ids: string[]) => adminApi.invitation.reorderGallery(ids),
+    meta: { toast: "Urutan disimpan" },
     onSuccess: () => refresh("invitation"),
   });
 
@@ -123,16 +124,6 @@ export function GalleryPage() {
         onAdd={() => picker.current?.click()}
         disabled={upload.isPending}
       />
-      <Tip>
-        <p>
-          Unggah beberapa foto sekaligus; resolusi dan detailnya dipertahankan. Sisi panjang 2400 px
-          atau lebih paling baik.
-        </p>
-        <p>
-          Di kisi foto tampil persegi dan dipotong dari tengah, jadi letakkan objek utama di tengah.
-          Saat dibuka layar penuh foto tampil utuh.
-        </p>
-      </Tip>
 
       {gallery.isError && <Alert tone="error">{gallery.error.message}</Alert>}
       {upload.error && <Alert tone="error">{upload.error.message}</Alert>}
@@ -158,7 +149,6 @@ export function GalleryPage() {
         <EmptyState
           icon={Images}
           title="Galeri masih kosong"
-          description="Pilih foto-foto terbaik kalian. Urutannya bisa diatur setelah diunggah."
           addLabel="Tambah foto"
           onAdd={() => picker.current?.click()}
         />
@@ -264,6 +254,7 @@ function CaptionForm({ item, onDone }: { item: GalleryItem; onDone: () => void }
   const [caption, setCaption] = useState(item.caption ?? "");
   const save = useMutation({
     mutationFn: () => adminApi.invitation.captionGallery(item.id, { caption }),
+    meta: { toast: "Keterangan disimpan" },
     onSuccess: async () => {
       await refresh("invitation");
       onDone();
@@ -277,7 +268,7 @@ function CaptionForm({ item, onDone }: { item: GalleryItem; onDone: () => void }
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <Field label="Keterangan" hint="Opsional, maksimal 160 karakter.">
+      <Field label="Keterangan">
         {(id) => (
           <Input
             id={id}
@@ -297,7 +288,7 @@ function DeleteDialog({ item, onClose }: { item: GalleryItem | null; onClose: ()
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.invitation.removeGallery(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Foto dihapus" },
     onSuccess: async () => {
       await refresh("invitation");
       onClose();

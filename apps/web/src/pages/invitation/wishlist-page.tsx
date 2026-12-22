@@ -8,8 +8,7 @@ import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
-import { FormSection } from "@/components/kit/form-rows";
-import { EmptyState, FormFooter, Tip, Toolbar } from "@/components/kit/invitation-kit";
+import { EmptyState, FormFooter, Toolbar } from "@/components/kit/invitation-kit";
 import { ReorderButtons } from "@/components/kit/reorder-buttons";
 import {
   AlertDialog,
@@ -40,12 +39,14 @@ export function WishlistPage() {
 
   const reorder = useMutation({
     mutationFn: (ids: string[]) => adminApi.invitation.reorderWishes(ids),
+    meta: { toast: "Urutan disimpan" },
     onSuccess: () => refresh("invitation"),
   });
 
   const receive = useMutation({
     mutationFn: (v: { wishId: string; guestId: string }) =>
       adminApi.invitation.receiveWishClaim(v.wishId, v.guestId),
+    meta: { toast: "Hadiah ditandai diterima" },
     onSuccess: () => Promise.all([refresh("invitation"), refresh("received-gifts")]),
   });
 
@@ -79,10 +80,6 @@ export function WishlistPage() {
         addLabel="Tambah hadiah"
         onAdd={() => setEditing({ kind: "new" })}
       />
-      <Tip>
-        Isi jumlah yang dibutuhkan. Tamu memilih sendiri dari halaman undangan dan namanya tampil di
-        sini; hadiah yang sudah penuh tetap tampil dengan tanda.
-      </Tip>
 
       {wishes.isError && <Alert tone="error">{wishes.error.message}</Alert>}
       {reorder.error && <Alert tone="error">{reorder.error.message}</Alert>}
@@ -92,7 +89,6 @@ export function WishlistPage() {
         <EmptyState
           icon={Gift}
           title="Wishlist masih kosong"
-          description="Tambahkan ide hadiah untuk tamu yang ingin memberi barang."
           addLabel="Tambah hadiah"
           onAdd={() => setEditing({ kind: "new" })}
         />
@@ -265,6 +261,7 @@ function WishForm({ item, onDone }: { item: AdminWish | null; onDone: () => void
         ? adminApi.invitation.updateWish(item.id, input)
         : adminApi.invitation.createWish(input);
     },
+    meta: { toast: item ? "Hadiah diperbarui" : "Hadiah ditambahkan" },
     onSuccess: async () => {
       await refresh("invitation");
       onDone();
@@ -277,65 +274,64 @@ function WishForm({ item, onDone }: { item: AdminWish | null; onDone: () => void
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <FormSection title="Hadiah">
-        <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
-          <Field label="Nama hadiah" required>
-            {(id) => (
-              <Input
-                id={id}
-                required
-                maxLength={120}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            )}
-          </Field>
-          <Field
-            label="Jumlah dibutuhkan"
-            required
-            hint="Yang terpenuhi dihitung dari pilihan tamu."
-          >
-            {(id) => (
-              <Input
-                id={id}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={99}
-                required
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-        <Field label="Keterangan" hint="Opsional, mis. warna atau ukuran.">
-          {(id) => (
-            <Input id={id} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-          )}
-        </Field>
-        <Field label="Tautan toko" hint="Opsional, diawali https://">
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
+        <Field label="Nama hadiah" required>
           {(id) => (
             <Input
               id={id}
-              type="url"
-              inputMode="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              required
+              maxLength={120}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
             />
           )}
         </Field>
-      </FormSection>
+        <Field label="Jumlah dibutuhkan" required>
+          {(id) => (
+            <Input
+              id={id}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={99}
+              required
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+            />
+          )}
+        </Field>
+      </div>
+      <Field label="Keterangan">
+        {(id) => (
+          <Input
+            placeholder="Warna atau ukuran"
+            id={id}
+            maxLength={300}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Tautan toko">
+        {(id) => (
+          <Input
+            placeholder="https://"
+            id={id}
+            type="url"
+            inputMode="url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+        )}
+      </Field>
 
-      <FormSection title="Foto" description="Opsional.">
-        <ImageField
-          label="Foto"
-          value={photo}
-          onChange={setPhoto}
-          recommendation="persegi 1:1, 800 × 800 px. Di undangan foto tampil kecil sebagai kotak, dan sisi yang tidak persegi dipotong dari tengah."
-        />
-      </FormSection>
+      <ImageField
+        label="Foto"
+        value={photo}
+        onChange={setPhoto}
+        recommendation="persegi 1:1, 800 × 800 px"
+      />
 
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
       <FormFooter onCancel={onDone} pending={save.isPending} disabled={!name.trim()} />
@@ -347,7 +343,7 @@ function DeleteDialog({ item, onClose }: { item: AdminWish | null; onClose: () =
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.invitation.removeWish(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Hadiah dihapus" },
     onSuccess: async () => {
       await refresh("invitation");
       onClose();

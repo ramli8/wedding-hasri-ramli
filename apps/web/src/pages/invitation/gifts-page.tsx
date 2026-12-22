@@ -14,7 +14,7 @@ import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
-import { EmptyState, FormFooter, Tip, Toolbar } from "@/components/kit/invitation-kit";
+import { EmptyState, FormFooter, Toolbar } from "@/components/kit/invitation-kit";
 import { ReorderButtons } from "@/components/kit/reorder-buttons";
 import { Select } from "@/components/kit/select";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ export function GiftsPage() {
 
   const reorder = useMutation({
     mutationFn: (ids: string[]) => adminApi.invitation.reorderGifts(ids),
+    meta: { toast: "Urutan disimpan" },
     onSuccess: () => refresh("invitation"),
   });
 
@@ -56,9 +57,6 @@ export function GiftsPage() {
         addLabel="Tambah rekening"
         onAdd={() => setEditing({ kind: "new" })}
       />
-      <Tip>
-        Tamu bisa menyalin nomor rekening dengan satu ketukan. Gambar QR (mis. QRIS) opsional.
-      </Tip>
 
       {gifts.isError && <Alert tone="error">{gifts.error.message}</Alert>}
       {reorder.error && <Alert tone="error">{reorder.error.message}</Alert>}
@@ -67,7 +65,6 @@ export function GiftsPage() {
         <EmptyState
           icon={Wallet}
           title="Belum ada rekening"
-          description="Tambahkan rekening bank atau e-wallet untuk tamu yang ingin mengirim hadiah."
           addLabel="Tambah rekening"
           onAdd={() => setEditing({ kind: "new" })}
         />
@@ -154,6 +151,7 @@ function GiftForm({ item, onDone }: { item: Gift | null; onDone: () => void }) {
         ? adminApi.invitation.updateGift(item.id, input)
         : adminApi.invitation.createGift(input);
     },
+    meta: { toast: item ? "Rekening diperbarui" : "Rekening ditambahkan" },
     onSuccess: async () => {
       await refresh("invitation");
       onDone();
@@ -181,13 +179,10 @@ function GiftForm({ item, onDone }: { item: Gift | null; onDone: () => void }) {
             </Select>
           )}
         </Field>
-        <Field
-          label={kind === "bank" ? "Nama bank" : "Nama e-wallet"}
-          required
-          hint="Mis. BCA, DANA."
-        >
+        <Field label={kind === "bank" ? "Nama bank" : "Nama e-wallet"} required>
           {(id) => (
             <Input
+              placeholder={kind === "bank" ? "BCA" : "DANA"}
               id={id}
               required
               value={provider}
@@ -218,10 +213,10 @@ function GiftForm({ item, onDone }: { item: Gift | null; onDone: () => void }) {
         </Field>
       </div>
       <ImageField
-        label="Gambar QR (opsional, mis. QRIS)"
+        label="Gambar QRIS"
         value={qr}
         onChange={setQr}
-        recommendation="persegi 1:1, minimal 800 × 800 px, jangan dipotong rapat (sisakan tepi putih di sekeliling kode agar tetap terbaca saat dipindai)."
+        recommendation="persegi 1:1, dengan tepi putih di sekeliling kode"
       />
 
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
@@ -234,7 +229,7 @@ function DeleteDialog({ item, onClose }: { item: Gift | null; onClose: () => voi
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.invitation.removeGift(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Rekening dihapus" },
     onSuccess: async () => {
       await refresh("invitation");
       onClose();

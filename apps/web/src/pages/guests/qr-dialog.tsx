@@ -10,12 +10,7 @@ type Props = { guest: Guest | null; group: Group | undefined; onClose: () => voi
 
 export function QrDialog({ guest, group, onClose }: Props) {
   return (
-    <Dialog
-      open={guest !== null}
-      onClose={onClose}
-      title={`QR: ${guest?.displayName ?? ""}`}
-      description="Isi QR hanya kode tamu. Scanner mencocokkannya dengan daftar di perangkat."
-    >
+    <Dialog open={guest !== null} onClose={onClose} title={`QR: ${guest?.displayName ?? ""}`}>
       {guest && <QrBody guest={guest} group={group} />}
     </Dialog>
   );

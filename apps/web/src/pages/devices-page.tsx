@@ -44,34 +44,30 @@ const STATUS = {
 /** Jenis perangkat: dipilih saat membuat kode, menentukan halaman pasang yang menerima kodenya. */
 const KIND: Record<
   DeviceKind,
-  { label: string; icon: typeof ScanLine; page: string; hint: string; example: string }
+  { label: string; icon: typeof ScanLine; page: string; example: string }
 > = {
   scanner: {
     label: "Scanner pintu",
     icon: ScanLine,
     page: DEVICE_PAIR_PAGE.scanner,
-    hint: "HP penjaga untuk memindai QR tamu.",
     example: "HP Gerbang A",
   },
   booth: {
     label: "Photobooth",
     icon: Camera,
     page: DEVICE_PAIR_PAGE.booth,
-    hint: "Laptop booth foto; tidak bisa membuka data tamu.",
     example: "Laptop Booth",
   },
   buwuh: {
     label: "Meja buwuh",
     icon: HandCoins,
     page: DEVICE_PAIR_PAGE.buwuh,
-    hint: "HP meja penerima sumbangan; tidak bisa membuka data tamu.",
     example: "HP Meja Buwuh",
   },
   layar: {
     label: "Layar sapa/dapur",
     icon: Monitor,
     page: DEVICE_PAIR_PAGE.layar,
-    hint: "TV atau proyektor: sapaan tamu yang datang, atau hitungan porsi untuk dapur.",
     example: "TV Pelaminan",
   },
 };
@@ -210,7 +206,6 @@ export function DevicesPage() {
     <>
       <PageHeader
         title="Perangkat"
-        description="HP scanner di pintu, laptop photobooth, HP meja buwuh, dan layar sapa/dapur. Tiap perangkat dipasangkan dengan kode sekali pakai sesuai jenisnya dan bisa dicabut kapan saja."
         actions={
           <>
             <Button variant="outline" onClick={() => setPrintPicking(true)}>
@@ -307,6 +302,7 @@ function CreateDialog({
   const [kind, setKind] = useState<DeviceKind>("scanner");
   const create = useMutation({
     mutationFn: () => adminApi.devices.create(name, kind),
+    meta: { toast: "Perangkat ditambahkan" },
     onSuccess: async (data) => {
       await refresh("devices");
       onCreated({
@@ -340,26 +336,24 @@ function CreateDialog({
                 <Label
                   key={value}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal transition-colors hover:bg-accent/50",
+                    "flex cursor-pointer items-center gap-3 rounded-lg border p-3 font-normal transition-colors hover:bg-accent/50",
                     kind === value && "border-primary bg-accent/30",
                   )}
                 >
-                  <RadioGroupItem value={value} className="mt-0.5" />
-                  <span className="grid gap-1">
-                    <span className="flex items-center gap-1.5 text-sm leading-none font-medium">
-                      <item.icon className="size-4" aria-hidden />
-                      {item.label}
-                    </span>
-                    <span className="text-sm text-muted-foreground">{item.hint}</span>
+                  <RadioGroupItem value={value} />
+                  <span className="flex items-center gap-1.5 text-sm leading-none font-medium">
+                    <item.icon className="size-4" aria-hidden />
+                    {item.label}
                   </span>
                 </Label>
               );
             })}
           </RadioGroup>
         </fieldset>
-        <Field label="Nama perangkat" hint={`Agar mudah dikenali, mis. “${KIND[kind].example}”.`}>
+        <Field label="Nama perangkat">
           {(id) => (
             <Input
+              placeholder={KIND[kind].example}
               id={id}
               required
               autoFocus
@@ -472,10 +466,7 @@ function CodeBody({
           <Link2 aria-hidden />
         </Button>
       </div>
-      <Alert>
-        Kode berlaku tanpa batas waktu sampai dipakai sekali. Kartunya bisa dicetak ulang kapan saja
-        lewat “Cetak kartu pasang”.
-      </Alert>
+
       <DialogActions>
         <Button variant="outline" onClick={onPrint}>
           <Printer aria-hidden />
@@ -491,7 +482,7 @@ function DeleteDialog({ device, onClose }: { device: Device | null; onClose: () 
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.devices.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Perangkat dihapus" },
     onSuccess: async () => {
       await refresh("devices");
       onClose();

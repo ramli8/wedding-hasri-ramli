@@ -75,7 +75,6 @@ export function SettingsLayout() {
     <>
       <div className="space-y-0.5">
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Pengaturan</h1>
-        <p className="text-muted-foreground">Situs, pesan WhatsApp, akun, dan cadangan.</p>
       </div>
       <hr className="my-4 lg:my-6" />
       <div className="flex flex-1 flex-col space-y-2 md:space-y-2 lg:flex-row lg:space-y-0 lg:space-x-12">
@@ -91,20 +90,11 @@ export function SettingsLayout() {
 }
 
 /** ContentSection shadcn-admin: judul bagian, garis, isi maksimal selebar `lg:max-w-xl`. */
-export function ContentSection({
-  title,
-  desc,
-  children,
-}: {
-  title: string;
-  desc: string;
-  children: React.ReactNode;
-}) {
+export function ContentSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex-none">
         <h3 className="text-lg font-medium">{title}</h3>
-        <p className="text-sm text-muted-foreground">{desc}</p>
       </div>
       <hr className="my-4 flex-none" />
       <div className="w-full pe-4 pb-12">

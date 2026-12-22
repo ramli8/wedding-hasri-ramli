@@ -93,6 +93,7 @@ export function SeserahanPage() {
   const setStatus = useMutation({
     mutationFn: (v: { id: string; status: SeserahanStatus }) =>
       adminApi.seserahan.setStatus(v.id, v.status),
+    meta: { toast: "Status diperbarui" },
     onSuccess: () => refresh("seserahan"),
   });
 
@@ -204,7 +205,6 @@ export function SeserahanPage() {
     <>
       <PageHeader
         title="Seserahan"
-        description="Mahar, seserahan, dan hantaran: siapa yang mengurus, harganya, dan sudah sampai mana."
         actions={
           <>
             <Button onClick={() => setEditing({ kind: "new" })}>
@@ -312,6 +312,7 @@ function ItemForm({ item, onDone }: { item: SeserahanItem | null; onDone: () => 
       const input = { category, name, pic, price, status, note };
       return item ? adminApi.seserahan.update(item.id, input) : adminApi.seserahan.create(input);
     },
+    meta: { toast: item ? "Seserahan diperbarui" : "Seserahan ditambahkan" },
     onSuccess: async () => {
       await refresh("seserahan");
       onDone();
@@ -413,7 +414,7 @@ function DeleteDialog({ item, onClose }: { item: SeserahanItem | null; onClose: 
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.seserahan.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Seserahan dihapus" },
     onSuccess: async () => {
       await refresh("seserahan");
       onClose();

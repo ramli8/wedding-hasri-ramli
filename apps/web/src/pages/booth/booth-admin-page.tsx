@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { BOOTH_FRAME_LABELS, BOOTH_FRAMES, type BoothFrame } from "@wedding/shared";
 import { Alert } from "@/components/kit/alert";
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { adminApi } from "../../lib/admin-api.js";
 import { boothConfigQuery, useRefresh } from "../../lib/queries.js";
@@ -12,10 +12,7 @@ import { FrameThumb } from "./frame-thumb.js";
 export function BoothAdminPage() {
   return (
     <>
-      <PageHeader
-        title="Bingkai photobooth"
-        description="Pilih bingkai yang boleh dipakai tamu dan siapkan laptop booth. Foto yang masuk ada di Photobooth → Foto."
-      />
+      <PageHeader title="Bingkai photobooth" />
       <FramesCard />
       <SetupCard />
     </>
@@ -27,6 +24,7 @@ function FramesCard() {
   const config = useQuery(boothConfigQuery);
   const save = useMutation({
     mutationFn: (frames: BoothFrame[]) => adminApi.booth.saveConfig({ frames }),
+    meta: { toast: "Bingkai diperbarui" },
     onSuccess: () => refresh("booth"),
   });
   const active = config.data?.config.frames ?? [];
@@ -40,10 +38,6 @@ function FramesCard() {
     <Card>
       <CardHeader>
         <CardTitle>Bingkai aktif</CardTitle>
-        <CardDescription>
-          Cetak 4R mendatar. Nama, tanggal, dan tempat mengikuti Mempelai dan Acara (Resepsi). Bila
-          lebih dari satu bingkai aktif, tamu memilih sendiri di layar booth.
-        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {config.isError && <Alert tone="error">{config.error.message}</Alert>}
@@ -81,7 +75,6 @@ function SetupCard() {
     <Card>
       <CardHeader>
         <CardTitle>Memasang booth</CardTitle>
-        <CardDescription>Cukup sekali, saat laptop booth tersambung internet.</CardDescription>
       </CardHeader>
       <CardContent>
         <ol className="grid list-decimal gap-2 ps-5 text-sm">
@@ -93,9 +86,8 @@ function SetupCard() {
             , tambah perangkat berjenis <b>Photobooth</b> bernama mis. “Laptop Booth”.
           </li>
           <li>
-            Di laptop booth, buka <code>/booth/pasang</code> lalu ketik kode pairing-nya (atau
-            pindai QR-nya). Kode photobooth hanya bisa dipasang di halaman ini, dan perangkat booth
-            tidak bisa membuka data tamu.
+            Di laptop booth, buka <code>/booth/pasang</code> lalu ketik kode pairing-nya atau pindai
+            QR-nya.
           </li>
           <li>
             Sambungkan kamera (mode USB WEBCAM) dan printer, lalu jalankan Chrome mode kiosk.

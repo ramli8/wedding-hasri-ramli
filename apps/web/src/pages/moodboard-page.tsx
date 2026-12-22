@@ -218,7 +218,6 @@ export function MoodboardPage() {
     <>
       <PageHeader
         title="Moodboard"
-        description="Gambaran dekorasi, attire, make up, dan pose untuk vendor."
         actions={
           <>
             <DropdownMenu modal={false}>
@@ -459,6 +458,7 @@ export function MoodboardPage() {
             : "Bagian ini dihapus dari moodboard."
         }
         confirmLabel="Hapus bagian"
+        toast="Bagian dihapus"
         onClose={() => setDeletingSection(null)}
         action={() =>
           deletingSection ? adminApi.moodboard.removeSection(deletingSection.id) : Promise.resolve()
@@ -469,6 +469,7 @@ export function MoodboardPage() {
         title="Hapus foto ini?"
         body="Foto dihapus dari moodboard dan dari server."
         confirmLabel="Hapus foto"
+        toast="Foto dihapus"
         onClose={() => setDeletingPhoto(null)}
         action={() =>
           deletingPhoto ? adminApi.moodboard.removePhoto(deletingPhoto.photo.id) : Promise.resolve()
@@ -542,6 +543,7 @@ function ConceptForm({ board, onDone }: { board: MoodboardAdminResponse; onDone:
   const [cover, setCover] = useState<MediaRef | null>(board.cover);
   const save = useMutation({
     mutationFn: () => adminApi.moodboard.saveConcept({ concept, coverMediaId: cover?.id ?? null }),
+    meta: { toast: "Konsep disimpan" },
     onSuccess: async () => {
       await refresh("moodboard");
       onDone();
@@ -615,6 +617,7 @@ function SectionForm({
       section
         ? adminApi.moodboard.updateSection(section.id, form)
         : adminApi.moodboard.addSection(form),
+    meta: { toast: section ? "Bagian diperbarui" : "Bagian ditambahkan" },
     onSuccess: async () => {
       await refresh("moodboard");
       onDone();
@@ -759,6 +762,7 @@ function ColorForm({ color, onDone }: { color: MoodboardColor | null; onDone: ()
       color
         ? adminApi.moodboard.updateColor(color.id, { name, hex })
         : adminApi.moodboard.addColor({ name, hex }),
+    meta: { toast: color ? "Warna diperbarui" : "Warna ditambahkan" },
     onSuccess: async () => {
       await refresh("moodboard");
       onDone();
@@ -767,7 +771,7 @@ function ColorForm({ color, onDone }: { color: MoodboardColor | null; onDone: ()
   const remove = useMutation({
     mutationFn: (): Promise<unknown> =>
       color ? adminApi.moodboard.removeColor(color.id) : Promise.resolve(),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Warna dihapus" },
     onSuccess: async () => {
       await refresh("moodboard");
       onDone();
@@ -878,6 +882,7 @@ function ConfirmDelete({
   title,
   body,
   confirmLabel,
+  toast,
   onClose,
   action,
 }: {
@@ -885,13 +890,14 @@ function ConfirmDelete({
   title: string;
   body: ReactNode;
   confirmLabel: string;
+  toast: string;
   onClose: () => void;
   action: () => Promise<unknown>;
 }) {
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: action,
-    meta: { toast: "Terhapus" },
+    meta: { toast },
     onSuccess: async () => {
       await refresh("moodboard");
       onClose();

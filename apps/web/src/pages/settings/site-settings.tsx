@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DEFAULT_SEO_TITLE,
   DEFAULT_SITE_NAME,
-  MAX_UPLOAD_MB,
   type MediaRef,
   ogSize,
   renderSeoText,
@@ -26,23 +25,6 @@ import { ContentSection } from "./settings-layout.js";
 
 const SAMPLE_GUEST = "Bpk. Budi & Keluarga";
 const INPUT = "h-11 text-base md:h-9 md:text-sm";
-
-const LOGO_SPECS = [
-  "PNG, latar transparan boleh (JPEG/WebP juga diterima; SVG tidak)",
-  "Persegi 1:1, 1024 × 1024 px (minimal 512 × 512)",
-  "Logo di tengah, sisakan ruang kosong 10% di tiap sisi",
-  "Hindari teks kecil: di tab browser logo hanya 32 px",
-  `Maksimal ${MAX_UPLOAD_MB} MB`,
-  "Otomatis jadi favicon 32/48 px, ikon iPhone 180 px, ikon Android 192/512 px (latar putih)",
-] as const;
-
-const CARD_SPECS = [
-  "JPEG, PNG, atau WebP; dikirim ke WhatsApp sebagai JPEG",
-  "Potret 4:5 (mis. 1200 × 1500 px) untuk foto berdua seluruh badan, atau lanskap 1,91:1",
-  "Lebih tinggi dari 4:5 atau lebih lebar dari 1,91:1 dipotong di bagian tengah",
-  "Hindari teks kecil",
-  `Maksimal ${MAX_UPLOAD_MB} MB`,
-] as const;
 
 /** Kartu tautan seperti di WhatsApp; gambar dipotong tengah persis seperti di server (ogSize). */
 function LinkCard(props: {
@@ -84,7 +66,7 @@ export function SiteSettings() {
   const seo = useQuery(seoQuery);
   const error = settings.error ?? seo.error;
   return (
-    <ContentSection title="Situs" desc="Nama, alamat, logo, dan tampilan link saat dibagikan.">
+    <ContentSection title="Situs">
       {error ? (
         <Alert tone="error">{error.message}</Alert>
       ) : settings.isSuccess && seo.isSuccess ? (
@@ -146,6 +128,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
         logoMediaId: logo?.id ?? null,
       });
     },
+    meta: { toast: "Pengaturan situs disimpan" },
     onSuccess: async () => {
       await Promise.all([
         refresh("settings"),
@@ -237,7 +220,12 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
 
       <section className="grid gap-4">
         <h4 className="text-sm font-semibold">Logo</h4>
-        <ImageField label="Logo / ikon situs" value={logo} onChange={setLogo} specs={LOGO_SPECS} />
+        <ImageField
+          label="Logo / ikon situs"
+          value={logo}
+          onChange={setLogo}
+          recommendation="PNG persegi 1:1, 1024 × 1024 px"
+        />
       </section>
 
       <section className="grid gap-4">
@@ -252,7 +240,12 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
             />
           </div>
         </div>
-        <ImageField label="Gambar kartu" value={image} onChange={setImage} specs={CARD_SPECS} />
+        <ImageField
+          label="Gambar kartu"
+          value={image}
+          onChange={setImage}
+          recommendation="potret 4:5, 1200 × 1500 px"
+        />
         <Field label={`Judul (${title.length}/${SEO_TITLE_MAX})`}>
           {(id) => (
             <Input

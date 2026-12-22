@@ -79,10 +79,7 @@ export function GuidePage() {
 
   return (
     <>
-      <PageHeader
-        title="Panduan"
-        description="Urutan kerja dari nol sampai hari-H. Centang terisi otomatis dari data Anda."
-      />
+      <PageHeader title="Panduan" />
 
       <Card className="gap-4">
         <CardHeader>

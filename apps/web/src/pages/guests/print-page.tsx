@@ -43,7 +43,6 @@ export function PrintPage() {
         <PageHeader
           tag="Cadangan"
           title="Daftar tamu cetak"
-          description="Cetak sebelum acara dan simpan di meja penerima tamu. Dipakai bila semua perangkat bermasalah."
           actions={
             <>
               <Link to="/admin/tamu" className={buttonVariants({ variant: "outline" })}>

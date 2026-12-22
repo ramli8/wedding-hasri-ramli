@@ -8,8 +8,7 @@ import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
-import { FormSection } from "@/components/kit/form-rows";
-import { EmptyState, FormFooter, Tip, Toolbar } from "@/components/kit/invitation-kit";
+import { EmptyState, FormFooter, Toolbar } from "@/components/kit/invitation-kit";
 import { ReorderButtons } from "@/components/kit/reorder-buttons";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,6 +26,7 @@ export function StoryPage() {
 
   const reorder = useMutation({
     mutationFn: (ids: string[]) => adminApi.invitation.reorderStory(ids),
+    meta: { toast: "Urutan disimpan" },
     onSuccess: () => refresh("invitation"),
   });
 
@@ -50,10 +50,6 @@ export function StoryPage() {
         addLabel="Tambah cerita"
         onAdd={() => setEditing({ kind: "new" })}
       />
-      <Tip>
-        Tahap tampil berurutan dari atas ke bawah di undangan. Foto opsional; potret atau lanskap
-        sama baiknya.
-      </Tip>
 
       {story.isError && <Alert tone="error">{story.error.message}</Alert>}
       {reorder.error && <Alert tone="error">{reorder.error.message}</Alert>}
@@ -62,7 +58,6 @@ export function StoryPage() {
         <EmptyState
           icon={BookHeart}
           title="Belum ada cerita"
-          description="Mulai dari momen pertama kalian, mis. “Pertama bertemu”."
           addLabel="Tambah cerita"
           onAdd={() => setEditing({ kind: "new" })}
         />
@@ -154,6 +149,7 @@ function StoryForm({ item, onDone }: { item: StoryItem | null; onDone: () => voi
         ? adminApi.invitation.updateStory(item.id, input)
         : adminApi.invitation.createStory(input);
     },
+    meta: { toast: item ? "Cerita diperbarui" : "Cerita ditambahkan" },
     onSuccess: async () => {
       await refresh("invitation");
       onDone();
@@ -166,51 +162,47 @@ function StoryForm({ item, onDone }: { item: StoryItem | null; onDone: () => voi
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <FormSection title="Momen" description="Satu tahap dalam perjalanan kalian.">
-        <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
-          <Field label="Waktu" hint='Mis. "2019" atau "Mei 2022".'>
-            {(id) => (
-              <Input id={id} value={whenLabel} onChange={(e) => setWhenLabel(e.target.value)} />
-            )}
-          </Field>
-          <Field label="Judul" required>
-            {(id) => (
-              <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />
-            )}
-          </Field>
-        </div>
-        <Field label="Tempat">
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+        <Field label="Waktu">
           {(id) => (
             <Input
+              placeholder="Mei 2022"
               id={id}
-              maxLength={80}
-              value={place}
-              onChange={(e) => setPlace(e.target.value)}
+              value={whenLabel}
+              onChange={(e) => setWhenLabel(e.target.value)}
             />
           )}
         </Field>
-        <Field label="Cerita" hint={`${body.length}/1500 karakter.`}>
+        <Field label="Judul" required>
           {(id) => (
-            <Textarea
-              id={id}
-              className="min-h-32"
-              maxLength={1500}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-            />
+            <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />
           )}
         </Field>
-      </FormSection>
+      </div>
+      <Field label="Tempat">
+        {(id) => (
+          <Input id={id} maxLength={80} value={place} onChange={(e) => setPlace(e.target.value)} />
+        )}
+      </Field>
+      <Field label="Cerita">
+        {(id) => (
+          <Textarea
+            id={id}
+            className="min-h-32"
+            maxLength={1500}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
+        )}
+      </Field>
 
-      <FormSection title="Foto" description="Opsional.">
-        <ImageField
-          label="Foto"
-          value={photo}
-          onChange={setPhoto}
-          recommendation="lanskap 3:2, 2400 × 1600 px (minimal 1200 px lebar). Foto tampil utuh selebar kartu tanpa dipotong, jadi potret pun boleh."
-        />
-      </FormSection>
+      <ImageField
+        label="Foto"
+        value={photo}
+        onChange={setPhoto}
+        recommendation="lanskap 3:2, 2400 × 1600 px"
+      />
 
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
       <FormFooter onCancel={onDone} pending={save.isPending} disabled={!title.trim()} />
@@ -222,7 +214,7 @@ function DeleteDialog({ item, onClose }: { item: StoryItem | null; onClose: () =
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.invitation.removeStory(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Cerita dihapus" },
     onSuccess: async () => {
       await refresh("invitation");
       onClose();

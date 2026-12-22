@@ -231,7 +231,6 @@ export function GroupsPage() {
     <>
       <PageHeader
         title="Kelompok tamu"
-        description="Kelompok menentukan pihak, penanda VIP, acara yang diundang, dan jam datang."
         // Saat masih kosong, tombolnya cukup satu: yang ada di kotak "Belum ada kelompok".
         actions={
           groups.isSuccess && groups.data.length > 0 ? (
@@ -248,7 +247,6 @@ export function GroupsPage() {
         <EmptyState
           icon={Users}
           title="Belum ada kelompok"
-          description="Misalnya Keluarga, Teman Kuliah, atau Tim Klub. Kelompok menentukan pihak, penanda VIP, acara yang diundang, dan jam datang."
           addLabel="Tambah kelompok pertama"
           onAdd={() => setEditing({ kind: "new" })}
         />
@@ -373,6 +371,7 @@ function GroupForm({
       };
       return group ? adminApi.groups.update(group.id, input) : adminApi.groups.create(input);
     },
+    meta: { toast: group ? "Kelompok diperbarui" : "Kelompok ditambahkan" },
     onSuccess: async () => {
       await refresh("groups", "guests");
       onDone();
@@ -424,12 +423,7 @@ function GroupForm({
         </Field>
         <SidePicker value={side} onChange={setSide} />
       </div>
-      <SwitchRow
-        title="VIP"
-        description="Tamu kelompok ini tampil berbeda di layar penjaga."
-        checked={isVip}
-        onCheckedChange={setIsVip}
-      />
+      <SwitchRow title="VIP" checked={isVip} onCheckedChange={setIsVip} />
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-medium">Acara & jam datang</legend>
@@ -505,7 +499,7 @@ function DeleteGroupBody({
   const stuck = hasGuests && others.length === 0;
   const remove = useMutation({
     mutationFn: () => adminApi.groups.remove(group.id, hasGuests ? moveTo : undefined),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Kelompok dihapus" },
     onSuccess: async () => {
       await refresh("groups", "guests");
       onClose();

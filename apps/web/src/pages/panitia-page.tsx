@@ -199,9 +199,7 @@ export function PanitiaPage() {
       <PageHeader
         title="Tugas panitia"
         description={
-          tasks.length > 0
-            ? `${doneCount} dari ${tasks.length} tugas selesai.`
-            : "Bagi tugas persiapan ke keluarga; tiap orang mencentang tugasnya dari HP."
+          tasks.length > 0 ? `${doneCount} dari ${tasks.length} tugas selesai.` : undefined
         }
         actions={
           <>
@@ -351,6 +349,7 @@ export function PanitiaPage() {
       <ConfirmDelete
         open={deletingTask !== null}
         title="Hapus tugas?"
+        toast="Tugas dihapus"
         text={deletingTask ? `“${deletingTask.title}” dihapus.` : ""}
         onClose={() => setDeletingTask(null)}
         remove={() => adminApi.panitia.removeTask(deletingTask?.id ?? "")}
@@ -358,6 +357,7 @@ export function PanitiaPage() {
       <ConfirmDelete
         open={deletingMember !== null}
         title="Hapus anggota?"
+        toast="Anggota dihapus"
         text={
           deletingMember
             ? `${deletingMember.name} dihapus dan tautannya tidak berlaku. Tugasnya tetap ada tanpa penanggung jawab.`
@@ -393,6 +393,7 @@ function TaskForm({
         ? adminApi.panitia.updateTask(task.id, input)
         : adminApi.panitia.createTask(input);
     },
+    meta: { toast: task ? "Tugas diperbarui" : "Tugas ditambahkan" },
     onSuccess: async () => {
       await refresh("panitia");
       onDone();
@@ -477,6 +478,7 @@ function MemberForm({ member, onDone }: { member: PanitiaMember | null; onDone: 
         ? adminApi.panitia.updateMember(member.id, input)
         : adminApi.panitia.createMember(input);
     },
+    meta: { toast: member ? "Anggota diperbarui" : "Anggota ditambahkan" },
     onSuccess: async () => {
       await refresh("panitia");
       onDone();
@@ -530,19 +532,21 @@ function ConfirmDelete({
   open,
   title,
   text,
+  toast,
   onClose,
   remove,
 }: {
   open: boolean;
   title: string;
   text: string;
+  toast: string;
   onClose: () => void;
   remove: () => Promise<unknown>;
 }) {
   const refresh = useRefresh();
   const mutation = useMutation({
     mutationFn: remove,
-    meta: { toast: "Terhapus" },
+    meta: { toast },
     onSuccess: async () => {
       await refresh("panitia");
       onClose();

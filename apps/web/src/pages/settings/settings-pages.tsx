@@ -8,7 +8,7 @@ import { ContentSection } from "./settings-layout.js";
 
 export function AccountSettings() {
   return (
-    <ContentSection title="Akun" desc="Kata sandi dan tema panel admin.">
+    <ContentSection title="Akun">
       <div className="flex flex-col gap-10">
         <section className="grid gap-4">
           <h4 className="text-sm font-semibold">Kata sandi</h4>
@@ -25,7 +25,7 @@ export function AccountSettings() {
 
 export function BackupSettings() {
   return (
-    <ContentSection title="Cadangan" desc="Unduh salinan data dan foto.">
+    <ContentSection title="Cadangan">
       <ExportCard />
     </ContentSection>
   );

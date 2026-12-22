@@ -143,6 +143,7 @@ function GuestForm({
       const body = input();
       return guest ? adminApi.guests.update(guest.id, body) : adminApi.guests.create(body);
     },
+    meta: { toast: guest ? "Tamu diperbarui" : "Tamu ditambahkan" },
     onSuccess: async () => {
       await refresh("guests", "groups", "events");
       onDone();
@@ -185,20 +186,13 @@ function GuestForm({
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
-      <FormSection
-        title="Identitas"
-        description="Nama seperti yang akan tertulis di pesan undangan."
-      >
+      <FormSection title="Identitas">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <Field
-              label="Nama undangan"
-              required
-              hint='Mis. "Bpk. Budi & Keluarga".'
-              error={errors.displayName}
-            >
+            <Field label="Nama undangan" required error={errors.displayName}>
               {(id) => (
                 <Input
+                  placeholder="Bpk. Budi & Keluarga"
                   id={id}
                   ref={nameRef}
                   autoFocus
@@ -213,13 +207,10 @@ function GuestForm({
             </Field>
           </div>
           <div className="grid content-start gap-2">
-            <Field
-              label="Nomor HP / WhatsApp"
-              hint="Boleh 0812-… atau +62 812-…"
-              error={errors.phone}
-            >
+            <Field label="Nomor HP / WhatsApp" error={errors.phone}>
               {(id) => (
                 <Input
+                  placeholder="0812…"
                   id={id}
                   type="tel"
                   inputMode="tel"
@@ -236,9 +227,10 @@ function GuestForm({
             <DuplicateWarning label="Nomor ini" names={phoneDuplicates.map((g) => g.displayName)} />
           </div>
           <div className="grid content-start gap-2">
-            <Field label="Instagram" hint="Tanpa @." error={errors.instagram}>
+            <Field label="Instagram" error={errors.instagram}>
               {(id) => (
                 <Input
+                  placeholder="nama_pengguna"
                   id={id}
                   autoCapitalize="none"
                   autoComplete="off"
@@ -301,28 +293,24 @@ function GuestForm({
             </span>
           </p>
         )}
-        <SwitchRow
-          title="Rombongan"
-          description="Penjaga mengisi jumlah orang saat check-in. Selain itu otomatis 1 orang."
-          checked={isRombongan}
-          onCheckedChange={setIsRombongan}
-        />
-        <SwitchRow
-          title="Tamu VIP"
-          description="Keluarga mendapat kabar saat tamu ini datang (Kabar VIP)."
-          checked={isVip}
-          onCheckedChange={setIsVip}
-        />
+        <SwitchRow title="Rombongan" checked={isRombongan} onCheckedChange={setIsRombongan} />
+        <SwitchRow title="Tamu VIP" checked={isVip} onCheckedChange={setIsVip} />
         <SwitchRow
           title="Balas kondangan"
-          description="Kita pernah datang ke pernikahannya."
           checked={isBalasKondangan}
           onCheckedChange={setIsBalasKondangan}
         />
       </FormSection>
 
-      <Field label="Catatan untuk penjaga" hint="Tampil di layar scanner, mis. 'Pemain inti klub'.">
-        {(id) => <Input id={id} value={usherNote} onChange={(e) => setUsherNote(e.target.value)} />}
+      <Field label="Catatan untuk penjaga">
+        {(id) => (
+          <Input
+            placeholder="Pemain inti klub"
+            id={id}
+            value={usherNote}
+            onChange={(e) => setUsherNote(e.target.value)}
+          />
+        )}
       </Field>
 
       {guest?.code && <p className="text-xs text-muted-foreground">Kode tamu: {guest.code}</p>}

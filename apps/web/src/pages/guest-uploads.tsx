@@ -137,7 +137,7 @@ function DeleteDialog({ photo, onClose }: { photo: GuestUpload | null; onClose: 
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.guestUploads.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Foto dihapus" },
     onSuccess: async () => {
       await refresh("guest-uploads");
       onClose();

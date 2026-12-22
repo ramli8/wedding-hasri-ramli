@@ -41,7 +41,6 @@ export function EventsPage() {
     <>
       <PageHeader
         title="Acara pernikahan"
-        description="Akad, resepsi, dan acara lain. Check-in QR hanya aktif untuk acara yang ditandai."
         // Saat masih kosong, tombolnya cukup satu: yang ada di kartu "Belum ada acara".
         actions={
           events.isSuccess && events.data.length > 0 ? (
@@ -244,6 +243,7 @@ function EventForm({ event, onDone }: { event: Event | null; onDone: () => void 
       };
       return event ? adminApi.events.update(event.id, input) : adminApi.events.create(input);
     },
+    meta: { toast: event ? "Acara diperbarui" : "Acara ditambahkan" },
     onSuccess: async () => {
       await refresh("events");
       onDone();
@@ -268,14 +268,10 @@ function EventForm({ event, onDone }: { event: Event | null; onDone: () => void 
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      <Field
-        label="Nama acara"
-        required
-        hint='Mis. "Akad Nikah" atau "Resepsi".'
-        error={errors.name}
-      >
+      <Field label="Nama acara" required error={errors.name}>
         {(id) => (
           <Input
+            placeholder="Resepsi"
             id={id}
             autoFocus={!event}
             value={name}
@@ -331,18 +327,8 @@ function EventForm({ event, onDone }: { event: Event | null; onDone: () => void 
         )}
       </Field>
 
-      <SwitchRow
-        title="Check-in QR"
-        description="Penjaga memindai QR tamu di pintu. Hanya satu acara yang biasanya perlu ini."
-        checked={checkinEnabled}
-        onCheckedChange={setCheckinEnabled}
-      />
-      <SwitchRow
-        title="RSVP"
-        description="Tamu menjawab hadir atau tidak dari halaman undangannya."
-        checked={hasRsvp}
-        onCheckedChange={setHasRsvp}
-      />
+      <SwitchRow title="Check-in QR" checked={checkinEnabled} onCheckedChange={setCheckinEnabled} />
+      <SwitchRow title="RSVP" checked={hasRsvp} onCheckedChange={setHasRsvp} />
 
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
       <FormFooter onCancel={onDone} pending={save.isPending} />
@@ -354,7 +340,7 @@ function DeleteEventDialog({ event, onClose }: { event: Event | null; onClose: (
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.events.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Acara dihapus" },
     onSuccess: async () => {
       await refresh("events", "guests", "groups");
       onClose();

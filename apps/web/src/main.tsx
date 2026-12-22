@@ -24,8 +24,8 @@ function onUnauthenticated(error: unknown) {
   void router.navigate({ to: "/admin/masuk" });
 }
 
-// Setiap simpan yang berhasil memberi tanda singkat "Tersimpan" (lihat Toaster di AppLayout).
-// Mutasi boleh mengganti pesannya lewat `meta: { toast: "Terhapus" }` atau mematikannya (`false`).
+// Setiap mutasi yang berhasil menampilkan notifikasi (Toaster di AppLayout). Isinya aksi yang terjadi,
+// lewat `meta: { toast: "Tamu dihapus" }`; tanpa meta tertulis "Tersimpan", `false` mematikannya.
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
     queries: {

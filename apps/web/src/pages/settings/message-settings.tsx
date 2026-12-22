@@ -36,23 +36,19 @@ const TABS: { kind: Kind; label: string }[] = [
   { kind: "terima-kasih", label: "Terima kasih" },
 ];
 
-const THANKS_DESC = "Terkirim dari menu Hadiah: tombol Kirim per pemberi atau Kirim beruntun.";
-
 const KINDS: Record<
   EventKind,
-  { label: string; defaultText: string; saved: (e: Event) => string; desc: string }
+  { label: string; defaultText: string; saved: (e: Event) => string }
 > = {
   undangan: {
     label: "Undangan",
     defaultText: DEFAULT_MESSAGE_TEMPLATE,
     saved: (e) => e.messageTemplate,
-    desc: "Terkirim saat Anda menekan Kirim di daftar tamu.",
   },
   pengingat: {
     label: "Pengingat RSVP",
     defaultText: DEFAULT_REMINDER_TEMPLATE,
     saved: (e) => e.reminderTemplate,
-    desc: "Terkirim dari menu RSVP → Kirim pengingat, untuk tamu yang belum menjawab.",
   },
 };
 
@@ -84,10 +80,7 @@ export function MessageSettings() {
   };
 
   return (
-    <ContentSection
-      title="Pesan WhatsApp"
-      desc="Pesan yang terkirim ke tamu lewat WhatsApp/Instagram. Setiap pesan memakai contoh bawaan sampai Anda mengubahnya."
-    >
+    <ContentSection title="Pesan WhatsApp">
       <div className="grid gap-4">
         <div role="tablist" aria-label="Jenis pesan" className="flex gap-1 rounded-lg bg-muted p-1">
           {TABS.map((tab) => (
@@ -105,10 +98,6 @@ export function MessageSettings() {
             </button>
           ))}
         </div>
-        <p className="text-sm text-muted-foreground">
-          {kind === "terima-kasih" ? THANKS_DESC : KINDS[kind].desc}
-        </p>
-
         {kind === "terima-kasih" ? (
           <ThanksMessage settings={settings.data} />
         ) : (
@@ -210,6 +199,7 @@ function MessageForm({
       kind === "pengingat"
         ? adminApi.events.saveReminder(event.id, text)
         : adminApi.events.saveMessage(event.id, text),
+    meta: { toast: "Pesan disimpan" },
     onSuccess: () => refresh("events"),
   });
 
@@ -246,8 +236,8 @@ function MessageForm({
       </Field>
       <div className="grid gap-2">
         <p className="text-xs text-muted-foreground">
-          Ketuk untuk menyisipkan di posisi kursor; diganti otomatis per tamu. Format WhatsApp:{" "}
-          <code>*tebal*</code>, <code>_miring_</code>, <code>~coret~</code>.
+          Ketuk untuk menyisipkan. Format: <code>*tebal*</code>, <code>_miring_</code>,{" "}
+          <code>~coret~</code>.
         </p>
         <VariableChips variables={MESSAGE_TEMPLATE_VARIABLES} onInsert={template.insert} />
       </div>
@@ -297,6 +287,7 @@ function ThanksForm({ saved, settings }: { saved: string; settings: Settings | n
       adminApi.receivedGifts.saveThanksTemplate(
         text.trim() === DEFAULT_THANKS_TEMPLATE ? "" : text,
       ),
+    meta: { toast: "Pesan disimpan" },
     onSuccess: () => refresh("received-gifts"),
   });
 
@@ -328,8 +319,8 @@ function ThanksForm({ saved, settings }: { saved: string; settings: Settings | n
       </Field>
       <div className="grid gap-2">
         <p className="text-xs text-muted-foreground">
-          Ketuk untuk menyisipkan di posisi kursor; diganti otomatis per pemberi. Format WhatsApp:{" "}
-          <code>*tebal*</code>, <code>_miring_</code>, <code>~coret~</code>.
+          Ketuk untuk menyisipkan. Format: <code>*tebal*</code>, <code>_miring_</code>,{" "}
+          <code>~coret~</code>.
         </p>
         <VariableChips variables={THANKS_TEMPLATE_VARIABLES} onInsert={template.insert} />
       </div>

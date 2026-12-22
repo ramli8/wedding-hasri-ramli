@@ -7,7 +7,6 @@ import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
-import { FormSection } from "@/components/kit/form-rows";
 import { EmptyState, FormFooter, Toolbar } from "@/components/kit/invitation-kit";
 import { ReorderButtons } from "@/components/kit/reorder-buttons";
 import { Card } from "@/components/ui/card";
@@ -35,6 +34,7 @@ export function FaqPage() {
 
   const reorder = useMutation({
     mutationFn: (ids: string[]) => adminApi.invitation.reorderFaqs(ids),
+    meta: { toast: "Urutan disimpan" },
     onSuccess: () => refresh("invitation"),
   });
 
@@ -67,7 +67,6 @@ export function FaqPage() {
           <EmptyState
             icon={CircleHelp}
             title="Belum ada pertanyaan"
-            description="Tulis hal yang sering ditanyakan tamu, mis. dress code, parkir, atau membawa anak."
             addLabel="Tambah pertanyaan"
             onAdd={() => setEditing({ kind: "new" })}
           />
@@ -169,6 +168,7 @@ function FaqForm({
         ? adminApi.invitation.updateFaq(item.id, input)
         : adminApi.invitation.createFaq(input);
     },
+    meta: { toast: item ? "Pertanyaan diperbarui" : "Pertanyaan ditambahkan" },
     onSuccess: async () => {
       await refresh("invitation");
       onDone();
@@ -181,35 +181,30 @@ function FaqForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <FormSection
-        title="Tanya jawab"
-        description="Tulis seperti Anda menjawab tamu secara langsung."
-      >
-        <Field label="Pertanyaan" required hint={`${question.length}/200 karakter.`}>
-          {(id) => (
-            <Input
-              id={id}
-              required
-              maxLength={200}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Jawaban" required hint={`${answer.length}/1000 karakter.`}>
-          {(id) => (
-            <Textarea
-              id={id}
-              required
-              className="min-h-28"
-              maxLength={1000}
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-            />
-          )}
-        </Field>
-      </FormSection>
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <Field label="Pertanyaan" required>
+        {(id) => (
+          <Input
+            id={id}
+            required
+            maxLength={200}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Jawaban" required>
+        {(id) => (
+          <Textarea
+            id={id}
+            required
+            className="min-h-28"
+            maxLength={1000}
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+          />
+        )}
+      </Field>
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
       <FormFooter
         onCancel={onDone}
@@ -224,7 +219,7 @@ function DeleteDialog({ item, onClose }: { item: Faq | null; onClose: () => void
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.invitation.removeFaq(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Pertanyaan dihapus" },
     onSuccess: async () => {
       await refresh("invitation");
       onClose();

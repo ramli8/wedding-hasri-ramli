@@ -143,7 +143,6 @@ export function ImportPage() {
       <PageHeader
         tag="Impor"
         title="Impor tamu"
-        description="Pilih berkas Excel atau tempel dari Excel/Google Sheets, periksa pratinjau, lalu impor."
         actions={
           <Link to="/admin/tamu" className={buttonVariants({ variant: "outline" })}>
             Kembali ke tamu
@@ -153,20 +152,12 @@ export function ImportPage() {
 
       <Card className="flex flex-col gap-3 px-6">
         <h2 className="text-base font-semibold">1. Masukkan data tamu</h2>
-        <div className="grid gap-1 text-sm text-muted-foreground">
-          <p>
-            Paling mudah: unduh <b>template Excel</b>, isi, lalu pilih berkasnya di sini. Kolom
-            kelompok, rombongan, dan balas_kondangan berupa pilihan (dropdown). Lima baris pertama
-            adalah contoh: boleh ditimpa atau dihapus, dan bila dibiarkan otomatis dilewati.
-          </p>
-          <p>
-            Kolom: {IMPORT_COLUMNS.join(", ")}. Wajib: <b>nama_undangan</b> dan <b>kelompok</b>; hp
-            dan instagram boleh kosong. Acara yang diundang mengikuti kelompok.{" "}
-            {groupNames.length > 0
-              ? `Kelompok yang ada: ${groupNames.join(", ")}.`
-              : "Belum ada kelompok; buat dulu di menu Kelompok."}
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Kolom: {IMPORT_COLUMNS.join(", ")}. Wajib: <b>nama_undangan</b> dan <b>kelompok</b>.{" "}
+          {groupNames.length > 0
+            ? `Kelompok yang ada: ${groupNames.join(", ")}.`
+            : "Belum ada kelompok; buat dulu di menu Kelompok."}
+        </p>
 
         <Tabs value={source} onValueChange={(v) => setSource(v as typeof source)} className="gap-3">
           <TabsList>
@@ -223,10 +214,7 @@ export function ImportPage() {
               placeholder={"nama_undangan\thp\tkelompok\nBpk. Budi & Keluarga\t0812…\tKeluarga"}
               className="min-h-40 font-mono text-sm"
             />
-            <p className="text-sm text-muted-foreground">
-              Di Excel atau Google Sheets, blok tabel termasuk baris judul kolom, salin (Ctrl+C),
-              lalu tempel di sini.
-            </p>
+
             <div>
               <Button onClick={() => check(pasted)} disabled={!pasted.trim() || preview.isPending}>
                 Periksa

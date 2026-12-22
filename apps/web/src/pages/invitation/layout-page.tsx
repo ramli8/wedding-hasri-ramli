@@ -57,6 +57,7 @@ function CoverForm({
 
   const save = useMutation({
     mutationFn: () => adminApi.invitation.saveCover({ greeting, photoMediaId: photo?.id ?? null }),
+    meta: { toast: "Sampul disimpan" },
     onSuccess: () => refresh("invitation"),
   });
 
@@ -69,23 +70,18 @@ function CoverForm({
     <Card className="gap-4">
       <CardHeader>
         <CardTitle>Sampul</CardTitle>
-        <CardDescription>
-          Nama mempelai dan tanggal acara diambil otomatis dari Pengaturan dan Acara.
-        </CardDescription>
       </CardHeader>
       <form onSubmit={onSubmit} className="flex flex-col gap-4 px-6">
         <ImageField
           label="Foto sampul"
           value={photo}
           onChange={setPhoto}
-          recommendation="potret 4:5, 1600 × 2000 px, atau lanskap 3:2, 2400 × 1600 px (minimal 1200 px lebar). Foto tampil utuh selebar layar tanpa dipotong."
+          recommendation="potret 4:5, 1600 × 2000 px"
         />
-        <Field
-          label="Kalimat pembuka"
-          hint="Opsional, maksimal 400 karakter. Mis. basmalah atau ajakan singkat."
-        >
+        <Field label="Kalimat pembuka">
           {(id) => (
             <Textarea
+              placeholder="Bismillahirrahmanirrahim"
               id={id}
               className="min-h-24"
               maxLength={400}
@@ -109,6 +105,7 @@ function SectionList({ sections }: { sections: Section[] }) {
   const refresh = useRefresh();
   const save = useMutation({
     mutationFn: (items: Section[]) => adminApi.invitation.saveSections(items),
+    meta: { toast: "Susunan disimpan" },
     onSuccess: () => refresh("invitation"),
   });
 
@@ -128,10 +125,7 @@ function SectionList({ sections }: { sections: Section[] }) {
     <Card className="gap-4">
       <CardHeader>
         <CardTitle>Urutan bagian</CardTitle>
-        <CardDescription>
-          Atur urutan bagian di halaman undangan dan sembunyikan yang tidak dipakai. Bagian yang
-          belum Anda isi tidak tampil walau dicentang.
-        </CardDescription>
+        <CardDescription>Bagian yang belum diisi tidak tampil.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {save.error && <Alert tone="error">{save.error.message}</Alert>}
@@ -176,6 +170,7 @@ function LiveForm({ live }: { live: Live | null }) {
 
   const save = useMutation({
     mutationFn: () => adminApi.invitation.saveLive({ url, note }),
+    meta: { toast: "Siaran disimpan" },
     onSuccess: () => refresh("invitation"),
   });
 
@@ -188,15 +183,12 @@ function LiveForm({ live }: { live: Live | null }) {
     <Card className="gap-4">
       <CardHeader>
         <CardTitle>Siaran langsung</CardTitle>
-        <CardDescription>
-          Untuk tamu yang tidak bisa hadir. Isi tautan YouTube, Instagram Live, atau Zoom bila sudah
-          ada; tombolnya tampil di Waktu & tempat. Kosongkan untuk menyembunyikannya.
-        </CardDescription>
       </CardHeader>
       <form onSubmit={onSubmit} className="flex flex-col gap-4 px-6">
-        <Field label="Tautan siaran" hint="Harus diawali https://">
+        <Field label="Tautan siaran">
           {(id) => (
             <Input
+              placeholder="https://"
               id={id}
               type="url"
               inputMode="url"
@@ -205,9 +197,15 @@ function LiveForm({ live }: { live: Live | null }) {
             />
           )}
         </Field>
-        <Field label="Keterangan" hint="Opsional, mis. jam mulai siaran.">
+        <Field label="Keterangan">
           {(id) => (
-            <Input id={id} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Input
+              placeholder="Mulai pukul 09.00 WIB"
+              id={id}
+              maxLength={300}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           )}
         </Field>
         {save.error && <Alert tone="error">{save.error.message}</Alert>}
@@ -228,11 +226,12 @@ function MusicForm({ music }: { music: Music | null }) {
   const [tooBig, setTooBig] = useState(false);
   const upload = useMutation({
     mutationFn: (file: File) => adminApi.invitation.saveMusic(file),
+    meta: { toast: "Musik disimpan" },
     onSuccess: () => refresh("invitation"),
   });
   const remove = useMutation({
     mutationFn: () => adminApi.invitation.removeMusic(),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Musik dihapus" },
     onSuccess: () => refresh("invitation"),
   });
   const error = tooBig

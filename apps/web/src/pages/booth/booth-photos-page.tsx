@@ -47,7 +47,6 @@ export function BoothPhotosPage() {
     <>
       <PageHeader
         title="Foto photobooth"
-        description="Foto masuk otomatis dari laptop booth begitu ada internet. Klik foto untuk melihat, mengunduh, atau membuka halaman tamunya."
         actions={
           total > 0 ? (
             <Button variant="outline" asChild>
@@ -154,7 +153,6 @@ function ViewDialog({
       onClose={onClose}
       wide
       title={photo ? formatDateTime(photo.takenAt) : ""}
-      description="Foto yang sama dengan yang dibuka tamu lewat QR di cetakannya."
     >
       {photo && (
         <>
@@ -216,7 +214,7 @@ function DeleteDialog({ photo, onClose }: { photo: BoothPhoto | null; onClose: (
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.booth.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Foto dihapus" },
     onSuccess: async () => {
       await refresh("booth");
       onClose();

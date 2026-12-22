@@ -171,6 +171,7 @@ export function GuestsPage() {
   const refresh = useRefresh();
   const restore = useMutation({
     mutationFn: (id: string) => adminApi.guests.restore(id),
+    meta: { toast: "Tamu dipulihkan" },
     onSuccess: () => refresh("guests", "groups", "events"),
   });
 
@@ -405,7 +406,7 @@ export function GuestsPage() {
         <EmptyState
           icon={Users}
           title="Buat kelompok dulu"
-          description="Setiap tamu masuk satu kelompok, dan kelompok menentukan acara yang diundang. Buat kelompoknya dulu, lalu kembali ke sini."
+          description="Setiap tamu wajib masuk satu kelompok."
           addLabel="Buat kelompok"
           onAdd={() => void navigate({ to: "/admin/kelompok" })}
         />
@@ -413,7 +414,6 @@ export function GuestsPage() {
         <EmptyState
           icon={Users}
           title="Belum ada tamu"
-          description="Tambahkan tamu satu per satu, atau impor sekaligus dari spreadsheet."
           addLabel="Tambah tamu pertama"
           onAdd={() => setEditing({ kind: "new" })}
         >
@@ -705,7 +705,7 @@ function DeleteGuestDialog({ guests, onClose }: { guests: Guest[]; onClose: () =
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (ids: string[]) => Promise.all(ids.map((id) => adminApi.guests.remove(id))),
-    meta: { toast: "Terhapus" },
+    meta: { toast: guests.length > 1 ? `${guests.length} tamu dihapus` : "Tamu dihapus" },
     onSuccess: async () => {
       await refresh("guests", "groups", "events");
       onClose();

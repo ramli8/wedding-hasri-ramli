@@ -36,13 +36,7 @@ type Props = {
  */
 export function SendQueueDialog({ open, onClose, ...rest }: Props) {
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      wide
-      title="Kirim undangan beruntun"
-      description="Tekan Buka WhatsApp, kirim di WhatsApp, lalu kembali ke sini untuk tamu berikutnya."
-    >
+    <Dialog open={open} onClose={onClose} wide title="Kirim undangan beruntun">
       {open && <QueueBody {...rest} />}
     </Dialog>
   );

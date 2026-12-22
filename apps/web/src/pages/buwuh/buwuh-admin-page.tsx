@@ -172,7 +172,6 @@ export function BuwuhAdminPage() {
     <>
       <PageHeader
         title="Buwuh"
-        description="Sumbangan uang dan barang dari meja buwuh. Catatan dari HP meja masuk sendiri saat ada internet."
         actions={
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -324,6 +323,7 @@ function EntryForm({ entry, onDone }: { entry: BuwuhEntry; onDone: () => void })
     mutationFn: () => {
       return adminApi.buwuh.update(entry.id, { ...buwuhPayload(value), note });
     },
+    meta: { toast: "Catatan diperbarui" },
     onSuccess: async () => {
       await refresh("buwuh");
       onDone();
@@ -379,6 +379,7 @@ function CatalogForm({ onDone }: { onDone: () => void }) {
 
   const save = useMutation({
     mutationFn: (items: BuwuhCatalogItem[]) => adminApi.buwuh.saveCatalog({ items }),
+    meta: { toast: "Daftar barang disimpan" },
     onSuccess: async () => {
       await refresh("buwuh");
       onDone();
@@ -469,6 +470,7 @@ function AddressesForm({ onDone }: { onDone: () => void }) {
 
   const save = useMutation({
     mutationFn: (items: string[]) => adminApi.buwuh.saveAddresses({ items }),
+    meta: { toast: "Daftar alamat disimpan" },
     onSuccess: async () => {
       await refresh("buwuh");
       onDone();
@@ -532,7 +534,7 @@ function DeleteDialog({ entry, onClose }: { entry: BuwuhEntry | null; onClose: (
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.buwuh.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Catatan dihapus" },
     onSuccess: async () => {
       await refresh("buwuh");
       onClose();

@@ -1,4 +1,4 @@
-import { Lightbulb, type LucideIcon, Plus } from "lucide-react";
+import { type LucideIcon, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/kit/button";
 import { DialogActions } from "@/components/kit/dialog";
@@ -39,18 +39,8 @@ export function Toolbar({
   );
 }
 
-/** Saran singkat di atas daftar (ukuran foto, cara kerja bagian ini). */
-export function Tip({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
-      <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <div className="space-y-1">{children}</div>
-    </div>
-  );
-}
-
 /**
- * Keadaan kosong: ikon, penjelasan, dan satu tombol untuk memulai. `children` (opsional) tampil
+ * Keadaan kosong: ikon, judul, dan satu tombol untuk memulai. `children` (opsional) tampil
  * di bawah tombol sebagai jalan lain yang lebih kecil, mis. tautan impor.
  */
 export function EmptyState({
@@ -63,7 +53,7 @@ export function EmptyState({
 }: {
   icon: LucideIcon;
   title: string;
-  description: string;
+  description?: string;
   addLabel: string;
   onAdd: () => void;
   children?: ReactNode;
@@ -75,7 +65,7 @@ export function EmptyState({
       </span>
       <div className="max-w-sm space-y-1">
         <p className="font-semibold">{title}</p>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       <Button onClick={onAdd}>
         {addLabel}

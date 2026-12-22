@@ -31,6 +31,7 @@ function TextsForm({ saved }: { saved: Record<string, string> }) {
   const [texts, setTexts] = useState<Record<string, string>>(saved);
   const save = useMutation({
     mutationFn: () => adminApi.invitation.saveTexts(texts),
+    meta: { toast: "Teks disimpan" },
     onSuccess: () => refresh("invitation"),
   });
   const set = (key: InvitationTextKey, value: string) => setTexts((t) => ({ ...t, [key]: value }));

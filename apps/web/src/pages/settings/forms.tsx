@@ -131,9 +131,6 @@ export function ExportCard() {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Salinan untuk arsip pribadi, melengkapi cadangan otomatis server.
-      </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {links.map((link) => (
           <a

@@ -84,6 +84,7 @@ function VoiceCard({ item, onDelete }: { item: VoiceMessage; onDelete: () => voi
   const refresh = useRefresh();
   const toggleHidden = useMutation({
     mutationFn: () => adminApi.voice.hide(item.id, !item.hidden),
+    meta: { toast: item.hidden ? "Pesan suara ditampilkan" : "Pesan suara disembunyikan" },
     onSuccess: () => refresh("voice"),
   });
   return (
@@ -126,7 +127,7 @@ function DeleteDialog({ item, onClose }: { item: VoiceMessage | null; onClose: (
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.voice.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Pesan suara dihapus" },
     onSuccess: async () => {
       await refresh("voice");
       onClose();

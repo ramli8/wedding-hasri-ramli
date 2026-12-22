@@ -51,7 +51,6 @@ export function DoorprizePage() {
     <>
       <PageHeader
         title="Doorprize"
-        description="Undian untuk tamu yang sudah check-in. Satu tamu hanya bisa menang sekali."
         actions={
           <Button onClick={() => setEditing({ kind: "new" })}>
             Tambah hadiah
@@ -384,6 +383,7 @@ function PrizeForm({ prize, onDone }: { prize: Doorprize | null; onDone: () => v
       const input = { name, quantity: qty };
       return prize ? adminApi.doorprize.update(prize.id, input) : adminApi.doorprize.create(input);
     },
+    meta: { toast: prize ? "Hadiah diperbarui" : "Hadiah ditambahkan" },
     onSuccess: async () => {
       await refresh("doorprize");
       onDone();
@@ -437,7 +437,7 @@ function DeletePrizeDialog({ prize, onClose }: { prize: Doorprize | null; onClos
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.doorprize.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Hadiah dihapus" },
     onSuccess: async () => {
       await refresh("doorprize");
       onClose();

@@ -53,6 +53,7 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
         instagram,
         photoMediaId: photo?.id ?? null,
       }),
+    meta: { toast: "Profil mempelai disimpan" },
     onSuccess: async ({ profile }) => {
       // Ambil bentuk yang disimpan server (dirapikan), supaya tanda "Belum disimpan" hilang.
       setFullName(profile.fullName);
@@ -96,7 +97,7 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
           label="Foto"
           value={photo}
           onChange={setPhoto}
-          recommendation="potret 4:5, 1600 × 2000 px (minimal 1200 px lebar). Foto tampil utuh selebar kartu tanpa dipotong; wajah di tengah atas paling aman."
+          recommendation="potret 4:5, 1600 × 2000 px"
         />
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -116,10 +117,17 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
             )}
           </Field>
         </div>
-        <Field label="Orang tua" hint='Mis. "Putra dari Bpk. A & Ibu B".'>
-          {(id) => <Input id={id} value={parents} onChange={(e) => setParents(e.target.value)} />}
+        <Field label="Orang tua">
+          {(id) => (
+            <Input
+              placeholder="Putra dari Bpk. A & Ibu B"
+              id={id}
+              value={parents}
+              onChange={(e) => setParents(e.target.value)}
+            />
+          )}
         </Field>
-        <Field label="Perkenalan singkat" hint={`${bio.length}/600 karakter.`}>
+        <Field label="Perkenalan singkat">
           {(id) => (
             <Textarea
               id={id}
@@ -130,12 +138,10 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
             />
           )}
         </Field>
-        <Field
-          label="Instagram"
-          hint="Nama pengguna saja; @ atau tautan instagram.com dibuang otomatis. Tampil sebagai tautan di undangan."
-        >
+        <Field label="Instagram">
           {(id) => (
             <Input
+              placeholder="nama_pengguna"
               id={id}
               autoCapitalize="none"
               autoCorrect="off"

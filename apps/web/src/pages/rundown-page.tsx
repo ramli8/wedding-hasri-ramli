@@ -92,7 +92,6 @@ export function RundownPage() {
     <>
       <PageHeader
         title="Rundown"
-        description="Susunan acara per menit. Bagikan tautannya ke MC dan panitia."
         actions={
           <>
             <DropdownMenu modal={false}>
@@ -271,6 +270,7 @@ function ItemForm({
       };
       return item ? adminApi.rundown.update(item.id, input) : adminApi.rundown.create(input);
     },
+    meta: { toast: item ? "Kegiatan diperbarui" : "Kegiatan ditambahkan" },
     onSuccess: async () => {
       await refresh("rundown");
       onDone();
@@ -430,7 +430,7 @@ function DeleteDialog({ item, onClose }: { item: RundownItem | null; onClose: ()
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.rundown.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Kegiatan dihapus" },
     onSuccess: async () => {
       await refresh("rundown");
       onClose();

@@ -36,7 +36,6 @@ export function SendDialog({ guest, events, groups, settings, onClose }: Props) 
       onClose={onClose}
       wide
       title={`Kirim undangan: ${guest?.displayName ?? ""}`}
-      description="Pesan dibuka di WhatsApp atau Instagram, lalu Anda menekan kirim sendiri."
     >
       {guest && <SendBody guest={guest} events={events} groups={groups} settings={settings} />}
     </Dialog>
@@ -123,6 +122,7 @@ function EventMessage({
   const mark = useMutation({
     mutationFn: (input: { sent: boolean; via?: "whatsapp" | "instagram" | "other" }) =>
       adminApi.guests.markSent(guest.id, { eventId: event.id, ...input }),
+    meta: { toast: "Status kirim diperbarui" },
     onSuccess: () => refresh("guests"),
   });
 
@@ -201,7 +201,6 @@ function EventMessage({
 
       <SwitchRow
         title="Sudah terkirim"
-        description="Tandai manual bila Anda mengirimnya lewat cara lain."
         checked={sentAt !== null}
         onCheckedChange={(checked) =>
           mark.mutate(checked ? { sent: true, via: "other" } : { sent: false })

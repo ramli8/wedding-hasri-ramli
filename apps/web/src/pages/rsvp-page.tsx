@@ -195,7 +195,6 @@ export function RsvpPage() {
     <>
       <PageHeader
         title="RSVP"
-        description="Jawaban tamu dari halaman undangan mereka. Tamu bisa mengubah jawabannya sampai hari acara."
         actions={
           rsvp.data && rsvp.data.totals.belum > 0 && !closed ? (
             <Button onClick={() => setReminding(rsvp.data.items)}>
@@ -361,6 +360,7 @@ function RecordForm({
         status,
         pax: askPax ? Number(pax) : undefined,
       }),
+    meta: { toast: "Jawaban RSVP disimpan" },
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["rsvp"] }),

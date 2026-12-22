@@ -100,6 +100,7 @@ export function ReceivedGiftsPage() {
   const thank = useMutation({
     mutationFn: (v: { id: string; thanked: boolean }) =>
       adminApi.receivedGifts.thank(v.id, v.thanked),
+    meta: { toast: "Tanda dibalas diperbarui" },
     onSuccess: () => refresh("received-gifts"),
   });
 
@@ -222,7 +223,6 @@ export function ReceivedGiftsPage() {
     <>
       <PageHeader
         title="Hadiah masuk"
-        description="Catat amplop, transfer, dan barang yang diterima, lalu tandai bila sudah dibalas ucapan terima kasih."
         actions={
           <>
             {items.length > 0 && (
@@ -627,7 +627,7 @@ function DeleteDialog({ gift, onClose }: { gift: ReceivedGift | null; onClose: (
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.receivedGifts.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Hadiah dihapus" },
     onSuccess: async () => {
       await refresh("received-gifts");
       onClose();

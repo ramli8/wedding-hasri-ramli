@@ -151,7 +151,6 @@ export function VendorsPage() {
     <>
       <PageHeader
         title="Vendor"
-        description="Bandingkan kandidat, pilih satu per kategori, lalu catat DP dan pembayarannya."
         actions={
           <>
             <Button onClick={() => setForm({ kind: "new" })} disabled={!data?.categories.length}>
@@ -651,6 +650,7 @@ function EmptyCategories() {
   const refresh = useRefresh();
   const add = useMutation({
     mutationFn: () => adminApi.vendors.addCommonCategories(),
+    meta: { toast: "Kategori ditambahkan" },
     onSuccess: () => refresh("vendors"),
   });
   return (
@@ -758,7 +758,7 @@ function VendorDetail({
   const [deleting, setDeleting] = useState<VendorPayment | null>(null);
   const remove = useMutation({
     mutationFn: (paymentId: string) => adminApi.vendors.removePayment(vendor.id, paymentId),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Pembayaran dihapus" },
     onSuccess: () => refresh("vendors"),
   });
   const hasDayOf = vendor.arrivalTime || vendor.picName || vendor.picPhone;
@@ -1031,6 +1031,7 @@ function VendorForm({
       };
       return vendor ? adminApi.vendors.update(vendor.id, input) : adminApi.vendors.create(input);
     },
+    meta: { toast: vendor ? "Vendor diperbarui" : "Vendor ditambahkan" },
     onSuccess: async () => {
       await refresh("vendors");
       onDone();
@@ -1193,6 +1194,7 @@ function PaymentForm({
         ? adminApi.vendors.updatePayment(vendor.id, payment.id, input)
         : adminApi.vendors.addPayment(vendor.id, input);
     },
+    meta: { toast: payment ? "Pembayaran diperbarui" : "Pembayaran ditambahkan" },
     onSuccess: async () => {
       await refresh("vendors");
       onDone();
@@ -1290,7 +1292,7 @@ function ProofUpload({ vendorId, payment }: { vendorId: string; payment: VendorP
         proofMediaId: media.id,
       });
     },
-    meta: { toast: "Bukti tersimpan" },
+    meta: { toast: "Bukti disimpan" },
     onSuccess: () => refresh("vendors"),
     onError: (error) => toast(error.message, "error"),
   });
@@ -1333,6 +1335,7 @@ function CategoriesPanel({ overview }: { overview: VendorOverview }) {
   const done = () => refresh("vendors");
   const create = useMutation({
     mutationFn: () => adminApi.vendors.createCategory(name),
+    meta: { toast: "Kategori ditambahkan" },
     onSuccess: async () => {
       setName("");
       await done();
@@ -1340,6 +1343,7 @@ function CategoriesPanel({ overview }: { overview: VendorOverview }) {
   });
   const rename = useMutation({
     mutationFn: (v: { id: string; name: string }) => adminApi.vendors.renameCategory(v.id, v.name),
+    meta: { toast: "Kategori diperbarui" },
     onSuccess: async () => {
       setRenaming(null);
       await done();
@@ -1347,11 +1351,12 @@ function CategoriesPanel({ overview }: { overview: VendorOverview }) {
   });
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.vendors.removeCategory(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Kategori dihapus" },
     onSuccess: done,
   });
   const common = useMutation({
     mutationFn: () => adminApi.vendors.addCommonCategories(),
+    meta: { toast: "Kategori ditambahkan" },
     onSuccess: done,
   });
 
@@ -1479,7 +1484,7 @@ function DeleteVendorDialog({ vendor, onClose }: { vendor: Vendor | null; onClos
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.vendors.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Vendor dihapus" },
     onSuccess: async () => {
       await refresh("vendors");
       onClose();

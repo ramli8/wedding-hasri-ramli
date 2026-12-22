@@ -223,7 +223,7 @@ export function CheckinPage() {
     <>
       <PageHeader
         title="Check-in"
-        description={`${d.event.name}. Disegarkan otomatis tiap 5 detik.`}
+        description={d.event.name}
         actions={
           <>
             <PortionsButton />
@@ -350,6 +350,7 @@ function ReviewSection({ items }: { items: ReviewItem[] }) {
       eventId: string;
       resolution: "keep_first" | "merge_pax";
     }) => adminApi.checkins.resolve(input),
+    meta: { toast: "Check-in ganda diselesaikan" },
     onSuccess: async () => {
       await refresh("checkin");
       setConfirming(null);
@@ -523,6 +524,7 @@ function PaxForm({ row, onClose }: { row: Recent; onClose: () => void }) {
   const save = useMutation({
     mutationFn: (input: { id: string; pax: number }) =>
       adminApi.checkins.setPax(input.id, input.pax),
+    meta: { toast: "Jumlah orang diperbarui" },
     onSuccess: async () => {
       await refresh("checkin");
       onClose();
@@ -536,10 +538,7 @@ function PaxForm({ row, onClose }: { row: Recent; onClose: () => void }) {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <Field
-        label="Jumlah orang yang masuk"
-        hint="Admin bisa mengubah kapan saja, tanpa batas 2 menit."
-      >
+      <Field label="Jumlah orang yang masuk">
         {(id) => (
           <Input
             id={id}
@@ -571,6 +570,7 @@ function UndoDialog({ row, onClose }: { row: Recent | null; onClose: () => void 
   const refresh = useRefresh();
   const undo = useMutation({
     mutationFn: (id: string) => adminApi.checkins.undo(id),
+    meta: { toast: "Check-in dibatalkan" },
     onSuccess: async () => {
       await refresh("checkin");
       onClose();
@@ -689,6 +689,7 @@ function PortionsForm({ current, onClose }: { current: number; onClose: () => vo
   const [value, setValue] = useState(String(current));
   const save = useMutation({
     mutationFn: (portionsReady: number) => adminApi.layar.savePortions({ portionsReady }),
+    meta: { toast: "Jumlah porsi disimpan" },
     onSuccess: async () => {
       await refresh("layar");
       onClose();

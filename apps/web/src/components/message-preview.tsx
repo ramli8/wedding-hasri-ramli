@@ -47,12 +47,11 @@ export function MessagePreview({ text, guestName }: { text: string; guestName: s
         <InstagramChat text={text} card={card} />
       )}
 
-      <p className="text-xs text-muted-foreground">
-        Perkiraan tampilan; di HP bisa sedikit berbeda. Kartu link (gambar dan judul) diatur di
-        Pengaturan → Situs dan baru muncul setelah situs online.
-        {app === "instagram" &&
-          " Instagram tidak mengenal format *tebal*, jadi tanda bintang tampil apa adanya."}
-      </p>
+      {app === "instagram" && (
+        <p className="text-xs text-muted-foreground">
+          Instagram tidak mengenal format *tebal*; tanda bintangnya ikut tampil.
+        </p>
+      )}
     </div>
   );
 }

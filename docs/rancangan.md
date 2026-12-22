@@ -835,6 +835,11 @@ Permintaan pemilik: buang ciri tampilan yang terasa buatan AI. Sembilan bagian m
 - **Bingkai photobooth** mengikuti tema undangan (krem, espresso, Corinthia, EB Garamond) menggantikan bingkai bunga merah muda, semuanya berlatar krem dan tetap berbunga (permintaan pemilik): **Sampul** (`poster`, foto memudar ke krem), **Kalender** (`strip`, kalender dengan tanggal dilingkari), **Lengkung** (`tiket`, jendela melengkung). Bunganya digambar kode di `lib/booth/flowers.ts` dengan warna undangan: anemon gading, ranunculus sampanye dan tanah liat, daun zaitun. Halaman `/foto/<id>` ikut tema yang sama. Kunci lama dipertahankan.
 - **Teks bingkai** tidak lagi ditulis di kode: `GET /booth/config` mengirim `event` (nama pendek mempelai, tanggal dan tempat acara utama lewat `mainEvent`, sama dengan undangan), disimpan di Dexie booth supaya tetap ada tanpa internet.
 
+### Teks penjelasan admin dan notifikasi (22 Des 2026)
+
+- Teks yang hanya menjelaskan (di bawah judul halaman, di bawah isian, kotak saran, penghitung karakter) dihapus dari seluruh admin. Contoh isian pindah ke `placeholder`; saran foto tinggal ukurannya. Yang tetap: peringatan, akibat penghapusan, status, dan langkah yang menghalangi.
+- Notifikasi pindah dari bawah ke atas layar, tampil 4 detik, dan menyebut aksinya ("Tamu ditambahkan", "Rekening dihapus"), bukan lagi "Tersimpan"/"Terhapus" untuk semuanya.
+
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 
 - Desain dan format undangan (ide game 2D; sebaiknya "mode jelajah" opsional yang dimuat belakangan agar sinyal lemah tetap lancar).

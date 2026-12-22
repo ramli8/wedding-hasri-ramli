@@ -108,7 +108,7 @@ printer Epson L3110 untuk photobooth, beberapa foto JPG, dan satu lagu MP3.
   pria** `Mohamad Rizal Ramli`, **Alamat situs** `javascript:alert(1)`, klik **Simpan**.
   **Harusnya**: ditolak, ada pesan "Isi alamat lengkap, mis. https://hasriramli.com".
 - [ ] **2.2** Ganti **Alamat situs** menjadi `https://hasriramli.com`, klik **Simpan**.
-  **Harusnya**: muncul tanda kecil "Tersimpan".
+  **Harusnya**: muncul notifikasi "Pengaturan situs disimpan" di atas layar.
 - [ ] **2.3** Menu **Pengaturan → Akun**, bagian **Tema**: pilih **Gelap**, lalu muat ulang halaman
   (F5).
   **Harusnya**: tetap gelap. Kembalikan ke **Terang** atau **Sistem**.

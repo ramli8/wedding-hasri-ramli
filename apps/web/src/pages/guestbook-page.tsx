@@ -122,6 +122,7 @@ function EntryCard({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: 
 
   const saveReply = useMutation({
     mutationFn: () => adminApi.guestbook.reply(entry.id, reply),
+    meta: { toast: "Balasan disimpan" },
     onSuccess: async () => {
       await refresh("guestbook");
       setReplying(false);
@@ -129,6 +130,7 @@ function EntryCard({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: 
   });
   const toggleHidden = useMutation({
     mutationFn: () => adminApi.guestbook.hide(entry.id, !entry.isHidden),
+    meta: { toast: entry.isHidden ? "Ucapan ditampilkan" : "Ucapan disembunyikan" },
     onSuccess: () => refresh("guestbook"),
   });
 
@@ -237,7 +239,7 @@ function DeleteDialog({
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.guestbook.remove(id),
-    meta: { toast: "Terhapus" },
+    meta: { toast: "Ucapan dihapus" },
     onSuccess: async () => {
       await refresh("guestbook");
       onClose();

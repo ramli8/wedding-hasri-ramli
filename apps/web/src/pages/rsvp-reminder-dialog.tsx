@@ -46,6 +46,7 @@ export function ReminderDialog({
   const mark = useMutation({
     mutationFn: (v: { guestId: string; reminded: boolean }) =>
       adminApi.rsvps.markReminded(v.guestId, eventId, v.reminded),
+    meta: { toast: "Status pengingat diperbarui" },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["rsvp"] }),
   });
 

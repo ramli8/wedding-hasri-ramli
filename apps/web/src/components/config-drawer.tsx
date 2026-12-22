@@ -55,7 +55,7 @@ export function ConfigDrawer() {
       <SheetContent className="flex flex-col">
         <SheetHeader className="pb-0 text-start">
           <SheetTitle>Pengaturan Tampilan</SheetTitle>
-          <SheetDescription>Atur tampilan dan tata letak sesuai selera Anda.</SheetDescription>
+          <SheetDescription className="sr-only">Tampilan dan tata letak panel admin.</SheetDescription>
         </SheetHeader>
         <div className="space-y-6 overflow-y-auto px-4">
           <ThemeConfig />
@@ -204,7 +204,7 @@ function ThemeConfig() {
         ))}
       </Radio>
       <div id="theme-description" className="sr-only">
-        Choose between system preference, light mode, or dark mode
+        Pilih ikut sistem, terang, atau gelap
       </div>
     </div>
   );
@@ -248,7 +248,7 @@ function SidebarConfig() {
         ))}
       </Radio>
       <div id="sidebar-description" className="sr-only">
-        Choose between inset, floating, or standard sidebar layout
+        Pilih bentuk sidebar: menyatu, mengambang, atau standar
       </div>
     </div>
   );
@@ -306,7 +306,7 @@ function LayoutConfig() {
         ))}
       </Radio>
       <div id="layout-description" className="sr-only">
-        Choose between default expanded, compact icon-only, or full layout mode
+        Pilih tata letak: standar, ringkas (ikon saja), atau penuh
       </div>
     </div>
   );
@@ -345,7 +345,7 @@ function DirConfig() {
         ))}
       </Radio>
       <div id="direction-description" className="sr-only">
-        Choose between left-to-right or right-to-left site direction
+        Pilih arah halaman: kiri ke kanan atau kanan ke kiri
       </div>
     </div>
   );

@@ -7,8 +7,17 @@ import type {
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.js";
-import { events, guestbook, guestEvents, guestGroups, guests, rsvps } from "../db/schema.js";
+import {
+  events,
+  guestbook,
+  guestEvents,
+  guestGroups,
+  guests,
+  invitationOpens,
+  rsvps,
+} from "../db/schema.js";
 import { AppError } from "../http/errors.js";
+import { invitationSent } from "./invitation-opens.js";
 import { saveRsvp } from "./public.js";
 
 // --- RSVP ---------------------------------------------------------------------------------------
@@ -55,6 +64,8 @@ export async function listRsvps(db: Db, eventId?: string): Promise<RsvpListRespo
       code: guests.code,
       phone: guests.phone,
       remindedAt: guestEvents.remindedAt,
+      sent: invitationSent,
+      openedAt: invitationOpens.lastAt,
       status: rsvps.status,
       pax: rsvps.pax,
       submittedAt: rsvps.submittedAt,
@@ -63,6 +74,7 @@ export async function listRsvps(db: Db, eventId?: string): Promise<RsvpListRespo
     .innerJoin(guests, and(eq(guests.id, guestEvents.guestId), isNull(guests.deletedAt)))
     .leftJoin(guestGroups, eq(guestGroups.id, guests.groupId))
     .leftJoin(rsvps, and(eq(rsvps.guestId, guests.id), eq(rsvps.eventId, event.id)))
+    .leftJoin(invitationOpens, eq(invitationOpens.guestId, guests.id))
     .where(eq(guestEvents.eventId, event.id))
     .orderBy(asc(guests.displayName), asc(guests.id));
 
@@ -91,6 +103,8 @@ export async function listRsvps(db: Db, eventId?: string): Promise<RsvpListRespo
       phone: row.phone,
       groupId: row.groupId,
       remindedAt: row.remindedAt?.toISOString() ?? null,
+      sent: row.sent,
+      openedAt: row.openedAt?.toISOString() ?? null,
     })),
   };
 }

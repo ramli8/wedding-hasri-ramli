@@ -13,6 +13,13 @@ export const homeResponseSchema = z.object({
     /** Tamu yang belum pernah ditandai dikirimi undangan ke acara mana pun. */
     neverSent: z.number(),
   }),
+  /** Tamu yang undangannya sudah ditandai terkirim: berapa yang sudah membuka tautannya. */
+  invitations: z.object({
+    sent: z.number(),
+    opened: z.number(),
+    /** Belum dibuka lebih dari UNOPENED_LATE_DAYS hari sejak kiriman terakhir. */
+    late: z.number(),
+  }),
   /**
    * Rekap per pihak (ikut pihak kelompok): tamu aktif, RSVP hadir di acara RSVP, dan yang sudah
    * check-in di acara check-in. Hanya pihak yang punya kelompok.

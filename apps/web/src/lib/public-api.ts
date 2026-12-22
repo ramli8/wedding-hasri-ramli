@@ -19,7 +19,7 @@ import {
   type WishClaimRequest,
   wishClaimResponseSchema,
 } from "@wedding/shared";
-import { request, withBody } from "./api.js";
+import { okSchema, request, withBody } from "./api.js";
 
 const base = "/v1/public";
 
@@ -68,6 +68,9 @@ export const publicApi = {
     form.append("audio", audio, `pesan.${ext}`);
     return request(`${base}/voice`, voiceUploadResponseSchema, { method: "POST", body: form });
   },
+  /** Sampul undangan dibuka; `keepalive` agar tetap terkirim walau halaman langsung ditutup. */
+  opened: (code: string) =>
+    request(`${base}/opened`, okSchema, { ...withBody("POST", { code }), keepalive: true }),
   rsvp: (input: RsvpRequest) =>
     request(`${base}/rsvp`, rsvpResponseSchema, withBody("POST", input)),
 };

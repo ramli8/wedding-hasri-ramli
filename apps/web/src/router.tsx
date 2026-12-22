@@ -119,13 +119,23 @@ const guestsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/tamu",
   // ?acara=<id> dan ?kelompok=<id> membuka daftar tamu yang sudah disaring (dari kartu Acara /
-  // halaman Kelompok); ?kirim=antre membuka antrean kirim undangan (dari Beranda).
+  // halaman Kelompok); ?kirim=antre membuka antrean kirim undangan dan ?saring=belum-dibuka(-lama)
+  // menyaring undangan yang belum dibuka (keduanya dari Beranda).
   validateSearch: (
     search: Record<string, unknown>,
-  ): { acara?: string; kelompok?: string; kirim?: "antre" } => ({
+  ): {
+    acara?: string;
+    kelompok?: string;
+    kirim?: "antre";
+    saring?: "belum-dibuka" | "belum-dibuka-lama";
+  } => ({
     acara: typeof search.acara === "string" && search.acara ? search.acara : undefined,
     kelompok: typeof search.kelompok === "string" && search.kelompok ? search.kelompok : undefined,
     kirim: search.kirim === "antre" ? "antre" : undefined,
+    saring:
+      search.saring === "belum-dibuka" || search.saring === "belum-dibuka-lama"
+        ? search.saring
+        : undefined,
   }),
   component: GuestsPage,
 });

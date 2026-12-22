@@ -1,7 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef, PaginationState, Table } from "@tanstack/react-table";
-import { GROUP_SIDES, type Group, type GroupSide, type Guest } from "@wedding/shared";
+import {
+  GROUP_SIDES,
+  type Group,
+  type GroupSide,
+  type Guest,
+  UNOPENED_LATE_DAYS,
+} from "@wedding/shared";
 import {
   Check,
   Download,
@@ -33,6 +39,7 @@ import { Field } from "@/components/kit/field";
 import { EmptyState, FormFooter } from "@/components/kit/invitation-kit";
 import { Select } from "@/components/kit/select";
 import { toast } from "@/components/kit/toast";
+import { OpenedNote } from "@/components/opened-note";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -67,6 +74,8 @@ function useDebounced<T>(value: T, ms: number) {
 }
 
 const EXTRA_OPTIONS = [
+  { label: "Terkirim, belum dibuka", value: "belum-dibuka" },
+  { label: `Belum dibuka > ${UNOPENED_LATE_DAYS} hari`, value: "belum-dibuka-lama" },
   { label: "Punya Instagram", value: "instagram" },
   { label: "Belum ada kontak", value: "tanpa-kontak" },
   { label: "Rombongan", value: "rombongan" },
@@ -81,8 +90,9 @@ export function GuestsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   // Parameter URL (divalidasi di router.tsx): ?acara=<id> (dari kartu Acara), ?kelompok=<id>
-  // (dari halaman Kelompok), ?kirim=antre (dari Beranda: buka antrean kirim undangan).
-  const { acara, kelompok, kirim } = useSearch({ from: "/app/admin/tamu" });
+  // (dari halaman Kelompok), ?kirim=antre (dari Beranda: buka antrean kirim undangan),
+  // ?saring=<pilihan Lainnya> (dari Beranda: undangan yang belum dibuka).
+  const { acara, kelompok, kirim, saring } = useSearch({ from: "/app/admin/tamu" });
   const urlGroup = kelompok ?? "";
   const [groupId, setGroupId] = useState(urlGroup);
   const [eventId, setEventId] = useState(acara ?? "");
@@ -107,7 +117,10 @@ export function GuestsPage() {
   const [bulk, setBulk] = useState<Bulk>(null);
   const [sent, setSent] = useState<"" | "sent" | "unsent">("");
   const [side, setSide] = useState<"" | GroupSide>("");
-  const [extras, setExtras] = useState<string[]>([]);
+  const [extras, setExtras] = useState<string[]>(saring ? [saring] : []);
+  useEffect(() => {
+    if (saring) setExtras([saring]);
+  }, [saring]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 
   const onlyInstagram = extras.includes("instagram");
@@ -115,6 +128,11 @@ export function GuestsPage() {
   const noContact = extras.includes("tanpa-kontak");
   const balasKondangan = extras.includes("balas-kondangan");
   const trash = extras.includes("sampah");
+  const unopened = extras.includes("belum-dibuka-lama")
+    ? ("late" as const)
+    : extras.includes("belum-dibuka")
+      ? ("all" as const)
+      : undefined;
 
   const q = useDebounced(search.trim(), 300);
   const query = {
@@ -123,6 +141,7 @@ export function GuestsPage() {
     side: side || undefined,
     eventId,
     sent: eventId && sent ? sent : undefined,
+    unopened,
     onlyInstagram,
     rombongan: onlyRombongan,
     noContact,
@@ -249,18 +268,24 @@ export function GuestsPage() {
       id: "undangan",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Undangan" />,
       cell: ({ row }) => (
-        <div className="flex flex-wrap gap-1">
-          {row.original.events.length === 0 && <span className="text-muted-foreground">—</span>}
-          {row.original.events.map((invitation) => (
-            <Badge
-              key={invitation.eventId}
-              variant={invitation.sentAt ? "secondary" : "outline"}
-              title={invitation.sentAt ? "Undangan sudah dikirim" : "Undangan belum dikirim"}
-            >
-              {invitation.sentAt && <Check aria-hidden />}
-              {eventName(invitation.eventId)}
-            </Badge>
-          ))}
+        <div className="grid gap-1 max-md:justify-items-end">
+          <div className="flex flex-wrap gap-1 max-md:justify-end">
+            {row.original.events.length === 0 && <span className="text-muted-foreground">—</span>}
+            {row.original.events.map((invitation) => (
+              <Badge
+                key={invitation.eventId}
+                variant={invitation.sentAt ? "secondary" : "outline"}
+                title={invitation.sentAt ? "Undangan sudah dikirim" : "Undangan belum dikirim"}
+              >
+                {invitation.sentAt && <Check aria-hidden />}
+                {eventName(invitation.eventId)}
+              </Badge>
+            ))}
+          </div>
+          <OpenedNote
+            sent={row.original.events.some((e) => e.sentAt)}
+            openedAt={row.original.openedAt}
+          />
         </div>
       ),
       enableSorting: false,

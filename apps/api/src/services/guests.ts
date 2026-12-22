@@ -27,10 +27,11 @@ import {
 } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { isUniqueViolation } from "../db/errors.js";
-import { guestEvents, guestGroups, guests } from "../db/schema.js";
+import { guestEvents, guestGroups, guests, invitationOpens } from "../db/schema.js";
 import { generateCode } from "../domain/guest-code.js";
 import { AppError } from "../http/errors.js";
 import { type Executor, lockGuestRev } from "./checkin-log.js";
+import { unopened } from "./invitation-opens.js";
 
 type GuestRow = typeof guests.$inferSelect;
 type GuestEventRow = typeof guestEvents.$inferSelect;
@@ -42,7 +43,11 @@ export const guestTouch = () => ({
   rev: sql<number>`nextval('guest_rev_seq')`,
 });
 
-export function toGuest(row: GuestRow, invitations: GuestEventRow[]): Guest {
+export function toGuest(
+  row: GuestRow,
+  invitations: GuestEventRow[],
+  opens: (typeof invitationOpens.$inferSelect)[],
+): Guest {
   return {
     id: row.id,
     code: row.code,
@@ -62,6 +67,7 @@ export function toGuest(row: GuestRow, invitations: GuestEventRow[]): Guest {
         sentAt: e.sentAt?.toISOString() ?? null,
         sentVia: (e.sentVia as SentVia | null) ?? null,
       })),
+    openedAt: opens.find((o) => o.guestId === row.id)?.lastAt.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     deletedAt: row.deletedAt?.toISOString() ?? null,
   };
@@ -83,6 +89,7 @@ export async function listGuests(db: Db, params: GuestListParams): Promise<Guest
             .where(eq(guestGroups.side, params.side)),
         )
       : undefined,
+    params.unopened ? unopened(params.unopened) : undefined,
     params.onlyInstagram ? and(isNull(guests.phone), isNotNull(guests.instagram)) : undefined,
     params.rombongan ? eq(guests.isRombongan, true) : undefined,
     params.noContact ? and(isNull(guests.phone), isNull(guests.instagram)) : undefined,
@@ -121,20 +128,16 @@ export async function listGuests(db: Db, params: GuestListParams): Promise<Guest
     .limit(params.pageSize)
     .offset((params.page - 1) * params.pageSize);
 
+  const ids = rows.map((r) => r.id);
   const invitations = rows.length
-    ? await db
-        .select()
-        .from(guestEvents)
-        .where(
-          inArray(
-            guestEvents.guestId,
-            rows.map((r) => r.id),
-          ),
-        )
+    ? await db.select().from(guestEvents).where(inArray(guestEvents.guestId, ids))
+    : [];
+  const opens = rows.length
+    ? await db.select().from(invitationOpens).where(inArray(invitationOpens.guestId, ids))
     : [];
 
   return {
-    items: rows.map((row) => toGuest(row, invitations)),
+    items: rows.map((row) => toGuest(row, invitations, opens)),
     total: totalRow?.total ?? 0,
     page: params.page,
     pageSize: params.pageSize,
@@ -145,7 +148,8 @@ export async function getGuest(db: Db, id: string): Promise<Guest> {
   const [row] = await db.select().from(guests).where(eq(guests.id, id)).limit(1);
   if (!row) throw new AppError(404, "NOT_FOUND", "Tamu tidak ditemukan");
   const invitations = await db.select().from(guestEvents).where(eq(guestEvents.guestId, id));
-  return toGuest(row, invitations);
+  const opens = await db.select().from(invitationOpens).where(eq(invitationOpens.guestId, id));
+  return toGuest(row, invitations, opens);
 }
 
 async function assertReferencesExist(db: Db, input: GuestData) {

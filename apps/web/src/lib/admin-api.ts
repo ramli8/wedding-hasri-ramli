@@ -129,6 +129,7 @@ export type GuestQuery = {
   side?: string;
   eventId?: string;
   sent?: "sent" | "unsent";
+  unopened?: "all" | "late";
   onlyInstagram?: boolean;
   noContact?: boolean;
   balasKondangan?: boolean;

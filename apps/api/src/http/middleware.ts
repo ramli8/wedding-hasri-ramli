@@ -103,16 +103,22 @@ export const originCheck =
     await next();
   };
 
+/** Sesi admin dari cookie (cookie ikut diperpanjang bila sesinya diperpanjang), atau null. */
+export async function adminSession(c: Context, { db, config }: Pick<AppDeps, "db" | "config">) {
+  const token = readSessionToken(c, config);
+  const session = token ? await resolveSession(db, token) : null;
+  if (token && session?.renewed) setSessionCookie(c, config, token, session.expiresAt);
+  return session;
+}
+
 export const requireAdmin =
   ({ db, config }: Pick<AppDeps, "db" | "config">): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
-    const token = readSessionToken(c, config);
-    const session = token ? await resolveSession(db, token) : null;
-    if (!token || !session) {
+    const session = await adminSession(c, { db, config });
+    if (!session) {
       clearSessionCookie(c, config);
       throw new AppError(401, "UNAUTHENTICATED", "Silakan masuk terlebih dahulu");
     }
-    if (session.renewed) setSessionCookie(c, config, token, session.expiresAt);
     c.set("admin", session.admin);
     c.set("sessionId", session.sessionId);
     await next();

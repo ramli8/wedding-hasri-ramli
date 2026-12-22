@@ -66,6 +66,9 @@ export const guestEventSchema = z.object({
   sentVia: sentViaSchema.nullable(),
 });
 
+/** Undangan yang terkirim lebih lama dari ini tetapi belum dibuka perlu ditindaklanjuti. */
+export const UNOPENED_LATE_DAYS = 3;
+
 export const guestSchema = z.object({
   id: z.uuid(),
   code: z.string().nullable(),
@@ -79,6 +82,8 @@ export const guestSchema = z.object({
   usherNote: z.string().nullable(),
   source: z.enum(["admin", "import", "walkin"]),
   events: z.array(guestEventSchema),
+  /** Terakhir kali tautan undangannya dibuka; null = belum pernah. */
+  openedAt: z.string().nullable(),
   createdAt: z.string(),
   deletedAt: z.string().nullable(),
 });
@@ -93,6 +98,11 @@ export const guestListQuerySchema = z.object({
   eventId: z.uuid().optional(),
   /** Dengan `eventId`: filter berdasarkan status kirim di acara itu. */
   sent: z.enum(["sent", "unsent"]).optional(),
+  /**
+   * Undangan sudah ditandai terkirim (acara mana pun) tetapi belum dibuka. `late`: kiriman
+   * terakhirnya sudah lebih dari UNOPENED_LATE_DAYS hari.
+   */
+  unopened: z.enum(["all", "late"]).optional(),
   /** Tamu tanpa nomor HP (hanya Instagram). */
   onlyInstagram: z.stringbool().optional(),
   /** Hanya tamu yang ditandai rombongan. */

@@ -58,6 +58,9 @@ export const ticketResponseSchema = z.object({
 });
 export type TicketResponse = z.infer<typeof ticketResponseSchema>;
 
+/** Tamu membuka sampul undangannya; dicatat sebagai "undangan dibuka". */
+export const openedRequestSchema = z.object({ code: guestCodeSchema });
+
 export const rsvpRequestSchema = z.object({
   code: guestCodeSchema,
   eventId: z.uuid(),
@@ -95,6 +98,10 @@ export const rsvpRowSchema = z.object({
   groupId: z.uuid().nullable(),
   /** Kapan pengingat RSVP terakhir ditandai terkirim. */
   remindedAt: z.string().nullable(),
+  /** Undangannya sudah ditandai terkirim (acara mana pun: tautannya satu per tamu). */
+  sent: z.boolean(),
+  /** Terakhir kali tautan undangannya dibuka; null = belum pernah. */
+  openedAt: z.string().nullable(),
 });
 export type RsvpRow = z.infer<typeof rsvpRowSchema>;
 

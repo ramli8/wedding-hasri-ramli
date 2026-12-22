@@ -3,6 +3,7 @@ import {
   guestbookListResponseSchema,
   guestbookPostRequestSchema,
   guestCodeSchema,
+  openedRequestSchema,
   rsvpRequestSchema,
   type SiteInfo,
   VOICE_MAX_BYTES,
@@ -15,9 +16,10 @@ import { z } from "zod";
 import { FailureLimiter } from "../auth/rate-limit.js";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { AppError } from "../http/errors.js";
-import { clientIp } from "../http/middleware.js";
+import { adminSession, clientIp } from "../http/middleware.js";
 import { validate } from "../http/validate.js";
 import { getGuestPhoto } from "../services/booth.js";
+import { recordOpen } from "../services/invitation-opens.js";
 import { createInvitationCache, getGifts, type InvitationCache } from "../services/layout.js";
 import {
   findGuestByCode,
@@ -101,6 +103,13 @@ export function publicRoutes(
         await knownCode(clientIp(c, config.trustProxy), code);
         c.header("cache-control", "no-store");
         return c.json(await getTicket(db, code));
+      })
+      // Dikirim halaman undangan saat sampulnya dibuka, jadi bot pratinjau tautan tidak terhitung.
+      // Mempelai yang memeriksa tautan tamu selagi masuk sebagai admin juga tidak dihitung.
+      .post("/opened", validate("json", openedRequestSchema), async (c) => {
+        const guest = await knownCode(clientIp(c, config.trustProxy), c.req.valid("json").code);
+        if (!(await adminSession(c, { db, config }))) await recordOpen(db, guest.id);
+        return c.json({ ok: true });
       })
       .post("/rsvp", validate("json", rsvpRequestSchema), async (c) => {
         const input = c.req.valid("json");

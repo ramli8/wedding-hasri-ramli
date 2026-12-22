@@ -7,6 +7,7 @@ import { listBuwuh } from "./buwuh.js";
 import { buildDashboard } from "./checkin-admin.js";
 import { listRsvps } from "./engage.js";
 import { getCouple } from "./invitation.js";
+import { openSummary } from "./invitation-opens.js";
 import { receivedGiftSummary } from "./received-gifts.js";
 import { getOverview } from "./vendors.js";
 
@@ -90,6 +91,7 @@ export async function getHome(db: Db): Promise<HomeResponse> {
   return {
     eventDate: first?.at?.toISOString() ?? null,
     guests: { total: total?.n ?? 0, neverSent: neverSent?.n ?? 0 },
+    invitations: await openSummary(db),
     sides,
     rsvp: rsvp
       ? {

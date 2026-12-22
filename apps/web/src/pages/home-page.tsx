@@ -69,6 +69,13 @@ export function buildTasks(home: HomeResponse, now = Date.now()): Task[] {
       to: "/admin/tamu",
       search: { kirim: "antre" },
     },
+    !eventPassed &&
+      home.invitations.late > 0 && {
+        key: "unopened",
+        text: `${home.invitations.late} tamu belum membuka undangan`,
+        to: "/admin/tamu",
+        search: { saring: "belum-dibuka-lama" },
+      },
     // Setelah ditutup tamu tidak bisa menjawab lagi, jadi tidak ada yang perlu ditagih.
     home.rsvp !== null &&
       home.rsvp.belum > 0 &&
@@ -117,18 +124,22 @@ function Metric({
   value,
   note,
   to,
+  search,
   progress,
 }: {
   label: string;
   value: string;
   note?: string;
   to: string;
+  /** Parameter URL tambahan, sama seperti di daftar tugas. */
+  search?: Record<string, string>;
   /** 0–1: bilah kemajuan di bawah angka (mis. check-in, pembayaran vendor). */
   progress?: number;
 }) {
   return (
     <Link
       to={to}
+      search={search}
       className="group -mx-3 flex flex-col gap-1 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent/60"
     >
       <span className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -230,6 +241,16 @@ function GuestsSection({ data }: { data: HomeResponse }) {
         progress={ratio(data.guests.total - data.guests.neverSent, data.guests.total)}
         to="/admin/tamu"
       />
+      {data.invitations.sent > 0 && (
+        <Metric
+          label="Undangan dibuka"
+          value={`${data.invitations.opened} / ${data.invitations.sent}`}
+          note={`${data.invitations.sent - data.invitations.opened} belum dibuka`}
+          progress={ratio(data.invitations.opened, data.invitations.sent)}
+          to="/admin/tamu"
+          search={{ saring: "belum-dibuka" }}
+        />
+      )}
       <SidesBreakdown sides={data.sides} />
       {data.rsvp ? (
         <Metric

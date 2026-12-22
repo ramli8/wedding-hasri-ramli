@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import type { SectionKey } from "@wedding/shared";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { publicApi } from "../../lib/public-api.js";
 import { Sampul } from "./kanvas/sampul.js";
 import {
   Acara,
@@ -71,6 +72,16 @@ function Isi({ mempelai }: { mempelai: boolean }) {
   useEffect(() => {
     document.title = mempelai ? "Mode mempelai · Undangan" : `${d.names} · Undangan`;
   }, [mempelai, d.names]);
+
+  // Kabari server sekali bahwa undangan tamu ini dibuka. Menunggu tiketnya termuat supaya kode
+  // salah tidak ikut dikirim; gagal terkirim tidak mengganggu tamu.
+  const known = !!ticket.data;
+  const reported = useRef(false);
+  useEffect(() => {
+    if (gate !== "gone" || !known || reported.current) return;
+    reported.current = true;
+    publicApi.opened(upper).catch(() => {});
+  }, [gate, known, upper]);
 
   // Sampul menahan gulir sampai dibuka.
   useEffect(() => {

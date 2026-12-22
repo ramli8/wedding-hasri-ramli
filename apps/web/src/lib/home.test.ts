@@ -6,6 +6,7 @@ import { rsvpDeadlineText } from "../pages/rsvp-page.js";
 const base: HomeResponse = {
   eventDate: "2027-05-21T03:00:00.000Z",
   guests: { total: 10, neverSent: 0 },
+  invitations: { sent: 0, opened: 0, late: 0 },
   sides: [],
   rsvp: null,
   checkin: null,
@@ -90,6 +91,21 @@ describe("buildTasks", () => {
     expect(text("2027-05-21T05:00:00Z")).toEqual(["Hari terakhir RSVP, 7 tamu belum menjawab"]);
     expect(text("2027-05-21T17:00:00Z")).toEqual([]);
     expect(text("2027-05-21T17:00:00Z", null)).toEqual(["7 tamu belum menjawab RSVP"]);
+  });
+
+  it("undangan lama belum dibuka: tersaring di daftar tamu, hilang setelah acara", () => {
+    const home = { ...base, invitations: { sent: 400, opened: 310, late: 35 } };
+    expect(buildTasks(home, Date.parse("2027-05-01T00:00:00Z"))).toEqual([
+      {
+        key: "unopened",
+        text: "35 tamu belum membuka undangan",
+        to: "/admin/tamu",
+        search: { saring: "belum-dibuka-lama" },
+      },
+    ]);
+    expect(buildTasks(home, Date.parse("2027-05-25T00:00:00Z"))).toEqual([]);
+    const recent = { ...base, invitations: { sent: 400, opened: 310, late: 0 } };
+    expect(buildTasks(recent, Date.parse("2027-05-01T00:00:00Z"))).toEqual([]);
   });
 
   it("ucapan terima kasih hanya muncul setelah acara berlalu", () => {

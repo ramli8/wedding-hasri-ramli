@@ -247,6 +247,10 @@ async function invitedGuest(ctx, guest, ip) {
   await call("GET guestbook", ip, "/api/v1/public/guestbook");
   await call("GET claims", ip, `/api/v1/public/claims/${guest.code}`);
   await call("GET /media thumb", ip, `/media/${ctx.media.id}/thumb.webp`);
+  await call("POST opened", ip, "/api/v1/public/opened", {
+    method: "POST",
+    body: { code: guest.code },
+  });
   await sleep(500 + Math.random() * 2000); // membaca halaman
   await call("POST rsvp", ip, "/api/v1/public/rsvp", {
     method: "POST",

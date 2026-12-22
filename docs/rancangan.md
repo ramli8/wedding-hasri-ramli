@@ -752,6 +752,22 @@ undangan menampilkan jawaban terakhir tanpa pilihan (tiket QR tetap tampil), sed
 bisa **Catat jawaban**. Halaman RSVP menampilkan tanggal tutup dan menyembunyikan Kirim pengingat
 setelah lewat; Beranda menyebut sisa hari mulai 14 hari sebelumnya.
 
+### Tanda undangan dibuka (22 Des 2026)
+
+- **Kapan dicatat:** halaman undangan mengirim `POST /public/opened` (kode di badan permintaan)
+  setelah tamu membuka sampul. Bot pratinjau tautan tidak menjalankan halaman, jadi tidak terhitung.
+  Permintaan dengan sesi admin yang masih berlaku juga tidak dicatat, supaya mempelai bisa memeriksa
+  tautan tamu.
+- **Tabel `invitation_opens`** (migrasi 0060): `guest_id`, `first_at`, `last_at`; satu baris per tamu
+  karena tautannya satu, ditulis paling sering semenit sekali, tanpa IP dan jenis HP. Sengaja di luar
+  tabel `guests`: `rev` dan sinkron scanner tidak tersentuh.
+- **Admin:** daftar Tamu dan RSVP (yang belum menjawab) menulis "Dibuka …" atau "Belum dibuka"
+  (kosong bila belum pernah dikirim). Saring Lainnya punya "Terkirim, belum dibuka" dan "Belum
+  dibuka > 3 hari" (`unopened=all|late`), dihitung dari kiriman **terakhir** sehingga mengirim ulang
+  memberi waktu 3 hari lagi. Beranda menampilkan "Undangan dibuka x / y" dan tugas untuk yang lama
+  belum dibuka; keduanya membuka daftar Tamu yang sudah tersaring.
+- "Dibuka" berarti tautannya pernah dibuka, belum tentu oleh tamunya sendiri.
+
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 
 - Desain dan format undangan (ide game 2D; sebaiknya "mode jelajah" opsional yang dimuat belakangan agar sinyal lemah tetap lancar).

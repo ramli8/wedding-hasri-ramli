@@ -22,6 +22,7 @@ import { Button, buttonVariants } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FormFooter } from "@/components/kit/invitation-kit";
+import { OpenedNote } from "@/components/opened-note";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -120,9 +121,9 @@ const baseColumns: ColumnDef<RsvpRow, unknown>[] = [
     accessorFn: (row) => row.status ?? "belum",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     cell: ({ row }) => {
-      const { status, remindedAt } = row.original;
+      const { status, remindedAt, sent, openedAt } = row.original;
       return (
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-col items-start gap-1 max-md:items-end">
           <Badge variant="outline" className={STATUS_TONE[status ?? "belum"].badge}>
             {status ? RSVP_LABEL[status] : "Belum menjawab"}
           </Badge>
@@ -132,6 +133,7 @@ const baseColumns: ColumnDef<RsvpRow, unknown>[] = [
               Diingatkan {formatDateTime(remindedAt)}
             </span>
           )}
+          {!status && <OpenedNote sent={sent} openedAt={openedAt} />}
         </div>
       );
     },

@@ -851,6 +851,16 @@ export const voiceMessages = pgTable(
   ],
 );
 
+// Tamu yang pernah membuka tautan undangannya (sampul dibuka). Tidak ada baris = belum pernah.
+// Sengaja terpisah dari `guests` agar tidak menyentuh `rev` dan sinkron scanner.
+export const invitationOpens = pgTable("invitation_opens", {
+  guestId: uuid()
+    .primaryKey()
+    .references(() => guests.id, { onDelete: "cascade" }),
+  firstAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  lastAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
 // Moodboard untuk vendor (satu baris): token tautan /moodboard/<token>, konsep, foto sampul.
 export const moodboardConfig = pgTable(
   "moodboard_config",

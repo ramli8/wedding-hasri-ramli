@@ -510,7 +510,7 @@ Selisih antara rancangan di atas dan yang benar-benar dibangun di fase 1:
 
 **Halaman tamu `/u/KODE`** (tanpa login): tiket QR yang digambar di perangkat (hanya bila ada acara `checkin_enabled` yang diundang), kartu per acara yang diundang (tanggal, jam sesi kelompok atau jam acara, tempat, peta), kartu RSVP untuk acara `has_rsvp`, Tiket terakhir disimpan di `localStorage` per kode, jadi QR tetap terbuka saat sinyal hilang. Gaya halaman memakai token desain admin; desain undangan menyusul di fase 5.
 
-**RSVP:** jawaban boleh diubah kapan saja (upsert). Jumlah orang hanya ditanyakan untuk tamu **rombongan** yang menjawab hadir; tamu biasa selalu 1 dan "tidak hadir" selalu 0. Hanya tamu yang diundang ke acara itu yang bisa menjawab, dan hanya acara dengan `has_rsvp`.
+**RSVP:** jawaban boleh diubah sampai hari acara (upsert; lihat "Batas RSVP" di bawah). Jumlah orang hanya ditanyakan untuk tamu **rombongan** yang menjawab hadir; tamu biasa selalu 1 dan "tidak hadir" selalu 0. Hanya tamu yang diundang ke acara itu yang bisa menjawab, dan hanya acara dengan `has_rsvp`.
 
 **Ucapan dipindah ke fase 5** (keputusan: buku ucapan yang bisa dibaca tamu lain lebih cocok menjadi bagian undangan). Di fase 4 hanya **API dan tabelnya** yang ada; tampilan tamu dan menu admin dikerjakan sebagai slice pertama fase 5 (lihat di bawah). Aturan yang sudah dipasang: ucapan hanya bisa dikirim dari tautan pribadi (kode tamu wajib), nama bawaan = nama undangan (boleh diganti), daftar publik hanya memuat yang tidak disembunyikan dan terbaru dulu. Admin mempelai bisa **membalas** (balasan tampil di bawah ucapan), menyembunyikan, dan menghapus.
 
@@ -741,6 +741,16 @@ salin pesan. Penanda baru `guests.is_balas_kondangan` (kita pernah datang ke per
 Jawa "balen"), sakelar di formulir tamu, lencana di daftar, dan saring `balasKondangan`; tidak
 dikirim ke scanner. Pilihan kelompok di formulir tamu kini bisa dicari (`components/kit/combobox.tsx`,
 Popover + Command, cocok pada nama kelompok atau nama pihak).
+
+### Batas RSVP (22 Des 2026)
+
+Tamu bisa menjawab dan mengubah RSVP sampai hari acara berakhir (23.59 WIB); besoknya ditutup.
+Batasnya **dihitung dari tanggal acara** (`isRsvpClosed` di `packages/shared/src/rsvp.ts`, dipakai
+server dan web), jadi tidak ada kolom atau isian baru dan ikut pindah bila tanggal acara diubah.
+Acara tanpa tanggal tidak pernah ditutup. Setelah ditutup `POST /public/rsvp` menjawab 409, halaman
+undangan menampilkan jawaban terakhir tanpa pilihan (tiket QR tetap tampil), sedangkan admin tetap
+bisa **Catat jawaban**. Halaman RSVP menampilkan tanggal tutup dan menyembunyikan Kirim pengingat
+setelah lewat; Beranda menyebut sisa hari mulai 14 hari sebelumnya.
 
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 

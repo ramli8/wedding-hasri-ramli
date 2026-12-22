@@ -1028,6 +1028,17 @@
 .u-rv-closed {
   max-width: 520px;
 }
+/* RSVP ditutup: jawaban terakhir, bentuknya seperti pilihan tetapi tidak bisa diketuk */
+.u-rv1-final {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  padding: 18px 22px;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: var(--paper);
+  font: 400 26px / 1.2 var(--serif);
+}
 
 /* ================= kado ================= */
 

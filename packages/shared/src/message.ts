@@ -48,6 +48,14 @@ export function formatEventDate(iso: string | null): string {
   }).format(new Date(iso));
 }
 
+const WIB_OFFSET_MS = 7 * 3600_000;
+const wibDay = (ms: number) => Math.floor((ms + WIB_OFFSET_MS) / 86_400_000);
+
+/** Sisa hari menurut tanggal WIB: 0 = hari ini, negatif = sudah lewat. */
+export function daysUntil(iso: string, now = Date.now()): number {
+  return wibDay(Date.parse(iso)) - wibDay(now);
+}
+
 const clock = (iso: string) =>
   new Intl.DateTimeFormat("id-ID", {
     timeZone: TIME_ZONE,

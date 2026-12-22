@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_PAX } from "./checkin.js";
+import { daysUntil } from "./message.js";
 
 /** Kode tamu 6 karakter (tanpa I, O, 0, 1); huruf kecil dari URL diterima. */
 export const guestCodeSchema = z
@@ -17,6 +18,14 @@ export const RSVP_LABEL: Record<RsvpStatus, string> = {
   tidak_hadir: "Tidak hadir",
   ragu: "Belum pasti",
 };
+
+/**
+ * Tamu bisa menjawab dan mengubah RSVP sampai hari acara berakhir (WIB); besoknya ditutup dan hanya
+ * admin yang bisa mencatat. Acara tanpa tanggal tidak pernah ditutup.
+ */
+export function isRsvpClosed(eventStartsAt: string | null, now = Date.now()): boolean {
+  return eventStartsAt !== null && daysUntil(eventStartsAt, now) < 0;
+}
 
 // --- Tiket publik (/u/KODE) ---------------------------------------------------------------------
 
@@ -90,7 +99,7 @@ export const rsvpRowSchema = z.object({
 export type RsvpRow = z.infer<typeof rsvpRowSchema>;
 
 export const rsvpListResponseSchema = z.object({
-  event: z.object({ id: z.uuid(), name: z.string() }),
+  event: z.object({ id: z.uuid(), name: z.string(), startsAt: z.string().nullable() }),
   totals: z.object({
     invited: z.number(),
     hadir: z.number(),

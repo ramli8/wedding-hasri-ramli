@@ -94,6 +94,7 @@ export async function getHome(db: Db): Promise<HomeResponse> {
     rsvp: rsvp
       ? {
           eventName: rsvp.event.name,
+          startsAt: rsvp.event.startsAt,
           invited: rsvp.totals.invited,
           hadir: rsvp.totals.hadir,
           hadirPax: rsvp.totals.hadirPax,

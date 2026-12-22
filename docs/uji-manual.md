@@ -270,6 +270,11 @@ HP penjaga, dan photobooth. Bagian ini akan diisi setelah halaman tamu tersambun
   WhatsApp** pada satu tamu: WhatsApp terbuka dengan pesan itu, tamu ditandai "Diingatkan", dan
   pilihan **Sembunyikan yang sudah diingatkan** menyembunyikannya. Tutup dialog: di tabel, tamu itu
   bertuliskan "Diingatkan" beserta jamnya di bawah status.
+- [ ] **8.5** Menu **Acara**, ubah **Tanggal** Resepsi menjadi kemarin, lalu buka menu **RSVP** dan
+  undangan salah satu tamu (`/u/KODE/undangan`).
+  **Harusnya**: di RSVP tertulis "Sudah ditutup …" dan tombol **Kirim pengingat** hilang, tetapi
+  **Catat jawaban** tetap bisa. Di undangan, pilihan hadir hilang, yang tampil jawaban terakhir dan
+  "Konfirmasi kehadiran sudah ditutup"; tiket QR tetap ada. Kembalikan tanggalnya ke 21 Mei 2027.
 
 ## Bagian 9. HP penjaga pintu (scanner)
 

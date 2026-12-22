@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { formatEventDate, type HomeResponse } from "@wedding/shared";
+import { daysUntil, formatEventDate, type HomeResponse, isRsvpClosed } from "@wedding/shared";
 import {
   AlertTriangle,
   ArrowRight,
@@ -21,12 +21,14 @@ import { formatRupiah } from "../lib/format.js";
 import { useGuideSteps } from "../lib/guide.js";
 import { homeQuery, useSideLabels } from "../lib/queries.js";
 
-const WIB_OFFSET_MS = 7 * 3600_000;
-const wibDay = (ms: number) => Math.floor((ms + WIB_OFFSET_MS) / 86_400_000);
+/** Mulai sekian hari sebelum RSVP ditutup, Beranda menyebut sisa harinya. */
+const RSVP_CLOSING_DAYS = 14;
 
-/** Sisa hari menurut tanggal WIB: 0 = hari ini, negatif = sudah lewat. */
-export function daysUntil(iso: string, now = Date.now()) {
-  return wibDay(Date.parse(iso)) - wibDay(now);
+function rsvpTaskText({ belum, startsAt }: NonNullable<HomeResponse["rsvp"]>, now: number) {
+  const days = startsAt ? daysUntil(startsAt, now) : null;
+  if (days === null || days > RSVP_CLOSING_DAYS) return `${belum} tamu belum menjawab RSVP`;
+  const closing = days === 0 ? "Hari terakhir RSVP" : `RSVP ditutup ${days} hari lagi`;
+  return `${closing}, ${belum} tamu belum menjawab`;
 }
 
 type Task = {
@@ -67,11 +69,14 @@ export function buildTasks(home: HomeResponse, now = Date.now()): Task[] {
       to: "/admin/tamu",
       search: { kirim: "antre" },
     },
-    (home.rsvp?.belum ?? 0) > 0 && {
-      key: "rsvp",
-      text: `${home.rsvp?.belum} tamu belum menjawab RSVP`,
-      to: "/admin/rsvp",
-    },
+    // Setelah ditutup tamu tidak bisa menjawab lagi, jadi tidak ada yang perlu ditagih.
+    home.rsvp !== null &&
+      home.rsvp.belum > 0 &&
+      !isRsvpClosed(home.rsvp.startsAt, now) && {
+        key: "rsvp",
+        text: rsvpTaskText(home.rsvp, now),
+        to: "/admin/rsvp",
+      },
     home.vendors.summary.dueSoonCount > 0 && {
       key: "due-soon",
       text: `${home.vendors.summary.dueSoonCount} pembayaran vendor segera jatuh tempo`,

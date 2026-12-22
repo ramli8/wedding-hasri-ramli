@@ -1,7 +1,9 @@
 import {
+  formatEventDate,
   type GuestbookEntry,
   type GuestbookListResponse,
   type GuestbookPostRequest,
+  isRsvpClosed,
   MAX_PAX,
   type RsvpRequest,
   type RsvpStatus,
@@ -105,18 +107,19 @@ function rsvpPax(status: RsvpStatus, isRombongan: boolean, pax: number | undefin
 export async function submitRsvp(db: Db, input: RsvpRequest & { code: string }) {
   const guest = await findGuestByCode(db, input.code);
   if (!guest) throw notFound();
-  return saveRsvp(db, guest, input, "Anda tidak diundang ke acara ini");
+  return saveRsvp(db, guest, input, "tamu");
 }
 
 /**
  * Menyimpan jawaban RSVP seorang tamu aktif. Dipakai halaman tamu dan admin (yang mencatat
- * jawaban atas nama tamu), jadi aturan dan hasilnya sama persis.
+ * jawaban atas nama tamu) dengan aturan yang sama, kecuali batas waktu: setelah hari acara lewat
+ * hanya admin yang masih bisa mencatat.
  */
 export async function saveRsvp(
   db: Db,
   guest: { id: string; isRombongan: boolean },
   input: Pick<RsvpRequest, "eventId" | "status" | "pax">,
-  notInvitedMessage: string,
+  by: "tamu" | "admin",
 ) {
   const [row] = await db
     .select({ event: events })
@@ -124,9 +127,20 @@ export async function saveRsvp(
     .innerJoin(events, eq(events.id, guestEvents.eventId))
     .where(and(eq(guestEvents.guestId, guest.id), eq(guestEvents.eventId, input.eventId)))
     .limit(1);
-  if (!row) throw new AppError(400, "VALIDATION_ERROR", notInvitedMessage);
+  if (!row) {
+    const who = by === "admin" ? "Tamu" : "Anda";
+    throw new AppError(400, "VALIDATION_ERROR", `${who} tidak diundang ke acara ini`);
+  }
   if (!row.event.hasRsvp) {
     throw new AppError(400, "VALIDATION_ERROR", "Acara ini tidak memakai konfirmasi kehadiran");
+  }
+  const startsAt = row.event.startsAt?.toISOString() ?? null;
+  if (by === "tamu" && isRsvpClosed(startsAt)) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      `Konfirmasi kehadiran sudah ditutup ${formatEventDate(startsAt)}`,
+    );
   }
 
   const pax = rsvpPax(input.status, guest.isRombongan, input.pax);

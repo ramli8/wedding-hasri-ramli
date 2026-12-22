@@ -1,7 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MAX_PAX, RSVP_LABEL, RSVP_STATUSES, type RsvpRow, type RsvpStatus } from "@wedding/shared";
+import {
+  daysUntil,
+  formatEventDate,
+  isRsvpClosed,
+  MAX_PAX,
+  RSVP_LABEL,
+  RSVP_STATUSES,
+  type RsvpRow,
+  type RsvpStatus,
+} from "@wedding/shared";
 import { Bell, CalendarCheck, PencilLine } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { DataTableBulkActions } from "@/components/data-table/bulk-actions";
@@ -68,6 +77,15 @@ function Stat({
       </CardContent>
     </Card>
   );
+}
+
+/** Hari terakhir RSVP = tanggal acara. Null bila acaranya belum bertanggal (tidak pernah ditutup). */
+export function rsvpDeadlineText(startsAt: string | null, now = Date.now()): string | null {
+  if (!startsAt) return null;
+  const date = formatEventDate(startsAt);
+  if (isRsvpClosed(startsAt, now)) return `Sudah ditutup ${date}`;
+  const days = daysUntil(startsAt, now);
+  return `Ditutup ${date} (${days === 0 ? "hari ini terakhir" : `${days} hari lagi`})`;
 }
 
 const STATUS_OPTIONS = [
@@ -167,6 +185,9 @@ export function RsvpPage() {
     enabled: events.isSuccess && rsvpEvents.length > 0,
   });
   const totals = rsvp.data?.totals;
+  // Setelah ditutup, pengingat tidak berguna: tamu sudah tidak bisa menjawab.
+  const closed = rsvp.data ? isRsvpClosed(rsvp.data.event.startsAt) : false;
+  const deadline = rsvp.data ? rsvpDeadlineText(rsvp.data.event.startsAt) : null;
 
   return (
     <>
@@ -174,7 +195,7 @@ export function RsvpPage() {
         title="RSVP"
         description="Jawaban tamu dari halaman undangan mereka. Tamu bisa mengubah jawabannya sampai hari acara."
         actions={
-          rsvp.data && rsvp.data.totals.belum > 0 ? (
+          rsvp.data && rsvp.data.totals.belum > 0 && !closed ? (
             <Button onClick={() => setReminding(rsvp.data.items)}>
               Kirim pengingat
               <Bell aria-hidden />
@@ -235,6 +256,7 @@ export function RsvpPage() {
         <>
           <p className="text-sm text-muted-foreground">
             {rsvp.data.event.name} · {totals.invited} undangan
+            {deadline && ` · ${deadline}`}
           </p>
           <section aria-label="Ringkasan RSVP" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {(
@@ -257,20 +279,26 @@ export function RsvpPage() {
             searchKey="nama"
             emptyText="Tidak ada tamu yang cocok."
             filters={[{ columnId: "status", title: "Status", options: STATUS_OPTIONS }]}
-            bulkActions={(table) => (
-              <DataTableBulkActions table={table} entityName="tamu">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setReminding(table.getFilteredSelectedRowModel().rows.map((r) => r.original))
-                  }
-                >
-                  <Bell aria-hidden />
-                  Kirim pengingat
-                </Button>
-              </DataTableBulkActions>
-            )}
+            bulkActions={
+              closed
+                ? undefined
+                : (table) => (
+                    <DataTableBulkActions table={table} entityName="tamu">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setReminding(
+                            table.getFilteredSelectedRowModel().rows.map((r) => r.original),
+                          )
+                        }
+                      >
+                        <Bell aria-hidden />
+                        Kirim pengingat
+                      </Button>
+                    </DataTableBulkActions>
+                  )
+            }
           />
           <RecordDialog
             row={recording}

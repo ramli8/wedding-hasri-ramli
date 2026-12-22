@@ -28,6 +28,8 @@ export const homeResponseSchema = z.object({
   rsvp: z
     .object({
       eventName: z.string(),
+      /** Tanggal acara RSVP = hari terakhir tamu bisa menjawab. */
+      startsAt: z.string().nullable(),
       invited: z.number(),
       hadir: z.number(),
       hadirPax: z.number(),

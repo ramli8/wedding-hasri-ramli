@@ -199,6 +199,43 @@ describe("RSVP", () => {
     expect((await rsvp(budi.code, resepsi.id, { status: "hadir", pax: 0 })).status).toBe(400);
   });
 
+  it("terbuka sampai hari acara (WIB); besoknya tamu ditolak, admin tetap bisa mencatat", async () => {
+    const { budi, resepsi } = world;
+    // Tanggal WIB, `days` hari dari hari ini, disimpan 00.00 WIB seperti formulir Acara.
+    const moveEvent = async (days: number) => {
+      const day = new Date(Date.now() + 7 * 3600_000 + days * 86_400_000);
+      const startsAt = `${day.toISOString().slice(0, 10)}T00:00:00+07:00`;
+      const res = await api.put(`/events/${resepsi.id}`, {
+        name: "Resepsi",
+        startsAt,
+        checkinEnabled: true,
+        hasRsvp: true,
+      });
+      expect(res.status).toBe(200);
+    };
+
+    await moveEvent(0);
+    expect((await rsvp(budi.code, resepsi.id, { status: "hadir", pax: 4 })).status).toBe(200);
+
+    await moveEvent(-1);
+    const late = await rsvp(budi.code, resepsi.id, { status: "tidak_hadir" });
+    expect(late.status).toBe(409);
+    expect(JSON.stringify(await read(late))).toContain("Konfirmasi kehadiran sudah ditutup");
+    const ticket = await read<TicketResponse>(await pub.get(`/ticket/${budi.code}`));
+    expect(ticket.events.find((e) => e.id === resepsi.id)?.rsvp).toEqual({
+      status: "hadir",
+      pax: 4,
+    });
+
+    const byAdmin = await api.put("/rsvps", {
+      guestId: budi.id,
+      eventId: resepsi.id,
+      status: "hadir",
+      pax: 3,
+    });
+    expect(await read(byAdmin)).toEqual({ rsvp: { status: "hadir", pax: 3 } });
+  });
+
   it("membanjiri rute tamu dari satu IP dibatasi (429), rute admin tidak", async () => {
     const flooded = ctx.makeApp();
     for (let i = 0; i < PUBLIC_REQUESTS_PER_MINUTE; i++) {
@@ -361,7 +398,11 @@ describe("admin: RSVP", () => {
     const res = await api.get("/rsvps");
     expect(res.status).toBe(200);
     const body = await read<RsvpListResponse>(res);
-    expect(body.event).toEqual({ id: resepsi.id, name: "Resepsi" });
+    expect(body.event).toEqual({
+      id: resepsi.id,
+      name: "Resepsi",
+      startsAt: "2027-05-21T03:00:00.000Z",
+    });
     expect(body.totals).toEqual({
       invited: 4,
       hadir: 1,

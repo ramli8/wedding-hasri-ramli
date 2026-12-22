@@ -16,7 +16,7 @@ import { saveRsvp } from "./public.js";
 /** Acara RSVP yang diminta, atau yang pertama (menurut waktu mulai) bila tidak disebut. */
 async function rsvpEvent(db: Db, eventId?: string) {
   const [row] = await db
-    .select({ id: events.id, name: events.name })
+    .select({ id: events.id, name: events.name, startsAt: events.startsAt })
     .from(events)
     .where(and(eventId ? eq(events.id, eventId) : undefined, eq(events.hasRsvp, true)))
     .orderBy(asc(events.startsAt), asc(events.name))
@@ -28,10 +28,10 @@ async function rsvpEvent(db: Db, eventId?: string) {
       "Belum ada acara dengan RSVP aktif. Aktifkan 'Ada RSVP' di menu Acara.",
     );
   }
-  return row;
+  return { ...row, startsAt: row.startsAt?.toISOString() ?? null };
 }
 
-/** Admin mencatat jawaban RSVP atas nama tamu, dengan aturan yang sama seperti halaman tamu. */
+/** Admin mencatat jawaban RSVP atas nama tamu; tidak terikat batas waktu seperti halaman tamu. */
 export async function recordRsvp(db: Db, input: AdminRsvpRequest) {
   const [guest] = await db
     .select({ id: guests.id, isRombongan: guests.isRombongan })
@@ -39,7 +39,7 @@ export async function recordRsvp(db: Db, input: AdminRsvpRequest) {
     .where(and(eq(guests.id, input.guestId), isNull(guests.deletedAt)))
     .limit(1);
   if (!guest) throw new AppError(404, "NOT_FOUND", "Tamu tidak ditemukan");
-  return saveRsvp(db, guest, input, "Tamu tidak diundang ke acara ini");
+  return saveRsvp(db, guest, input, "admin");
 }
 
 export async function listRsvps(db: Db, eventId?: string): Promise<RsvpListResponse> {

@@ -1,5 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  formatEventDate,
+  isRsvpClosed,
   RSVP_LABEL,
   RSVP_STATUSES,
   type RsvpStatus,
@@ -17,6 +19,7 @@ import { Lbl, Qr, useCode } from "./kit.js";
 /**
  * RSVP opsi 1 (tiga pilihan + tiket) tersambung ke server. Tanpa tombol kirim: pilihan langsung
  * tersimpan. Tiket QR selalu tampil beserta cara menyimpannya (unduh gambar atau tangkapan layar).
+ * Jawaban bisa diubah sampai hari acara; besoknya pilihan diganti jawaban terakhir (baca saja).
  */
 
 const NOTE: Record<RsvpStatus, string> = {
@@ -125,8 +128,30 @@ function Answer({
     return () => clearTimeout(id);
   }, [v, pax, savedPax, mutate]);
 
+  const orang = (x: Saved) => (rombongan && x.status === "hadir" ? `, ${x.pax} orang` : "");
+  // Spasi tak terputus: tanggal tidak terbelah dua baris di HP.
+  const deadline = formatEventDate(event.startsAt).replaceAll(" ", "\u00a0");
+
+  if (isRsvpClosed(event.startsAt)) {
+    return (
+      <div className="u-rv1-form">
+        {saved && (
+          <p className="u-rv1-final">
+            <Lbl>Jawaban Anda</Lbl>
+            <span>
+              {RSVP_LABEL[saved.status]}
+              {orang(saved)}
+            </span>
+          </p>
+        )}
+        <p className="u-p">Konfirmasi kehadiran sudah ditutup {deadline}.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="u-rv1-form">
+      {deadline && <p className="u-p">Mohon dijawab paling lambat {deadline}.</p>}
       <div className="u-rv1-opts" role="radiogroup" aria-label={`Kehadiran di ${event.name}`}>
         {RSVP_STATUSES.map((s) => (
           // biome-ignore lint/a11y/useSemanticElements: tombol besar bergaya kartu, perilaku radio
@@ -176,15 +201,20 @@ function Answer({
             <LoaderCircle className="u-spin" aria-hidden /> Menyimpan…
           </>
         ) : save.isError ? (
-          `Belum tersimpan: ${save.error.message}. Coba ketuk lagi.`
+          // 409 = sudah ditutup (jam HP tamu tertinggal); mengetuk lagi tidak menolong.
+          save.error instanceof ApiError && save.error.status === 409 ? (
+            `${save.error.message}.`
+          ) : (
+            `Belum tersimpan: ${save.error.message}. Coba ketuk lagi.`
+          )
         ) : saved && v === saved.status ? (
           <>
             <Check aria-hidden /> Tersimpan: {RSVP_LABEL[saved.status]}
-            {rombongan && saved.status === "hadir" ? `, ${saved.pax} orang` : ""}.{" "}
-            {NOTE[saved.status]}
+            {orang(saved)}. {NOTE[saved.status]}
+            {deadline && " Bisa diubah sampai hari acara."}
           </>
         ) : (
-          "Pilih salah satu, jawaban langsung tersimpan dan bisa diubah kapan saja."
+          `Pilih salah satu, jawaban langsung tersimpan dan bisa diubah ${deadline ? "sampai hari acara" : "kapan saja"}.`
         )}
       </p>
     </div>

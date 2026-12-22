@@ -210,8 +210,10 @@ try {
   const codes = [];
   for (const name of ["HP Gerbang A", "HP Gerbang B"]) {
     await clickButton(adminPage, "Tambah perangkat");
-    await adminPage.waitForSelector("[role=dialog] input");
-    await adminPage.type("[role=dialog] input", name);
+    // Pilihan jenis perangkat memuat input radio tersembunyi; yang diisi kolom nama.
+    const nameInput = "[role=dialog] input:not([type=radio])";
+    await adminPage.waitForSelector(nameInput);
+    await adminPage.type(nameInput, name);
     await clickButton(adminPage, "Buat kode pairing");
     await adminPage.waitForSelector("[data-testid=pairing-code]");
     codes.push(await adminPage.$eval("[data-testid=pairing-code]", (e) => e.textContent.trim()));

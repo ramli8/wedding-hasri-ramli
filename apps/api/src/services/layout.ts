@@ -29,6 +29,7 @@ import {
   toRef,
 } from "./invitation.js";
 import { discardMedia } from "./media.js";
+import { getMusic } from "./music.js";
 
 type InvitationTextsSaved = Partial<InvitationTexts>;
 
@@ -143,7 +144,10 @@ export async function saveTexts(
 
 // --- Susunan bagian -------------------------------------------------------------------------------
 
-/** Semua bagian berurutan: yang tersimpan menurut urutannya, sisanya (belum diatur) menyusul. */
+/**
+ * Semua bagian berurutan: yang tersimpan menurut urutannya. Bagian yang belum tersimpan (baru ada
+ * setelah susunan terakhir disimpan) disisipkan setelah pendahulunya di urutan bawaan.
+ */
 export async function getSections(db: Db): Promise<Section[]> {
   const rows = await db
     .select()
@@ -153,9 +157,12 @@ export async function getSections(db: Db): Promise<Section[]> {
   const saved = rows
     .filter((row) => known.has(row.key))
     .map((row) => ({ key: row.key as SectionKey, visible: row.isVisible }));
-  const have = new Set(saved.map((s) => s.key));
-  const rest = SECTION_KEYS.filter((key) => !have.has(key)).map((key) => ({ key, visible: true }));
-  return [...saved, ...rest];
+  SECTION_KEYS.forEach((key, index) => {
+    if (saved.some((s) => s.key === key)) return;
+    const before = saved.findIndex((s) => s.key === SECTION_KEYS[index - 1]);
+    saved.splice(before + 1, 0, { key, visible: true });
+  });
+  return saved;
 }
 
 export async function saveSections(db: Db, items: Section[]): Promise<Section[]> {
@@ -177,6 +184,7 @@ export async function getLayout(db: Db): Promise<LayoutResponse> {
     cover: await getCover(db),
     sections: await getSections(db),
     live: await getLive(db),
+    music: await getMusic(db),
     extras: await getExtras(db),
     texts: await getTexts(db),
   };
@@ -215,6 +223,7 @@ export async function getInvitation(db: Db): Promise<InvitationResponse> {
     cover: await getCover(db),
     sections: await getSections(db),
     live: await getLive(db),
+    musicUrl: (await getMusic(db))?.url ?? null,
     eventDate: first?.at?.toISOString() ?? null,
   };
 }

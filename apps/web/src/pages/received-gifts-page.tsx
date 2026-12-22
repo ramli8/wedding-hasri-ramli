@@ -67,12 +67,14 @@ function Stat({
 }) {
   return (
     <Card className={cn("gap-0", className)}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 max-sm:px-3">
         <CardTitle className="text-sm font-medium">{label}</CardTitle>
         <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
       </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold break-words">{value}</div>
+      <CardContent className="max-sm:px-3">
+        <div className="text-lg font-bold break-words sm:text-xl @4xl/content:text-2xl">
+          {value}
+        </div>
         {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </CardContent>
     </Card>
@@ -239,13 +241,13 @@ export function ReceivedGiftsPage() {
       />
 
       {summary && (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 @2xl/content:grid-cols-3">
           <Stat
             icon={Wallet}
             label="Total uang"
             value={formatRupiah(summary.amplopTotal + summary.transferTotal)}
             note={`Amplop ${formatRupiah(summary.amplopTotal)} · Transfer ${formatRupiah(summary.transferTotal)}`}
-            className="max-sm:col-span-2"
+            className="@max-2xl/content:col-span-2"
           />
           <Stat icon={Gift} label="Barang" value={String(summary.barangCount)} />
           <Stat icon={HeartHandshake} label="Belum dibalas" value={String(summary.notThanked)} />

@@ -10,9 +10,9 @@ memakai data yang dibuat di bagian depan. Setiap langkah berisi:
 
 Centang kotak `[ ]` menjadi `[x]` setiap kali satu langkah lolos.
 
-> Fokus uji saat ini (11 Nov 2026): **admin**, **HP penjaga pintu**, dan **photobooth**. Halaman
-> undangan yang dilihat tamu masih statis (isi contoh), jadi Bagian 7 dilewati dan RSVP dicatat dari
-> admin.
+> Diperbarui 22 Des 2026, sesuai tampilan admin dan undangan saat ini. Langkah yang bertanda
+> **(alat)** butuh barang sungguhan (HP, kamera, printer, TV, atau dua orang), jadi tidak bisa
+> diwakili tes otomatis. Bila waktu Anda terbatas, dahulukan langkah-langkah itu.
 
 ---
 
@@ -24,18 +24,19 @@ Ketik persis seperti ini supaya hasilnya mudah dicek.
 |---|---|
 | Email admin | `admin@contoh.com` |
 | Kata sandi admin | `RahasiaNikah2027` (minimal 10 huruf) |
-| Mempelai pria / wanita | `Mohamad Rizal Ramli` / `Hasri Wiji Aqsari` |
+| Mempelai wanita / pria | `Hasri Wiji Aqsari` / `Mohamad Rizal Ramli` |
 | Alamat situs | `https://hasriramli.com` |
 | Acara 1 | Nama `Akad Nikah`, tanggal `21 Mei 2027`, tempat `Masjid Al-Ikhlas` |
 | Acara 2 | Nama `Resepsi`, tanggal `21 Mei 2027`, tempat `Gedung Graha Bunga` |
 | Acara & jam datang (di Kelompok) | Keluarga: Akad + Resepsi, Resepsi `11.00` sampai selesai; Teman Kantor: hanya Resepsi `12.00–13.00`; Teman Kuliah: hanya Resepsi, jam bebas |
 | Kelompok | `Keluarga` (VIP), `Teman Kantor`, `Teman Kuliah` |
-| Tamu A | `Bpk. Budi Santoso`, HP `0812 3456 7801`, kelompok Keluarga, diundang Akad + Resepsi |
-| Tamu B | `Sari Lestari`, Instagram `sarilestari`, kelompok Teman Kuliah, diundang Resepsi |
-| Tamu C (rombongan) | `Keluarga Bpk. Joko`, HP `0812 3456 7803`, kelompok Teman Kantor, centang Rombongan, diundang Resepsi |
-| Tamu D | `Dewi Anggraini`, HP `0812 3456 7804`, kelompok Teman Kantor, diundang Resepsi |
+| Tamu A | `Bpk. Budi Santoso`, HP `0812 3456 7801`, kelompok Keluarga |
+| Tamu B | `Sari Lestari`, Instagram `sarilestari`, kelompok Teman Kuliah |
+| Tamu C (rombongan) | `Keluarga Bpk. Joko`, HP `0812 3456 7803`, kelompok Teman Kantor, Rombongan |
+| Tamu D | `Dewi Anggraini`, HP `0812 3456 7804`, kelompok Teman Kantor |
 | Nama HP penjaga | `HP Gerbang A`, `HP Gerbang B` |
 | Nama laptop booth | `Laptop Booth` |
+| Nama HP meja buwuh | `HP Meja Buwuh` |
 
 ---
 
@@ -44,8 +45,25 @@ Ketik persis seperti ini supaya hasilnya mudah dicek.
 Bagian ini memakai **terminal** (jendela hitam untuk mengetik perintah). Buka terminal di folder
 proyek `wedding-hasri-ramli`, lalu ketik perintah satu per satu dan tekan Enter.
 
+> **Sudah punya data asli?** Panduan ini mengubah tanggal acara, menghapus tamu, dan mengganti kata
+> sandi. Pakai database uji yang terpisah supaya data asli tidak tersentuh. Setelah langkah 0.1, buat
+> databasenya sekali saja:
+>
+> `docker exec wedding-dev-postgres-1 createdb -U wedding wedding_uji`
+>
+> Lalu **di terminal kedua dan keempat**, sebelum perintah lain, ketik dua baris ini:
+>
+> ```
+> export DATABASE_URL=postgres://wedding:wedding@localhost:5433/wedding_uji
+> export MEDIA_DIR=/tmp/wedding-uji-foto
+> ```
+>
+> Selama kedua terminal itu dipakai, semua yang Anda ubah masuk ke database uji. Untuk kembali ke
+> data asli, tutup kedua terminal itu dan jalankan `pnpm dev:api` di terminal baru.
+
 - [ ] **0.1** Ketik `pnpm dev:db` lalu Enter.
-  **Harusnya**: muncul tulisan seperti `Container ... Started`. Ini menyalakan database.
+  **Harusnya**: muncul tulisan seperti `Container ... Started` atau `Running`. Ini menyalakan
+  database.
 - [ ] **0.2** Buka terminal kedua (tab baru), ketik `pnpm dev:api`.
   **Harusnya**: ada tulisan `api berjalan` dan `port: 3000`. **Biarkan terminal ini terbuka.**
 - [ ] **0.3** Buka terminal ketiga, ketik `pnpm dev:web`.
@@ -54,7 +72,8 @@ proyek `wedding-hasri-ramli`, lalu ketik perintah satu per satu dan tekan Enter.
   `pnpm --filter @wedding/api admin:create --email admin@contoh.com --name "Ramli"`
   Saat diminta kata sandi, ketik `RahasiaNikah2027` (huruf tidak tampil di layar, itu normal), Enter,
   lalu ulangi sekali lagi.
-  **Harusnya**: muncul pesan akun berhasil dibuat.
+  **Harusnya**: muncul "Admin admin@contoh.com dibuat". Bila muncul "Email sudah terdaftar", akunnya
+  sudah ada: lewati langkah ini.
 - [ ] **0.5** Supaya HP bisa membuka aplikasi (kamera HP butuh alamat `https`), ketik di terminal
   keempat: `cloudflared tunnel --url http://localhost:5173`.
   **Harusnya**: muncul alamat seperti `https://kata-kata-acak.trycloudflare.com`. Catat alamat itu;
@@ -63,8 +82,8 @@ proyek `wedding-hasri-ramli`, lalu ketik perintah satu per satu dan tekan Enter.
   `ALLOWED_ORIGINS=`, tambahkan koma lalu ALAMAT-HP di belakangnya, simpan, lalu di terminal kedua
   tekan `Ctrl+C` dan jalankan lagi `pnpm dev:api`.
 
-Siapkan juga: 2 HP untuk penjaga pintu, laptop + kamera Fujifilm X-A7 + printer
-Epson L3110 untuk photobooth.
+Siapkan juga: 2 HP untuk penjaga pintu, 1 HP untuk meja buwuh, laptop + kamera Fujifilm X-A7 +
+printer Epson L3110 untuk photobooth, beberapa foto JPG, dan satu lagu MP3.
 
 ---
 
@@ -78,20 +97,20 @@ Epson L3110 untuk photobooth.
   **Harusnya**: muncul "Terlalu banyak percobaan. Coba lagi nanti." (kunci 15 menit). Untuk lanjut
   segera, matikan dan nyalakan lagi terminal kedua (`Ctrl+C`, lalu `pnpm dev:api`).
 - [ ] **1.4** Masuk dengan sandi benar `RahasiaNikah2027`.
-  **Harusnya**: masuk ke **Beranda**, ada menu di kiri (Umum, Undangan, Hari-H, Keuangan, Lainnya).
+  **Harusnya**: masuk ke **Beranda**. Menu di kiri terbagi menjadi Persiapan, Tamu, Undangan,
+  Hari-H, Keuangan, dan Lainnya.
 - [ ] **1.5** Klik **Panduan** di menu kiri.
   **Harusnya**: halaman panduan memakai aplikasi terbuka.
 
-## Bagian 2. Pengaturan pernikahan
+## Bagian 2. Pengaturan
 
-- [ ] **2.1** Menu **Pengaturan → Pernikahan**. Isi **Mempelai pria** `Mohamad Rizal Ramli`,
-  **Mempelai wanita** `Hasri Wiji Aqsari`, **Alamat situs** `javascript:alert(1)`, klik **Simpan**.
-  **Harusnya**: ditolak, ada pesan "Alamat situs harus diawali http:// atau https://".
+- [ ] **2.1** Menu **Pengaturan → Situs**. Isi **Mempelai wanita** `Hasri Wiji Aqsari`, **Mempelai
+  pria** `Mohamad Rizal Ramli`, **Alamat situs** `javascript:alert(1)`, klik **Simpan**.
+  **Harusnya**: ditolak, ada pesan "Isi alamat lengkap, mis. https://hasriramli.com".
 - [ ] **2.2** Ganti **Alamat situs** menjadi `https://hasriramli.com`, klik **Simpan**.
   **Harusnya**: muncul tanda kecil "Tersimpan".
-- [ ] **2.2b** Di halaman yang sama isi **Hitung mundur ke (WIB)** `21 Mei 2027 11.00`, Simpan.
-  (Dipakai hitung mundur di undangan; kosong = tanggal acara pertama.)
-- [ ] **2.3** Menu **Pengaturan → Tampilan**: pilih **Gelap**, lalu muat ulang halaman (F5).
+- [ ] **2.3** Menu **Pengaturan → Akun**, bagian **Tema**: pilih **Gelap**, lalu muat ulang halaman
+  (F5).
   **Harusnya**: tetap gelap. Kembalikan ke **Terang** atau **Sistem**.
 - [ ] **2.4** Perkecil jendela Chrome selebar HP (atau buka admin dari HP lewat ALAMAT-HP).
   **Harusnya**: menu kiri berubah jadi tombol garis tiga; tabel tampil sebagai kartu; jendela isian
@@ -107,33 +126,34 @@ Epson L3110 untuk photobooth.
   cari tempatnya, tekan **Bagikan → Salin link**, lalu tempel di kolom ini.
   **Harusnya**: **RSVP** dan **Check-in QR** sudah menyala. Matikan keduanya (akad tidak memakainya),
   lalu **Simpan**.
-- [ ] **3.3** Di kartu Akad Nikah, klik **peta**.
+- [ ] **3.3** Di kartu Akad Nikah, klik **Peta**.
   **Harusnya**: Google Maps terbuka di lokasi yang Anda salin.
 - [ ] **3.4** Klik **Tambah acara** (sekarang muncul di kanan atas). Isi `Resepsi`, tanggal
   `21 Mei 2027`, **Nama tempat** `Gedung Graha Bunga`, **Alamat**, dan **Link Google Maps**.
   **Harusnya**: RSVP dan Check-in QR menyala. Simpan.
-- [ ] **3.5** Tambah acara ketiga `Ngunduh Mantu`.
-  **Harusnya**: RSVP menyala, tetapi **Check-in QR mati** (sudah dipakai Resepsi; scanner hanya
-  melayani satu acara). Batal / hapus acara ini setelahnya.
-- [ ] **3.7** **Link Google Maps** diisi `javascript:alert(1)`.
-  **Harusnya**: ditolak "Link peta harus diawali http:// atau https://".
-- [ ] **3.8** Di kartu Resepsi klik **Pesan** (atau **Pengaturan → Pesan WhatsApp**).
-  **Harusnya**: halaman Pesan WhatsApp (tab **Undangan**) dengan tombol pilihan acara (Akad Nikah, Resepsi). Isi pesan
-  sudah terisi lengkap (salam, nama tamu tebal, acara, 🗓 tanggal, 🕙 jam datang sesuai kelompok
-  tamu, 📍 tempat, link,
-  penutup, nama mempelai). Di bawahnya pratinjau tab **WhatsApp** (kartu link + teks tebal) dan
-  **Instagram** (tanda `*` tampil apa adanya).
-- [ ] **3.9** Ubah satu kalimat, **Simpan**, pindah ke Akad Nikah lalu kembali ke Resepsi.
+- [ ] **3.5** Tambah acara ketiga `Ngunduh Mantu`. Isi dulu **Link Google Maps**
+  `javascript:alert(1)`, klik **Simpan**.
+  **Harusnya**: ditolak "Link peta harus diawali http:// atau https://". RSVP menyala, tetapi
+  **Check-in QR mati** (sudah dipakai Resepsi; scanner hanya melayani satu acara). Kosongkan link
+  petanya, lalu **Simpan**.
+- [ ] **3.6** Di kartu Resepsi klik **Pesan** (atau **Pengaturan → Pesan WhatsApp**).
+  **Harusnya**: halaman Pesan WhatsApp dengan tab **Undangan**, **Pengingat RSVP**, dan **Terima
+  kasih**, serta tombol pilihan acara. Isi pesan undangan sudah lengkap (salam, nama tamu tebal,
+  acara, 🗓 tanggal, 🕙 jam datang sesuai kelompok tamu, 📍 tempat, link, penutup, nama mempelai). Di
+  bawahnya pratinjau tab **WhatsApp** (kartu link + teks tebal) dan **Instagram** (tanda `*` tampil
+  apa adanya).
+- [ ] **3.7** Ubah satu kalimat, **Simpan**, pindah ke Akad Nikah lalu kembali ke Resepsi.
   **Harusnya**: perubahan tersimpan; Akad Nikah tetap memakai pesan bawaan. **Kembalikan ke contoh
   bawaan** mengembalikan isi semula.
-- [ ] **3.10** Hapus acara Akad Nikah (menu titik tiga → Hapus).
-  **Harusnya**: Akad Nikah juga hilang dari pilihan di Pengaturan → Pesan WhatsApp.
+- [ ] **3.8** Kembali ke menu **Acara**, hapus `Ngunduh Mantu` (menu titik tiga → **Hapus**).
+  **Harusnya**: hilang juga dari pilihan acara di Pengaturan → Pesan WhatsApp. **Jangan** hapus Akad
+  Nikah dan Resepsi: keduanya dipakai di bagian berikutnya.
 
 ## Bagian 4. Kelompok
 
 - [ ] **4.1** Menu **Kelompok**.
   **Harusnya**: saat kosong hanya ada **satu** tombol, **Tambah kelompok pertama**.
-- [ ] **4.2** Tambah `Keluarga`, nyalakan **VIP**. Di **Acara & jam datang**
+- [ ] **4.2** Tambah `Keluarga`, **Pihak** `Bersama`, nyalakan **VIP**. Di **Acara & jam datang**
   semua acara awalnya **Tidak diundang**. Klik **Simpan** tanpa mencentang.
   **Harusnya**: ditolak "Centang minimal satu acara". Centang **Akad Nikah** dan **Resepsi**.
   Pada Resepsi pilih **Jam tertentu**.
@@ -141,67 +161,73 @@ Epson L3110 untuk photobooth.
   centang **Sampai selesai**. Akad Nikah biarkan **Jam bebas**. Klik **Simpan**.
 - [ ] **4.3** Tambah `Teman Kantor`: centang hanya **Resepsi**, pilih **Jam tertentu**
   `12.00`–`13.00`. Lalu `Teman Kuliah`: centang hanya **Resepsi**, biarkan **Jam bebas**.
-  **Harusnya**: tiap kelompok tampil sebagai kartu dengan huruf awal namanya. Kartu Keluarga: Akad Nikah "Jam
-  bebas" dan Resepsi "11.00 – sampai selesai"; Teman Kantor hanya Resepsi "12.00–13.00";
-  Teman Kuliah hanya Resepsi "Jam bebas".
+  **Harusnya**: tiap kelompok tampil sebagai kartu dengan huruf awal namanya. Kartu Keluarga: Akad
+  Nikah tanpa jam dan Resepsi "11.00 – sampai selesai"; Teman Kantor hanya Resepsi "12.00–13.00";
+  Teman Kuliah hanya Resepsi, tanpa jam.
 - [ ] **4.4** Coba **Jam tertentu** tanpa mengisi jam, atau jam selesai sebelum jam mulai.
   **Harusnya**: ditolak dengan pesan jelas.
 - [ ] **4.5** Ubah tanggal Resepsi di menu Acara menjadi 22 Mei, lalu buka lagi Keluarga.
-  **Harusnya**: jam datangnya tetap 11.00 (ikut pindah ke tanggal baru).
+  **Harusnya**: jam datangnya tetap 11.00 (ikut pindah ke tanggal baru). Kembalikan tanggal Resepsi
+  ke 21 Mei 2027.
 - [ ] **4.6** (Setelah Bagian 5) Hapus kelompok yang masih dipakai tamu.
   **Harusnya**: diminta memilih kelompok tujuan untuk tamunya; tidak ada pilihan "Tanpa kelompok".
   Batalkan.
 - [ ] **4.7** (Setelah Bagian 5) Buka `Teman Kuliah`, centang **Akad Nikah**.
-  **Harusnya**: muncul keterangan "1 tamu kelompok ini ikut diundang ke Akad Nikah". Simpan, lalu
+  **Harusnya**: muncul keterangan bahwa tamu kelompok ini ikut diundang ke Akad Nikah. Simpan, lalu
   cek Sari di menu Tamu: kini diundang Akad + Resepsi. Kembalikan (lepas centang Akad, Simpan).
 
 ## Bagian 5. Tamu
 
 - [ ] **5.1** Menu **Tamu**. **Harusnya**: saat kosong hanya ada **satu** tombol, **Tambah tamu
-  pertama** (plus tautan kecil impor). Bila belum ada kelompok, yang tampil justru ajakan **Buat
-  kelompok** (tamu wajib berkelompok). Klik **Tambah tamu pertama**. Isi hanya **Nama undangan** `Bpk. Budi Santoso`, klik
-  **Simpan**.
-  **Harusnya**: ditolak "Isi nomor HP atau Instagram".
-- [ ] **5.2** Lengkapi tamu A: **Nomor HP / WhatsApp** `0812 3456 7801`. Klik **Simpan** tanpa
-  memilih kelompok. **Harusnya**: ditolak "Pilih kelompok". Pilih **Kelompok** `Keluarga`.
-  **Harusnya**: di bawahnya tertulis "Diundang ke Akad Nikah, Resepsi (mengikuti kelompok)"; tidak
-  ada pilihan "Tanpa kelompok" dan tidak ada centang acara. Klik **Simpan**. **Harusnya**: tersimpan dan jendela tertutup. Klik **Tambah** lagi.
+  pertama** (plus tautan kecil impor). Klik tombol itu, isi hanya **Nama undangan**
+  `Bpk. Budi Santoso`, klik **Simpan**.
+  **Harusnya**: ditolak "Kelompok wajib dipilih." (nomor HP dan Instagram boleh menyusul).
+- [ ] **5.2** Lengkapi tamu A: **Nomor HP / WhatsApp** `0812 3456 7801`, **Kelompok**
+  `Keluarga`. **Harusnya**: di bawahnya tertulis "Diundang ke Akad Nikah, Resepsi (mengikuti
+  kelompok)". Klik **Simpan**. **Harusnya**: tersimpan dan jendela tertutup. Klik **Tambah tamu** lagi.
 - [ ] **5.3** Tamu B: **Nama undangan** `Sari Lestari`, **Instagram** `sarilestari` (tanpa @),
-  kelompok `Teman Kuliah`. **Harusnya**: tertulis "Diundang ke Resepsi". **Simpan**, lalu
-  **Tambah** lagi.
+  kelompok `Teman Kuliah`. **Harusnya**: tertulis diundang ke Resepsi saja. **Simpan**.
 - [ ] **5.4** Tamu C: `Keluarga Bpk. Joko`, HP `0812 3456 7803`, kelompok `Teman Kantor`, nyalakan
-  **Rombongan**, **Catatan untuk penjaga** `Bawa kursi roda`. **Simpan**, lalu **Tambah** lagi.
+  **Rombongan**, **Catatan untuk penjaga** `Bawa kursi roda`. **Simpan**.
 - [ ] **5.5** Tamu D: `Dewi Anggraini`, HP `0812 3456 7801` (sengaja sama dengan Budi).
   **Harusnya**: muncul peringatan nomor ini sudah dipakai tamu lain. Ganti jadi `0812 3456 7804`,
   kelompok `Teman Kantor`, klik **Simpan**.
 - [ ] **5.6** **Harusnya**: daftar berisi 4 tamu, masing-masing punya **kode 6 huruf/angka**. Catat
   kode keempatnya (disebut KODE-A, KODE-B, KODE-C, KODE-D).
 - [ ] **5.7** Ketik `sari` di kotak cari. **Harusnya**: hanya Sari yang tampil. Coba juga filter
-  kelompok dan acara.
-- [ ] **5.8** Pada tamu A klik tombol **QR** (di HP: **⋯** → **QR tiket**). Klik **Unduh PNG**. Ulangi untuk tamu B dan C.
+  **Pihak**, **Kelompok**, **Acara**, dan **Lainnya** (**Status kirim** baru muncul setelah satu acara
+  dipilih); **Atur ulang** mengembalikan semuanya.
+- [ ] **5.8** Pada tamu A klik tombol **QR** (di HP: **⋯** → **QR tiket**). Klik **Unduh PNG**. Ulangi
+  untuk tamu B dan C.
   **Harusnya**: tiga gambar QR tersimpan di laptop. Gambar ini dipindai HP penjaga di Bagian 9
   (buka di layar laptop, atau cetak).
-- [ ] **5.9** Klik **Kirim** pada tamu A.
+- [ ] **5.9** Klik **Kirim** pada tamu A, lalu **Buka WhatsApp**.
   **Harusnya**: WhatsApp Web/aplikasi terbuka dengan pesan berisi link `.../u/KODE-A`. Kembali ke
-  admin dan tandai terkirim; status tamu berubah "Sudah dikirim". Coba juga **Salin tautan** dan
-  **Salin pesan**.
-- [ ] **5.9b** Centang tamu B dan D, klik **Pindah kelompok** → `Keluarga` → **Pindahkan**.
+  admin: sakelar **Sudah terkirim** menyala sendiri, dan di daftar tamu A tertulis terkirim. Coba
+  juga **Salin pesan**. Pada tamu B (Instagram) tombolnya **Salin & buka DM Instagram**.
+- [ ] **5.10** Klik **Kirim beruntun** di kanan atas, pilih acara **Resepsi**.
+  **Harusnya**: daftar tamu yang belum dikirimi. **Buka WhatsApp** pada satu tamu menandainya
+  terkirim dan memindahkannya ke **Baru dibuka di sesi ini**. Buka bagian itu: **Batalkan tanda**
+  mengembalikannya ke daftar.
+- [ ] **5.11** Centang tamu B dan D, klik **Pindah kelompok**, **Kelompok tujuan** `Keluarga`, lalu
+  pindahkan.
   **Harusnya**: keduanya kini diundang Akad + Resepsi. Kembalikan: B ke `Teman Kuliah`, D ke
   `Teman Kantor`.
-- [ ] **5.10** Hapus tamu D. **Harusnya**: hilang dari daftar. Buka filter **Tempat sampah**, klik
-  **Pulihkan**: tamu D kembali.
-- [ ] **5.11** Klik **⋯** di kanan atas → **Cetak kartu QR**. **Harusnya**: tampilan daftar tamu siap cetak (tekan Ctrl+P untuk
-  melihat pratinjau cetak).
+- [ ] **5.12** Hapus tamu D. **Harusnya**: hilang dari daftar. Buka filter **Lainnya → Tempat
+  sampah**, klik **Pulihkan**: tamu D kembali.
+- [ ] **5.13** Klik **⋯** di kanan atas → **Cetak kartu QR**.
+  **Harusnya**: halaman **Daftar tamu cetak** untuk meja penerima tamu (cadangan bila semua HP
+  bermasalah). Tekan **Cetak** untuk melihat pratinjaunya.
 
 ### Impor dan ekspor Excel
 
-- [ ] **5.12** **Tamu** → **⋯** di kanan atas → **Impor dari spreadsheet** → **Unduh template
+- [ ] **5.14** **Tamu** → **⋯** di kanan atas → **Impor dari spreadsheet** → **Unduh template
   Excel**. Buka `template-tamu.xlsx` di Excel atau Google Sheets.
   **Harusnya**: judul kolom tebal dan tetap terlihat saat digulir; kolom **kelompok** berupa
-  dropdown berisi kelompok yang ada (Keluarga, Teman Kantor, Teman Kuliah), kolom **rombongan**
-  dropdown ya/tidak. Baris 2–6 berisi 5 contoh dengan kelompok Anda. Coba ketik
+  dropdown berisi kelompok yang ada (Keluarga, Teman Kantor, Teman Kuliah), kolom **rombongan** dan
+  **balas_kondangan** dropdown ya/tidak. Baris 2–6 berisi 5 contoh dengan kelompok Anda. Coba ketik
   `Teman Arisan` di kolom kelompok: **Harusnya** ditolak.
-- [ ] **5.13** Biarkan 5 baris contoh, lalu di bawahnya isi 4 baris (kelompok dan rombongan dipilih
+- [ ] **5.15** Biarkan 5 baris contoh, lalu di bawahnya isi 4 baris (kelompok dan rombongan dipilih
   dari dropdown):
 
   | nama_undangan | hp | instagram | kelompok | rombongan | catatan_penjaga |
@@ -213,72 +239,156 @@ Epson L3110 untuk photobooth.
 
   **Harusnya**: nomor `081234567811` tetap diawali 0 (tidak berubah jadi angka). Simpan (tetap
   .xlsx). Tidak ada kolom acara: acara yang diundang mengikuti kelompok.
-- [ ] **5.14** Di halaman impor klik **Pilih berkas Excel** → pilih berkas itu.
-  **Harusnya**: 5 baris contoh tidak muncul (dilewati); pratinjau menandai Andi dan Rina **baik**,
-  Budi **duplikat** (nomor sama dengan tamu A), dan "Tanpa Kontak" **bermasalah** (tanpa kontak dan
-  tanpa kelompok). Klik **Impor**.
-  **Harusnya**: 2 tamu masuk (duplikat dilewati). Andi diundang hanya Resepsi (acara Teman Kantor).
-- [ ] **5.15** **⋯** → **Ekspor Excel**, buka berkasnya.
-  **Harusnya**: semua tamu ada, beserta kode, acara, dan link; HP tidak berubah jadi angka; kolom
+- [ ] **5.16** Di halaman impor klik **Pilih berkas Excel** → pilih berkas itu.
+  **Harusnya**: 5 baris contoh tidak muncul (dilewati); di atas pratinjau tertulis **2 siap**, **1
+  duplikat** (Budi, nomornya sama dengan tamu A), dan **1 error** ("Tanpa Kontak", karena
+  kelompoknya kosong). Klik **Impor 2 tamu**.
+  **Harusnya**: 2 tamu masuk. Andi diundang hanya Resepsi (acara Teman Kantor).
+- [ ] **5.17** **⋯** → **Ekspor Excel**, buka berkasnya.
+  **Harusnya**: semua tamu ada, beserta kode, acara, dan link; HP tertulis diawali 62 dan tidak berubah jadi angka; kolom
   kelompok juga berupa dropdown, jadi berkas ini bisa diperbaiki lalu diimpor lagi.
 
 ## Bagian 6. Isi undangan
 
-Menu **Isi undangan** punya beberapa tab. Untuk foto, siapkan 3–5 foto dari HP/kamera (JPG).
+Menu **Isi undangan** punya beberapa halaman. Untuk foto, siapkan 3–5 foto dari HP/kamera (JPG).
 
 - [ ] **6.1** **Mempelai**: untuk pria dan wanita isi **Nama lengkap**, **Nama panggilan**
-  (`Ramli`, `Hasri`), **Orang tua** (`Putra Bpk. Ngatmari & Ibu ...`), **Instagram**, **Perkenalan
-  singkat**, dan unggah **Foto**. Simpan.
+  (`Ramli`, `Hasri`), **Orang tua** (`Putra dari Bpk. ... & Ibu ...`), **Perkenalan singkat**,
+  **Instagram**, dan **Foto**. Simpan.
   **Harusnya**: foto tampil tajam, tidak buram.
-- [ ] **6.2** Coba unggah file yang bukan gambar (mis. PDF) sebagai foto.
+- [ ] **6.2** Coba unggah file yang bukan gambar (mis. PDF yang namanya diganti `.jpg`) sebagai foto.
   **Harusnya**: ditolak dengan pesan yang jelas.
-- [ ] **6.3** **Cerita**: tambah 2 cerita (**Waktu** `2019`, **Judul** `Pertama bertemu`, **Cerita**
-  2–3 kalimat, **Foto**). Ubah urutannya dengan tombol naik/turun.
-- [ ] **6.4** **Galeri**: unggah 3 foto, isi **Keterangan**, geser urutannya.
-- [ ] **6.5** **Amplop**: tambah rekening (jenis bank, nomor `1234567890`, **Atas nama**
-  `Hasri Wiji Aqsari`), opsional **Gambar QR (QRIS)**.
+- [ ] **6.3** **Cerita**: tambah 2 cerita (**Waktu** `2019`, **Judul** `Pertama bertemu`, **Tempat**,
+  **Cerita** 2–3 kalimat, **Foto**). Ubah urutannya dengan tombol naik/turun.
+- [ ] **6.4** **Galeri**: unggah minimal 3 foto sekaligus, isi **Keterangan** salah satunya, ubah
+  urutannya.
+- [ ] **6.5** **Amplop**: tambah rekening (**Jenis** `BCA`, nomor `1234567890`, **Atas nama**
+  `Hasri Wiji Aqsari`), opsional **Gambar QR**.
 - [ ] **6.6** **FAQ**: **Pertanyaan** `Apakah ada dress code?`, **Jawaban** `Batik atau pakaian
   rapi.` Tambah satu lagi, ubah urutan, hapus satu.
 - [ ] **6.7** **Wishlist**: **Nama hadiah** `Rice cooker`, **Jumlah dibutuhkan** `2`, **Tautan toko**
   `javascript:alert(1)`.
-  **Harusnya**: tautan ditolak. Ganti dengan `https://tokopedia.com/...`, simpan.
-- [ ] **6.8** **Susunan**: unggah **Foto sampul**, isi **Kalimat pembuka**, **Tautan siaran**
-  `https://youtube.com/live/contoh`. Coba sembunyikan satu bagian dan ubah urutan.
-- [ ] **6.9** **Ucapan**: (masih kosong karena halaman tamu belum tersambung). Lewati dulu.
+  **Harusnya**: tautan ditolak. Ganti dengan tautan `https://` sungguhan, simpan.
+- [ ] **6.8** **Susunan**: unggah **Foto sampul**, isi **Kalimat pembuka**, klik **Simpan sampul**.
+  Di kartu **Siaran langsung** isi **Tautan siaran** `https://youtube.com/live/contoh`, klik
+  **Simpan siaran**. Di kartu **Lainnya** isi **Alamat pengiriman kado**, **Simpan**.
+- [ ] **6.9** **Susunan**, kartu **Musik latar**: klik **Pilih musik**, pilih file MP3 atau M4A
+  (maksimal 20 MB).
+  **Harusnya**: langsung tersimpan, nama lagunya tampil, dan bisa diputar di situ. Coba **Ganti
+  musik** dengan file yang bukan lagu: ditolak "Berkas bukan musik MP3 atau M4A", dan lagu lama tetap
+  ada.
+- [ ] **6.10** **Susunan**, **Urutan bagian**: sembunyikan satu bagian, naikkan satu bagian lain, lalu
+  buka `localhost:5173/` di tab baru.
+  **Harusnya**: urutannya berubah sesuai, dan bagian yang disembunyikan tidak tampil. Kembalikan
+  semuanya ke **Tampil**.
+- [ ] **6.11** **Teks**: ganti **Judul** cerita menjadi `Kisah *kita*`, klik **Simpan teks**, lalu
+  muat ulang undangan.
+  **Harusnya**: judul berganti dan kata "kita" miring. Kosongkan isiannya dan simpan: kembali ke
+  judul bawaan.
 
-## Bagian 7. Halaman tamu: dilewati dulu
+## Bagian 7. Undangan yang dilihat tamu
 
-Halaman `/u/KODE/undangan` masih statis (isi contoh), jadi belum diuji. Fokus uji sekarang pada admin,
-HP penjaga, dan photobooth. Bagian ini akan diisi setelah halaman tamu tersambung ke data.
+Perubahan dari admin tampil di undangan paling lama 30 detik kemudian, setelah halaman dimuat ulang.
 
-## Bagian 8. RSVP (dicatat dari admin)
+Buka lewat ALAMAT-HP supaya terasa seperti tamu sungguhan. Sebaiknya coba di **iPhone (Safari)** dan
+**Android (Chrome)**.
 
-- [ ] **8.1** Menu **RSVP**. Bila lebih dari satu acara memakai RSVP, pilih tombol **Resepsi** di
-  atas ringkasan.
-  **Harusnya**: semua tamu Resepsi tampil "Belum menjawab" (lencana abu-abu).
-- [ ] **8.2** Pada Budi klik **Catat jawaban** → **Hadir**. Pada Keluarga Bpk. Joko → **Hadir**,
-  **Jumlah orang yang hadir** `4`. Pada Sari → **Tidak hadir**. Pada Dewi → **Belum pasti**.
+- [ ] **7.1** Buka `ALAMAT-HP/u/KODE-A`.
+  **Harusnya**: pindah ke `/u/KODE-A/undangan`, tampil sampul dengan nama mempelai, tanggal, dan
+  "Kepada Yth. Bpk. Budi Santoso". Halaman belum bisa digulir.
+- [ ] **7.2** **(alat)** Geser sampul ke atas (di laptop: gulir atau klik **Buka undangan**).
+  **Harusnya**: sampul terangkat mengikuti jari, musik mulai terdengar, dan ada tombol bulat kecil
+  bergambar pengeras suara di kanan bawah. Di laptop, bila sampul dibuka dengan roda tetikus, musik
+  baru mulai pada klik pertama setelahnya (aturan peramban).
+- [ ] **7.3** **(alat)** Ketuk tombol musik.
+  **Harusnya**: musik berhenti. Muat ulang halaman dan buka sampul lagi: tetap diam, karena pilihan
+  Anda diingat. Ketuk lagi: musik berbunyi. Pindah ke aplikasi lain: musik berhenti; kembali: lanjut.
+- [ ] **7.4** Gulir sampai bawah.
+  **Harusnya**: tampil berurutan pembuka, ayat, mempelai, cerita, galeri, waktu dan tempat, siaran
+  langsung, konfirmasi kehadiran beserta tiket, tanda kasih, informasi, ucapan, dan penutup. Belum
+  ada bagian "Foto dari Anda" karena belum hari acara.
+- [ ] **7.5** Ketuk satu foto galeri.
+  **Harusnya**: foto terbuka layar penuh, berpindah foto dengan digeser (di laptop juga
+  dengan tombol panah), dan ditutup dengan tombol silang.
+- [ ] **7.6** **(alat)** Di Waktu dan tempat, ketuk tanggal yang dilingkari.
+  **Harusnya**: Android membuka Google Calendar, iPhone menawarkan menyimpan ke Kalender, dengan
+  nama acara, tempat, dan jam datang kelompok tamu itu. Bila ada acara yang jamnya bebas, tersimpan
+  sebagai acara sehari penuh. Jam di bawah kalender juga mengikuti kelompok (mis. "11.00 WIB –
+  sampai selesai" atau "Bebas, datang kapan saja"), tidak pernah "00.00". Ketuk nama tempat: Google Maps terbuka.
+- [ ] **7.7** Ketuk **Hadir**.
+  **Harusnya**: tertulis "Tersimpan: Hadir" tanpa tombol kirim. Muat ulang halaman: pilihannya tetap.
+  Buka `/u/KODE-C`, ketuk **Hadir**: muncul **Jumlah orang**; ubah ke 4, tunggu sebentar: "Tersimpan:
+  Hadir, 4 orang".
+- [ ] **7.8** Klik **Unduh tiket**.
+  **Harusnya**: gambar tiket tersimpan, berisi nama mempelai, nama tamu, QR, dan kodenya.
+- [ ] **7.9** Di Tanda kasih buka **Amplop digital**, lalu salin nomor rekening. Buka **Wishlist**,
+  pada Rice cooker ketuk **Saya beri**, lalu **Ya, saya beri**.
+  **Harusnya**: nomor tersalin; hadiah bertanda dipilih. Di admin (**Wishlist**), nama Budi muncul.
+  Di undangan ketuk **Batalkan**: tanda di admin hilang.
+- [ ] **7.10** Di Ucapan tulis `Selamat ya!`, **Kirim**. Lalu buka undangan `/u/KODE-B`, pada ucapan
+  itu ketuk **Balas**, tulis balasan.
+  **Harusnya**: keduanya tampil, balasannya menjorok di bawah ucapan Budi.
+- [ ] **7.11** **(alat)** Ketuk **Rekam pesan suara** (izinkan mikrofon), bicara 5 detik,
+  **Berhenti**, dengarkan, lalu **Kirim**. Ulangi di iPhone.
+  **Harusnya**: musik latar diam selama merekam dan mendengarkan. Setelah terkirim, di admin
+  **Ucapan → Pesan suara** rekamannya bisa diputar.
+- [ ] **7.12** Buka `ALAMAT-HP/` (tanpa kode), isi nama Anda di sampul, lalu buka.
+  **Harusnya**: undangan umum tanpa konfirmasi kehadiran, tiket, tanda kasih, dan pesan suara, tetapi
+  tetap bisa menulis ucapan dengan nama sendiri.
+- [ ] **7.13** Buka `ALAMAT-HP/u/ZZZZZZ/undangan` (kode salah).
+  **Harusnya**: undangan terbuka, tetapi di konfirmasi kehadiran tertulis kode tidak dikenali.
+- [ ] **7.14** Di admin menu **Ucapan → Tulisan** klik **Balas di undangan**.
+  **Harusnya**: undangan terbuka tanpa sampul dengan tulisan "Mode mempelai · Kembali ke admin".
+  **Balas** pada ucapan Budi tampil sebagai balasan mempelai; **Sembunyikan** menghilangkan ucapan
+  dari undangan, dan di admin bertanda "Disembunyikan".
+- [ ] **7.15** Di menu **Tamu**, lihat baris Budi.
+  **Harusnya**: "Belum dibuka" sudah berubah menjadi "Dibuka" beserta jamnya. Membuka tautan tamu lain
+  di laptop yang sedang masuk admin tidak dihitung.
+
+## Bagian 8. RSVP
+
+- [ ] **8.1** Menu **RSVP**.
+  **Harusnya**: jawaban Budi (Hadir) dan Keluarga Bpk. Joko (Hadir, 4 orang) dari Bagian 7 sudah
+  tampil; tamu lain "Belum menjawab" (lencana abu-abu).
+- [ ] **8.2** Pada Sari klik **Catat jawaban** → **Tidak hadir**. Pada Dewi → **Belum pasti**.
   **Harusnya**: ringkasan di atas: Hadir 2 (5 orang), Tidak hadir 1, Belum pasti 1.
   Status di tabel berwarna: Hadir hijau, Tidak hadir merah, Belum pasti kuning.
 - [ ] **8.3** Menu **Pengaturan → Pesan WhatsApp**, tab **Pengingat RSVP**.
-  **Harusnya**: hanya acara yang RSVP-nya menyala (Resepsi) tampil. Isinya contoh bawaan, dengan
-  pratinjau WhatsApp/Instagram di bawah. Ubah satu kalimat, **Simpan**, muat ulang halaman: isinya
-  tetap.
+  **Harusnya**: hanya acara yang RSVP-nya menyala (Resepsi) tampil, dengan isi bawaan dan pratinjau.
+  Ubah satu kalimat, **Simpan**, muat ulang halaman: isinya tetap.
 - [ ] **8.4** Kembali ke menu **RSVP**, klik **Kirim pengingat** (kanan atas).
   **Harusnya**: dialog berisi tamu yang belum menjawab dan punya nomor HP. **Isi pesan** menampilkan
   kalimat yang tadi diubah; **Ubah isi pesan di Pengaturan** membuka tab Pengingat RSVP. Klik **Buka
-  WhatsApp** pada satu tamu: WhatsApp terbuka dengan pesan itu, tamu ditandai "Diingatkan", dan
-  pilihan **Sembunyikan yang sudah diingatkan** menyembunyikannya. Tutup dialog: di tabel, tamu itu
-  bertuliskan "Diingatkan" beserta jamnya di bawah status.
-- [ ] **8.5** Menu **Acara**, ubah **Tanggal** Resepsi menjadi kemarin, lalu buka menu **RSVP** dan
-  undangan salah satu tamu (`/u/KODE/undangan`).
+  WhatsApp** pada satu tamu: tamu ditandai "Diingatkan", dan pilihan **Sembunyikan yang sudah
+  diingatkan** menyembunyikannya.
+
+### Undangan pada dan setelah hari acara
+
+Langkah ini mengubah tanggal acara sebentar. Kembalikan setelah selesai.
+
+- [ ] **8.5** Menu **Acara**: ubah **Tanggal** Akad Nikah dan Resepsi menjadi **hari ini**. Buka
+  undangan Budi.
+  **Harusnya**: muncul bagian **Foto dari Anda**. Konfirmasi kehadiran masih bisa diubah, dan tiket
+  masih ada.
+- [ ] **8.6** **(alat)** Di bagian itu ketuk **Pilih foto**, pilih 3 foto dari galeri HP. Ulangi di
+  iPhone.
+  **Harusnya**: "Mengirim 1 dari 3", lalu "3 foto terkirim". Fotonya tampil kecil di situ, dan tetap
+  ada setelah halaman dimuat ulang. Tamu lain tidak melihatnya.
+- [ ] **8.7** Admin → **Ucapan → Foto**.
+  **Harusnya**: ketiga foto tampil dengan nama Budi. Klik satu: terbuka besar dalam kualitas asli,
+  bisa **Unduh** dan **Hapus**. **Unduh ZIP** berisi semua foto, dengan nama tamu di nama berkasnya.
+- [ ] **8.8** Ubah **Tanggal** Resepsi menjadi **kemarin** (Akad Nikah tetap hari ini). Buka menu
+  **RSVP** dan undangan Budi.
   **Harusnya**: di RSVP tertulis "Sudah ditutup …" dan tombol **Kirim pengingat** hilang, tetapi
   **Catat jawaban** tetap bisa. Di undangan, pilihan hadir hilang, yang tampil jawaban terakhir dan
-  "Konfirmasi kehadiran sudah ditutup"; tiket QR tetap ada. Kembalikan tanggalnya ke 21 Mei 2027.
-- [ ] **8.6** Kirim undangan ke satu tamu (tombol **Kirim** di menu **Tamu**), lalu buka tautannya di
-  HP yang **tidak** masuk admin dan geser sampulnya.
-  **Harusnya**: di menu Tamu, "Belum dibuka" berubah menjadi "Dibuka" beserta jamnya. Membuka tautan
-  tamu lain di laptop yang sedang masuk admin tidak mengubah apa pun.
+  "Konfirmasi kehadiran sudah ditutup"; tiket QR tetap ada.
+- [ ] **8.9** Ubah juga tanggal Akad Nikah menjadi **kemarin**. Buka undangan Budi.
+  **Harusnya**: konfirmasi kehadiran dan tiket berganti menjadi ucapan **Terima kasih atas doanya**
+  dengan tombol **Tulis ucapan**. Tanggal di kalender tidak bisa disimpan lagi, dan kalimat penutup
+  ikut berganti. **Foto dari Anda** masih bisa dipakai. Semua teksnya bisa diganti di **Isi undangan
+  → Teks**, kartu **Setelah acara** dan **Foto dari tamu**.
+- [ ] **8.10** Kembalikan tanggal kedua acara ke **21 Mei 2027**.
+  **Harusnya**: undangan kembali seperti semula.
 
 ## Bagian 9. HP penjaga pintu (scanner)
 
@@ -305,13 +415,14 @@ Pakai **HP A** dan **HP B**. Semua dibuka lewat ALAMAT-HP.
 - [ ] **9.4** Di kedua HP, buka **Uji kesiapan** (ikon di layar scanner, atau `/scan/siap`), izinkan
   kamera.
   **Harusnya**: daftar pemeriksaan (Kamera, Pembaca QR, Penyimpanan permanen, Jam perangkat, Server
-  terjangkau, Daftar tamu di perangkat, Aplikasi tersimpan untuk offline) sebagian besar hijau.
-  "Aplikasi tersimpan untuk offline" baru hijau di Bagian 10.
+  terjangkau, Daftar tamu di perangkat, Aplikasi tersimpan untuk offline) sebagian besar bertanda
+  **OK**; yang bertanda **Cek** perlu dilihat. "Aplikasi tersimpan untuk offline" baru **OK** di
+  Bagian 10.
 
 ### Check-in
 
-- [ ] **9.5** Di HP A arahkan kamera ke **QR tamu A** (gambar PNG dari langkah 5.8, dibuka di layar
-  laptop atau dicetak).
+- [ ] **9.5** **(alat)** Di HP A arahkan kamera ke **QR tamu A** (gambar PNG dari langkah 5.8, dibuka
+  di layar laptop atau dicetak).
   **Harusnya**: layar hijau, nama **Bpk. Budi Santoso**, kelompok **Keluarga (VIP)**, 1 orang. Tekan
   **Lanjut scan**.
 - [ ] **9.6** Pindai QR yang sama lagi (di HP A atau HP B setelah sinkron beberapa detik).
@@ -319,8 +430,8 @@ Pakai **HP A** dan **HP B**. Semua dibuka lewat ALAMAT-HP.
 - [ ] **9.7** Pindai **tamu C (rombongan)**.
   **Harusnya**: diminta **jumlah orang** dulu. Tekan + sampai `5`, simpan. Catatan penjaga "Bawa kursi
   roda" tampil.
-- [ ] **9.8** Di kotak **Nama tamu atau kode**, ketik `dewi`, pilih Dewi, **Catat masuk**.
-  **Harusnya**: tercatat. Coba juga ketik KODE-B langsung.
+- [ ] **9.8** Buka **Cari tamu** (di HP: tab di bawah layar), ketik `dewi`, pilih Dewi, lalu **Catat**.
+  **Harusnya**: tercatat, dan kartu hasilnya menutup sendiri. Coba juga ketik KODE-B langsung.
 - [ ] **9.9** Segera (kurang dari 2 menit) pada Dewi tekan **Batalkan check-in**.
   **Harusnya**: batal; Dewi bisa dicatat lagi. Catat lagi Dewi.
 - [ ] **9.10** Tunggu lebih dari 2 menit, lalu coba batalkan check-in Budi.
@@ -333,7 +444,14 @@ Pakai **HP A** dan **HP B**. Semua dibuka lewat ALAMAT-HP.
   **Harusnya**: "Kode tidak dikenal".
 - [ ] **9.13** Laptop: menu **Check-in**.
   **Harusnya**: angka tamu masuk dan orang hadir sesuai (Budi 1, Joko 5, Dewi 1, Pak Tetangga 2 =
-  4 tamu, 9 orang), dan log berisi semua catatan.
+  4 tamu, 9 orang), dan **Riwayat lengkap** berisi semua catatan.
+- [ ] **9.14** Di halaman yang sama klik **Ekspor Excel**, buka berkasnya.
+  **Harusnya**: lembar **Kehadiran** berisi yang datang (urut jam) lalu yang tidak datang, lengkap
+  dengan jam, jumlah orang, dan jawaban RSVP-nya; lembar **Per kelompok** berisi jumlah diundang,
+  datang, dan orang, dengan baris TOTAL yang sama dengan angka di layar.
+- [ ] **9.15** Menu **Perangkat** → **Cetak kartu pasang**, centang satu perangkat, **Cetak 1 kartu**.
+  **Harusnya**: kartu satu halaman A4 berisi nama perangkat, QR, dan kode. **Cetak / PDF** membuka
+  dialog cetak. Perangkat yang sudah aktif bertanda sudah dipasang.
 
 ## Bagian 10. Uji tanpa internet (paling penting untuk hari-H)
 
@@ -346,8 +464,10 @@ Admin di laptop kini dibuka di `http://localhost:4173/admin`. Agar login dan tom
 ("Origin tidak diizinkan"), buka `.env`, tambahkan `,http://localhost:4173` di ujung baris
 `ALLOWED_ORIGINS=`, simpan, lalu di terminal kedua tekan `Ctrl+C` dan jalankan lagi `pnpm dev:api`.
 
+Semua langkah di bagian ini butuh dua HP sungguhan **(alat)**.
+
 - [ ] **10.1** Buka scanner di kedua HP sekali saat online, tunggu 10 detik. Buka **Uji kesiapan**.
-  **Harusnya**: "Aplikasi tersimpan untuk offline" hijau.
+  **Harusnya**: "Aplikasi tersimpan untuk offline" bertanda **OK**.
 - [ ] **10.2** Nyalakan **mode pesawat** di HP A. Pindai Sari (KODE-B) dan satu tamu impor (Andi).
   **Harusnya**: tetap hijau dan cepat. Ringkasan menunjukkan **Antrean kirim 2**.
 - [ ] **10.3** Tutup aplikasi di HP A sepenuhnya, buka lagi (masih mode pesawat).
@@ -356,15 +476,18 @@ Admin di laptop kini dibuka di `http://localhost:4173/admin`. Agar login dan tom
   **Harusnya**: dalam beberapa detik antrean jadi 0; di laptop menu Check-in angkanya bertambah.
 - [ ] **10.5** **Tamu dobel**: nyalakan mode pesawat di **kedua** HP. Pindai **Rina** di HP A, lalu
   Rina juga di HP B. Matikan mode pesawat di keduanya.
-  **Harusnya**: laptop → **Check-in** menampilkan Rina di antrean **perlu diperiksa** (dobel).
-  Selesaikan (pilih salah satu); antrean kosong.
+  **Harusnya**: laptop → **Check-in** menampilkan Rina di bagian **Perlu diperiksa**. Klik **Abaikan
+  duplikat**: bagian itu kosong dan Rina tetap dihitung 1 orang. Lalu **⋯ → Batalkan** pada Rina di
+  **Masuk terbaru**: Rina kembali belum masuk (duplikatnya ikut batal).
 - [ ] **10.6** **Perangkat dicabut**: nyalakan mode pesawat di HP B, pindai satu tamu yang belum masuk
   (mis. tamu impor lain atau buat tamu baru dulu). Di laptop, **Perangkat → HP Gerbang B → Cabut**.
   Matikan mode pesawat di HP B.
-  **Harusnya**: HP B menampilkan bahwa perangkat dicabut; tamu yang dipindai belum sampai server.
-- [ ] **10.7** Di laptop **Buat kode baru** untuk HP Gerbang B (atau tambah perangkat baru), pasangkan
-  lagi HP B dengan kode itu.
-  **Harusnya**: check-in dari langkah 10.6 **tetap terkirim** (tidak hilang), terlihat di menu
+  **Harusnya**: HP B menampilkan bahwa perangkat dicabut, dengan tautan **Masukkan kode baru**; tamu
+  yang dipindai belum sampai server.
+- [ ] **10.7** Di laptop **Tambah perangkat** `HP Gerbang B2` (perangkat yang dicabut tidak bisa diberi
+  kode baru). Di HP B ketuk **Masukkan kode baru** dan ketik kodenya.
+  **Harusnya**: sebelum dipasangkan tertulis "1 check-in yang belum terkirim tetap aman". Setelahnya
+  check-in dari langkah 10.6 **tetap terkirim** (tidak hilang), terlihat di menu
   Check-in.
 - [ ] **10.8** Di HP A nyalakan mode pesawat, pindai satu tamu, lalu buka `/scan/pasang` dan tekan
   **Lepas perangkat ini**.
@@ -372,6 +495,8 @@ Admin di laptop kini dibuka di `http://localhost:4173/admin`. Agar login dan tom
   antrean 0, baru boleh dilepas.
 
 ## Bagian 11. Photobooth (laptop + kamera + printer)
+
+Semua langkah di bagian ini butuh alatnya **(alat)**. Pemasangan lengkap ada di `docs/photobooth.md`.
 
 ### Menyiapkan alat
 
@@ -438,7 +563,8 @@ Admin di laptop kini dibuka di `http://localhost:4173/admin`. Agar login dan tom
   terunggah", dan halaman foto di HP memuat fotonya sendiri dalam ±15 detik.
 - [ ] **11.13** Admin → **Photobooth → Foto**.
   **Harusnya**: foto-foto muncul sebagai galeri (terbaru di depan). Klik satu foto: terbuka besar
-  dengan tombol **Unduh**, **Halaman tamu** (tujuan QR), **Salin tautan**, dan **Hapus**. **Unduh semua (ZIP)** menghasilkan file berisi semua foto.
+  dengan tombol **Unduh**, **Halaman tamu** (tujuan QR), **Salin tautan**, dan **Hapus**. **Unduh
+  semua (ZIP)** menghasilkan file berisi semua foto.
 - [ ] **11.14** Petugas → **Cetak ulang** salah satu foto: tercetak lagi, "dicetak 2×".
 - [ ] **11.15** Matikan Wi-Fi, ambil 1 foto, Petugas → **Lepas perangkat ini** → **Ya, lepas**.
   **Harusnya**: ditolak karena masih ada foto yang belum terunggah. Nyalakan Wi-Fi lagi.
@@ -447,35 +573,44 @@ Admin di laptop kini dibuka di `http://localhost:4173/admin`. Agar login dan tom
 
 ## Bagian 12. Keuangan
 
-- [ ] **12.1** Menu **Hadiah** → **Catat hadiah**: pilih jenis amplop, **Cari tamu undangan** ketik
-  `budi`, pilih Budi, **Nominal** `500.000`, **Tanggal diterima** hari ini. Simpan.
-- [ ] **12.2** Catat **barang**: **Nama barang** `Set piring`, pemberi orang yang tidak di daftar tamu
-  (isi nama dan **Nomor HP pemberi**).
-  **Harusnya**: **Total uang** Rp500.000 dan **Total catatan** 2.
-- [ ] **12.3** **Kirim terima kasih** pada Budi (WhatsApp terbuka), lalu **Tandai dibalas**.
-  **Harusnya**: hilang dari filter **Belum dibalas**.
-- [ ] **12.4** **Ekspor Excel** dan buka berkasnya: rapi, kolom nominal berupa angka (bisa dijumlah dengan SUM).
+- [ ] **12.1** Menu **Hadiah** → **Catat hadiah**. Pilih **Amplop**, **Nominal** `500.000`, lalu di
+  **Nama pemberi** ketik `budi` dan pilih Bpk. Budi Santoso dari daftar tamu yang cocok. **Simpan**.
+  **Harusnya**: muncul "Tersimpan: Rp 500.000 dari Bpk. Budi Santoso", dan hadiahnya masuk daftar.
+- [ ] **12.2** Catat hadiah **Barang**: **Nama barang** `Set piring`, **Nama pemberi**
+  `Bu Tetangga` (tidak ada di daftar tamu).
+  **Harusnya**: **Total uang** Rp 500.000, **Barang** 1, **Belum dibalas** 2.
+- [ ] **12.3** Klik **Kirim** pada Budi, lalu **Buka WhatsApp**.
+  **Harusnya**: WhatsApp terbuka dengan pesan terima kasih, dan Budi bertanda **Sudah dibalas**. Pada
+  Bu Tetangga klik **Tandai dibalas**: **Belum dibalas** menjadi 0.
+- [ ] **12.4** **⋯** → **Ekspor Excel**, buka berkasnya.
+  **Harusnya**: rapi, dan kolom nominal berupa angka (bisa dijumlah dengan SUM).
 - [ ] **12.5** Menu **Vendor** → **Tambah kategori umum**.
-  **Harusnya**: kategori seperti Katering, Dekorasi, dll. otomatis dibuat.
-- [ ] **12.6** Di **Katering**: **Tambah vendor** dua kandidat (`Katering Sedap`, **Harga acuan**
-  `45.000.000`; `Katering Nikmat`, `50.000.000`). Pilih `Katering Sedap` sebagai **Vendor terpilih**,
-  isi **Nilai kontrak** `45.000.000`.
-- [ ] **12.7** Tambah **Pembayaran** DP `15.000.000`, isi **Jatuh tempo berikutnya** 2 minggu lagi dan
-  **Nominal jatuh tempo** `15.000.000`.
-  **Harusnya**: **Sudah dibayar** 15 jt, **Sisa pembayaran** 30 jt. Memilih `Katering Nikmat`
-  melepas pilihan `Katering Sedap` (hanya satu terpilih per kategori).
+  **Harusnya**: tertulis "0 dari 8 kategori sudah dipesan". Kategorinya baru tampil sebagai kartu
+  setelah punya vendor.
+- [ ] **12.6** **Tambah vendor**: `Katering Sedap`, **Kategori** Katering, **Harga** `45.000.000`.
+  Tambah lagi `Katering Nikmat`, Katering, `50.000.000`.
+  **Harusnya**: kartu Katering tertulis 2 kandidat. Klik nama **Katering** di kartu itu: keduanya tampil berdampingan dan
+  Katering Sedap bertanda **Termurah**. Klik **Pilih** pada Katering Sedap.
+- [ ] **12.7** Klik **Bayar** pada Katering Sedap: jenis **DP**, **Nominal** `15.000.000`, **Foto
+  bukti** boleh diisi. **Simpan**.
+  **Harusnya**: **Sudah dibayar** Rp 15.000.000, **Sisa** Rp 30.000.000.
+- [ ] **12.8** Buka lagi perbandingan Katering, **Pilih** Katering Nikmat.
+  **Harusnya**: pilihan Katering Sedap terlepas (hanya satu terpilih per kategori).
 
 ## Bagian 13. Pengaturan lain
 
-- [ ] **13.1** **Pengaturan → Pratinjau tautan**: judul `Undangan {mempelai}`, deskripsi
-  `Untuk {panggilan}, kami mengundang Anda`, unggah gambar. Simpan.
-  (Pratinjau di WhatsApp baru bisa dicek setelah dipasang di server/staging.)
-- [ ] **13.2** **Ganti sandi**: buka admin di dua browser (mis. Chrome dan Firefox), keduanya login.
-  Di Chrome: **Pengaturan → Kata sandi**, isi **Kata sandi saat ini** `RahasiaNikah2027`, **Kata
-  sandi baru** dan **Ulangi** `RahasiaNikah2028`. Simpan. Di Firefox klik menu lain.
+- [ ] **13.1** **Pengaturan → Situs**, bagian **Saat link dibagikan**: judul `Undangan {mempelai}`,
+  deskripsi `Untuk {panggilan}, kami mengundang Anda`, unggah gambar. Simpan.
+  **Harusnya**: pratinjau di halaman itu ikut berubah. (Pratinjau di WhatsApp baru bisa dicek setelah
+  dipasang di server.)
+- [ ] **13.2** **Ganti kata sandi**: buka admin di dua browser (mis. Chrome dan Firefox), keduanya
+  masuk. Di Chrome: **Pengaturan → Akun**, isi **Kata sandi saat ini** `RahasiaNikah2027`, **Kata
+  sandi baru** dan **Ulangi kata sandi baru** `RahasiaNikah2028`, klik **Ganti kata sandi**. Di
+  Firefox klik menu lain.
   **Harusnya**: Firefox otomatis kembali ke halaman masuk.
-- [ ] **13.3** **Pengaturan → Cadangan**: unduh **data** (JSON) dan **foto** (ZIP).
-  **Harusnya**: kedua file terunduh dan bisa dibuka.
+- [ ] **13.3** **Pengaturan → Cadangan**: unduh **Semua data (JSON)**, **Semua foto (ZIP)**, dan
+  **Daftar tamu (Excel)**.
+  **Harusnya**: ketiganya terunduh dan bisa dibuka.
 
 ## Bagian 13b. Persiapan dan hari-H tambahan
 
@@ -484,22 +619,45 @@ Admin di laptop kini dibuka di `http://localhost:4173/admin`. Agar login dan tom
   (paling lama 30 detik).
 - [ ] **13b.2** **Persiapan → Rundown**: isi tiga kegiatan, geser kegiatan kedua +15 menit.
   **Harusnya**: kegiatan kedua dan ketiga mundur 15 menit; tautan MC menampilkan jam baru.
-- [ ] **13b.3** Tandai satu tamu **Tamu VIP**. Buka **Check-in → Kabar VIP → Buka** di HP kedua, ketuk
-  **Aktifkan suara**. Pindai tamu itu di `/scan`. **Harusnya**: scanner berbunyi VIP, HP keluarga
+- [ ] **13b.3** **(alat)** Tandai satu tamu **Tamu VIP**. Buka **Check-in → Kabar VIP → Buka** di HP
+  kedua, ketuk **Aktifkan suara**. Pindai tamu itu di `/scan`. **Harusnya**: scanner berbunyi VIP, HP keluarga
   berbunyi/bergetar dalam 10 detik, admin mendapat toast "Tamu VIP datang".
-- [ ] **13b.4** **Perangkat → Tambah perangkat** jenis **Layar sapa/dapur**, pasang di laptop yang
-  tersambung TV (`/layar/pasang`). Pindai dua tamu. **Harusnya**: nama tampil besar bergantian.
+- [ ] **13b.4** **(alat)** **Perangkat → Tambah perangkat** jenis **Layar sapa/dapur**, pasang di
+  laptop yang tersambung TV (`/layar/pasang`). Pindai dua tamu. **Harusnya**: nama tampil besar bergantian.
   Pilih **Dapur**, isi **Porsi siap** `300` di Check-in. **Harusnya**: sisa porsi = 300 − orang hadir.
 - [ ] **13b.5** **Hari-H → Doorprize**: tambah hadiah jumlah 2, klik **Undi**. **Harusnya**: layar
   penuh, nama berputar lalu pemenang dari tamu yang sudah check-in. **Undi ulang (tidak maju)**:
   nama dicoret, pemenang baru tidak pernah sama.
-- [ ] **13b.6** Di HP tamu buka `/u/KODE/undangan`, bagian Ucapan → **Rekam pesan suara** (izinkan
-  mikrofon), bicara 5 detik, **Berhenti**, **Kirim**. Ulangi di iPhone (Safari).
-  **Harusnya**: di **Ucapan → Pesan suara** keduanya bisa diputar.
+- [ ] **13b.6** **Persiapan → Seserahan**: **Tambah barang** `Mukena`, **Penanggung jawab** `Ibu`,
+  **Harga** `350.000`, **Simpan**. Klik statusnya di tabel dan ubah ke **Dibeli**.
+  **Harusnya**: **Total harga** Rp 350.000, status langsung berubah tanpa membuka formulir.
+- [ ] **13b.7** **Persiapan → Moodboard**: klik **Pilih foto** di Dekorasi pelaminan dan unggah dua
+  foto, tambah satu **Catatan**, lalu **Tautan vendor → Salin tautan**. Buka tautannya di HP.
+  **Harusnya**: vendor melihat foto dan catatan itu tanpa masuk, dan tidak bisa mengubahnya. **Ganti
+  tautan** membuat tautan lama tidak berlaku.
+
+### Meja buwuh
+
+- [ ] **13b.8** **Perangkat → Tambah perangkat** jenis **Meja buwuh**, nama `HP Meja Buwuh`. Di HP itu
+  buka `/buwuh/pasang`, ketik kodenya, **Pasangkan**.
+  **Harusnya**: ditanya "HP ini mencatat apa?". Pilih **Uang**.
+- [ ] **13b.9** Ketuk lembar **100.000**, **Lanjut: isi nama**, **Nama** `Pak Karto`, pilih atau isi alamat,
+  **Simpan**.
+  **Harusnya**: tertulis "Tersimpan: Pak Karto", dan layar kembali ke angka kosong. Buka riwayat:
+  catatannya ada dan masih bisa diubah selama 10 menit.
+- [ ] **13b.10** **(alat)** Nyalakan mode pesawat, catat satu lagi (`Bu Karto`, lembar **50.000**), lalu matikan
+  mode pesawat.
+  **Harusnya**: saat offline tertulis "Offline · 1", lalu "Terkirim". Di admin **Hari-H → Buwuh**
+  keduanya muncul dan **Total uang** Rp 150.000.
+- [ ] **13b.11** Di HP itu ketuk ikon kotak (**Ganti ke meja barang**) → **Ganti**, lalu catat beras
+  5 kg dari `Mbah Darmo`.
+  **Harusnya**: di admin muncul di **Rekap barang** sebagai beras 5 kg, dan tidak menambah Total uang.
+  **⋯ → Ekspor Excel** berisi semua catatan.
 
 ## Bagian 14. Gladi bersih hari-H (H-7, di gedung)
 
-- [ ] **14.1** Di pintu masuk, cek sinyal/Wi-Fi. Jalankan **Uji kesiapan** di semua HP: hijau.
+- [ ] **14.1** Di pintu masuk, cek sinyal/Wi-Fi. Jalankan **Uji kesiapan** di semua HP: "Semua
+  pemeriksaan lulus".
 - [ ] **14.2** Ajak 10–20 orang berpura-pura jadi tamu (QR di HP dan QR cetak), termasuk rombongan dan
   satu tamu baru (walk-in).
 - [ ] **14.3** Di tengah gladi, matikan internet 10 menit. Check-in tetap jalan; setelah internet

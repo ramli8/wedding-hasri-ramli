@@ -56,6 +56,9 @@ export function daysUntil(iso: string, now = Date.now()): number {
   return wibDay(Date.parse(iso)) - wibDay(now);
 }
 
+/** Acara hanya bertanggal disimpan 00.00 WIB; jam itu bukan jam acara dan tidak boleh ditampilkan. */
+export const hasClockTime = (iso: string) => (Date.parse(iso) + WIB_OFFSET_MS) % 86_400_000 !== 0;
+
 const clock = (iso: string) =>
   new Intl.DateTimeFormat("id-ID", {
     timeZone: TIME_ZONE,

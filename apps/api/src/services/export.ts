@@ -44,15 +44,20 @@ export async function exportAllData(db: Db, appVersion: string) {
 /**
  * ZIP seluruh foto (`<id>/large.jpg` atau `large.webp`, dan `thumb.webp`) sebagai aliran: satu berkas diproses per
  * tarikan, jadi memori tetap kecil walau fotonya banyak dan besar. WebP sudah terkompresi,
- * jadi disimpan tanpa kompresi ulang.
+ * jadi disimpan tanpa kompresi ulang. `skip`: id foto yang punya ZIP sendiri (kiriman tamu di menu
+ * Ucapan), supaya ZIP ini tidak melewati batas 4 GB.
  */
-export async function mediaZipStream(dir: string): Promise<ReadableStream<Uint8Array>> {
+export async function mediaZipStream(
+  dir: string,
+  skip: ReadonlySet<string> = new Set(),
+): Promise<ReadableStream<Uint8Array>> {
   let ids: string[] = [];
   try {
     ids = (await readdir(dir, { withFileTypes: true }))
-      // Folder `voice` berisi pesan suara (bukan foto), punya ZIP sendiri di menu Ucapan.
-      .filter((entry) => entry.isDirectory() && entry.name !== "voice")
+      // `voice` (pesan suara) dan `music` (musik latar) bukan foto.
+      .filter((entry) => entry.isDirectory() && !["voice", "music"].includes(entry.name))
       .map((entry) => entry.name)
+      .filter((id) => !skip.has(id))
       .sort();
   } catch {
     // Folder belum ada: ZIP kosong.

@@ -16,24 +16,32 @@ import { getDisplayNameInitials } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import { formatDateTime } from "../lib/datetime.js";
 import { guestbookQuery, useRefresh } from "../lib/queries.js";
+import { GuestUploads } from "./guest-uploads.js";
 import { VoiceMessages } from "./voice-messages.js";
 
 type Visibility = "" | "shown" | "hidden";
 
 const PAGE_SIZE = 20;
 
-/** Menu Ucapan: tulisan dari buku tamu undangan dan pesan suara (hanya untuk pengantin). */
+/** Menu Ucapan: tulisan dari buku tamu undangan, pesan suara, dan foto dari tamu. */
 export function GuestbookPage() {
-  const [kind, setKind] = useState<"tulisan" | "suara">("tulisan");
+  const [kind, setKind] = useState<"tulisan" | "suara" | "foto">("tulisan");
   return (
     <>
       <Tabs value={kind} onValueChange={(value) => setKind(value as typeof kind)}>
         <TabsList>
           <TabsTrigger value="tulisan">Tulisan</TabsTrigger>
           <TabsTrigger value="suara">Pesan suara</TabsTrigger>
+          <TabsTrigger value="foto">Foto</TabsTrigger>
         </TabsList>
       </Tabs>
-      {kind === "tulisan" ? <WrittenGuestbook /> : <VoiceMessages />}
+      {kind === "tulisan" ? (
+        <WrittenGuestbook />
+      ) : kind === "suara" ? (
+        <VoiceMessages />
+      ) : (
+        <GuestUploads />
+      )}
     </>
   );
 }

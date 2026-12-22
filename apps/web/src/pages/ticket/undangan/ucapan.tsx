@@ -330,7 +330,6 @@ function SemuaUcapan({
   loading: boolean;
   onClose: () => void;
 }) {
-  const { texts } = useUndangan();
   const box = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
 
@@ -361,9 +360,7 @@ function SemuaUcapan({
   return (
     <div className="u-uc-all" role="dialog" aria-modal="true" aria-label="Semua ucapan">
       <header className="u-uc-all-head">
-        <Lbl>
-          {texts.ucapanLabel} · {total}
-        </Lbl>
+        <Lbl>{total} ucapan</Lbl>
         <button type="button" className="u-uc-send ghost" onClick={onClose}>
           Tutup
         </button>
@@ -413,10 +410,6 @@ export function Ucapan({ admin = false }: { admin?: boolean }) {
       <div className="u-uc7-grid">
         <div className="u-uc7-side">
           <header className="u-uc-head">
-            <Lbl>
-              {texts.ucapanLabel}
-              {total ? ` · ${total}` : ""}
-            </Lbl>
             <h2 className="u-h2">
               <Judul text={texts.ucapanJudul} />
             </h2>

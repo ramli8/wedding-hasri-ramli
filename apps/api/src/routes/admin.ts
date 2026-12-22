@@ -9,6 +9,7 @@ import { guestbookAdminRoutes, rsvpAdminRoutes } from "./engage.js";
 import { eventRoutes } from "./events.js";
 import { exportRoutes } from "./export.js";
 import { groupRoutes } from "./groups.js";
+import { guestUploadAdminRoutes } from "./guest-uploads.js";
 import { guestRoutes } from "./guests.js";
 import { homeRoutes } from "./home.js";
 import { invitationAdminRoutes } from "./invitation.js";
@@ -58,6 +59,7 @@ export function adminRoutes(deps: AppDeps, onChange: () => void = () => {}) {
       .route("/layar", layarAdminRoutes(deps))
       .route("/doorprize", doorprizeRoutes(deps))
       .route("/voice", voiceAdminRoutes(deps))
+      .route("/guest-uploads", guestUploadAdminRoutes(deps))
       .route("/rsvps", rsvpAdminRoutes(deps))
       .route("/guestbook", guestbookAdminRoutes(deps))
   );

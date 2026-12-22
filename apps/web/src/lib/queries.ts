@@ -81,6 +81,7 @@ export function useRefresh() {
       | "layar"
       | "doorprize"
       | "voice"
+      | "guest-uploads"
       | "seo"
       | "events"
       | "groups"
@@ -242,6 +243,15 @@ export const doorprizeQuery = queryOptions({
   // Tamu terus masuk selama acara; jumlah peserta undian ikut bertambah.
   refetchInterval: 30_000,
 });
+
+export const guestUploadsQuery = (page: number) =>
+  queryOptions({
+    queryKey: ["guest-uploads", page],
+    queryFn: () => adminApi.guestUploads.list(page),
+    placeholderData: (previous) => previous,
+    // Foto masuk selama acara berlangsung.
+    refetchInterval: 30_000,
+  });
 
 export const voiceQuery = queryOptions({
   queryKey: ["voice"],

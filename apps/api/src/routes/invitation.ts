@@ -12,6 +12,8 @@ import {
   giftOrderSchema,
   invitationTextsInputSchema,
   liveInputSchema,
+  MUSIC_MAX_BYTES,
+  MUSIC_MAX_MB,
   sectionsInputSchema,
   storyInputSchema,
   storyOrderSchema,
@@ -19,8 +21,10 @@ import {
   wishOrderSchema,
 } from "@wedding/shared";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../http/env.js";
+import { AppError } from "../http/errors.js";
 import { validate } from "../http/validate.js";
 import {
   createFaq,
@@ -58,6 +62,7 @@ import {
   saveSections,
   saveTexts,
 } from "../services/layout.js";
+import { removeMusic, saveMusic } from "../services/music.js";
 import {
   adminWish,
   listAdminWishes,
@@ -227,6 +232,38 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
       })
       .put("/live", validate("json", liveInputSchema), async (c) => {
         return c.json({ live: await saveLive(db, c.req.valid("json")) });
+      })
+      .put(
+        "/music",
+        bodyLimit({
+          maxSize: MUSIC_MAX_BYTES + 512 * 1024,
+          onError: (c) =>
+            c.json(
+              {
+                error: {
+                  code: "VALIDATION_ERROR",
+                  message: `Ukuran musik maksimal ${MUSIC_MAX_MB} MB`,
+                },
+              },
+              413,
+            ),
+        }),
+        async (c) => {
+          const body = await c.req.parseBody().catch(() => null);
+          const file = body?.file;
+          if (!(file instanceof File) || file.size === 0) {
+            throw new AppError(400, "VALIDATION_ERROR", "Pilih berkas musik dulu");
+          }
+          const music = await saveMusic(db, config.mediaDir, {
+            data: Buffer.from(await file.arrayBuffer()),
+            name: file.name,
+          });
+          return c.json({ music });
+        },
+      )
+      .delete("/music", async (c) => {
+        await removeMusic(db, config.mediaDir);
+        return c.json({ ok: true });
       })
       .put("/extras", validate("json", extrasInputSchema), async (c) => {
         return c.json({ extras: await saveExtras(db, config.mediaDir, c.req.valid("json")) });

@@ -17,7 +17,7 @@ import { INVITATION_TEXT_DEFAULTS, SECTION_KEYS } from "@wedding/shared";
 import { inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { media as mediaTable } from "../src/db/schema.js";
+import { invitationSections, media as mediaTable } from "../src/db/schema.js";
 import {
   adminClient,
   createTestContext,
@@ -302,6 +302,7 @@ describe("isi undangan untuk tamu", () => {
       cover: { greeting: null, photo: null },
       sections: SECTION_KEYS.map((key) => ({ key, visible: true })),
       live: null,
+      musicUrl: null,
       eventDate: null,
     });
   });
@@ -556,6 +557,21 @@ describe("sampul dan susunan bagian", () => {
 
     const body = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
     expect(body.sections).toEqual(next);
+  });
+
+  it("bagian yang baru ada setelah susunan disimpan muncul di tempat bawaannya", async () => {
+    // Susunan lama tanpa "foto": galeri dipindah ke depan, FAQ disembunyikan.
+    const old = ["galeri", ...SECTION_KEYS.filter((k) => k !== "galeri" && k !== "foto")];
+    await ctx.db
+      .insert(invitationSections)
+      .values(old.map((key, i) => ({ key, sortOrder: i + 1, isVisible: key !== "faq" })));
+    const now = await sections();
+    const keys = now.map((s) => s.key);
+    expect(keys[0]).toBe("galeri");
+    expect(keys[keys.indexOf("rsvp") + 1]).toBe("foto");
+    expect(now.find((s) => s.key === "foto")?.visible).toBe(true);
+    expect(now.find((s) => s.key === "faq")?.visible).toBe(false);
+    expect(keys).toHaveLength(SECTION_KEYS.length);
   });
 
   it("menolak susunan yang tidak lengkap, ganda, atau berisi bagian asing", async () => {

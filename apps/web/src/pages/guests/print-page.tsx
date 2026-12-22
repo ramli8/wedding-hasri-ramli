@@ -71,36 +71,38 @@ export function PrintPage() {
           <p className="text-sm text-muted-foreground print:text-foreground">
             {guests.data.length} undangan. Urut nama.
           </p>
-          <table className="w-full rounded-lg border bg-card text-left text-sm print:text-xs">
-            <thead className="text-xs font-medium border-b border-border">
-              <tr>
-                <th className="w-10 px-2 py-2">✓</th>
-                <th className="px-2 py-2">Nama</th>
-                <th className="px-2 py-2">Kelompok</th>
-                <th className="px-2 py-2">Rombongan</th>
-                <th className="px-2 py-2">Kode</th>
-                <th className="px-2 py-2">Jumlah hadir</th>
-              </tr>
-            </thead>
-            <tbody>
-              {guests.data.map((guest) => (
-                <tr key={guest.id} className="border-b border-border break-inside-avoid">
-                  <td className="px-2 py-2">
-                    <span className="block size-5 border" />
-                  </td>
-                  <td className="px-2 py-2 font-semibold">{guest.displayName}</td>
-                  <td className="px-2 py-2">
-                    {guest.groupId ? (groupName.get(guest.groupId) ?? "") : ""}
-                  </td>
-                  <td className="px-2 py-2">{guest.isRombongan ? "Ya" : ""}</td>
-                  <td className="px-2 py-2 font-mono font-semibold">{guest.code}</td>
-                  <td className="px-2 py-2">
-                    <span className="block h-5 w-16 border-b border-border" />
-                  </td>
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full rounded-lg border bg-card text-left text-sm print:text-xs">
+              <thead className="text-xs font-medium border-b border-border">
+                <tr>
+                  <th className="w-10 px-2 py-2">✓</th>
+                  <th className="px-2 py-2">Nama</th>
+                  <th className="px-2 py-2">Kelompok</th>
+                  <th className="px-2 py-2">Rombongan</th>
+                  <th className="px-2 py-2">Kode</th>
+                  <th className="px-2 py-2">Jumlah hadir</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {guests.data.map((guest) => (
+                  <tr key={guest.id} className="border-b border-border break-inside-avoid">
+                    <td className="px-2 py-2">
+                      <span className="block size-5 border" />
+                    </td>
+                    <td className="px-2 py-2 font-semibold">{guest.displayName}</td>
+                    <td className="px-2 py-2">
+                      {guest.groupId ? (groupName.get(guest.groupId) ?? "") : ""}
+                    </td>
+                    <td className="px-2 py-2">{guest.isRombongan ? "Ya" : ""}</td>
+                    <td className="px-2 py-2 font-mono font-semibold">{guest.code}</td>
+                    <td className="px-2 py-2">
+                      <span className="block h-5 w-16 border-b border-border" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </>

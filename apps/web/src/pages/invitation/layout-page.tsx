@@ -3,10 +3,14 @@ import {
   type Extras,
   type Live,
   type MediaRef,
+  MUSIC_MAX_BYTES,
+  MUSIC_MAX_MB,
+  type Music,
   SECTION_LABEL,
   type Section,
 } from "@wedding/shared";
-import { type FormEvent, useState } from "react";
+import { Music2, Trash2 } from "lucide-react";
+import { type FormEvent, useRef, useState } from "react";
 import { ImageField } from "@/components/image-field";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
@@ -30,6 +34,7 @@ export function LayoutPage() {
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <CoverForm greeting={layout.data.cover.greeting} photo={layout.data.cover.photo} />
             <LiveForm live={layout.data.live} />
+            <MusicForm music={layout.data.music} />
             <ExtrasForm extras={layout.data.extras} />
           </div>
           <SectionList sections={layout.data.sections} />
@@ -212,6 +217,80 @@ function LiveForm({ live }: { live: Live | null }) {
           </Button>
         </div>
       </form>
+    </Card>
+  );
+}
+
+/** Musik latar: satu berkas MP3/M4A, langsung tersimpan begitu selesai diunggah. */
+function MusicForm({ music }: { music: Music | null }) {
+  const refresh = useRefresh();
+  const input = useRef<HTMLInputElement>(null);
+  const [tooBig, setTooBig] = useState(false);
+  const upload = useMutation({
+    mutationFn: (file: File) => adminApi.invitation.saveMusic(file),
+    onSuccess: () => refresh("invitation"),
+  });
+  const remove = useMutation({
+    mutationFn: () => adminApi.invitation.removeMusic(),
+    meta: { toast: "Terhapus" },
+    onSuccess: () => refresh("invitation"),
+  });
+  const error = tooBig
+    ? `Ukuran musik maksimal ${MUSIC_MAX_MB} MB`
+    : (upload.error?.message ?? remove.error?.message);
+
+  return (
+    <Card className="gap-4">
+      <CardHeader>
+        <CardTitle>Musik latar</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        {music && (
+          <div className="grid gap-2">
+            <p className="truncate text-sm font-medium">{music.name}</p>
+            {/* biome-ignore lint/a11y/useMediaCaption: musik latar, tanpa ucapan */}
+            <audio controls preload="none" src={music.url} className="w-full" />
+          </div>
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept="audio/mpeg,audio/mp4,.mp3,.m4a"
+          aria-label="Berkas musik"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            upload.reset();
+            remove.reset();
+            setTooBig(file.size > MUSIC_MAX_BYTES);
+            if (file.size <= MUSIC_MAX_BYTES) upload.mutate(file);
+          }}
+        />
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => input.current?.click()}
+            disabled={upload.isPending || remove.isPending}
+          >
+            <Music2 aria-hidden />
+            {upload.isPending ? "Mengunggah…" : music ? "Ganti musik" : "Pilih musik"}
+          </Button>
+          {music && !upload.isPending && (
+            <Button
+              variant="outline"
+              className="text-destructive"
+              onClick={() => remove.mutate()}
+              disabled={remove.isPending}
+            >
+              <Trash2 aria-hidden />
+              Hapus
+            </Button>
+          )}
+        </div>
+      </CardContent>
     </Card>
   );
 }

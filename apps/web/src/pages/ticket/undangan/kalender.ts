@@ -1,6 +1,6 @@
 /**
  * Simpan acara ke kalender tamu: tautan Google Calendar, dan berkas .ics untuk Apple Calendar,
- * Outlook, Samsung, dan aplikasi kalender lain. Semua waktu dalam UTC.
+ * Outlook, Samsung, dan aplikasi kalender lain. Waktu dalam UTC; acara seharian memakai tanggal WIB.
  */
 
 export type AcaraKalender = {
@@ -8,6 +8,8 @@ export type AcaraKalender = {
   judul: string;
   mulai: string;
   selesai: string;
+  /** Jamnya tidak pasti: simpan sebagai acara sehari penuh di tanggal `mulai`. */
+  seharian?: boolean;
   tempat: string;
   catatan: string;
 };
@@ -19,11 +21,21 @@ const utc = (iso: string) =>
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}/, "");
 
+/** Tanggal WIB "20270521", ditambah `tambah` hari. */
+const tanggal = (iso: string, tambah = 0) =>
+  new Date(Date.parse(iso) + 7 * 3600_000 + tambah * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+    .replaceAll("-", "");
+
 export function googleCalendarUrl(a: AcaraKalender) {
   const q = new URLSearchParams({
     action: "TEMPLATE",
     text: a.judul,
-    dates: `${utc(a.mulai)}/${utc(a.selesai)}`,
+    // Tanggal selesai acara seharian tidak ikut dihitung, jadi hari berikutnya.
+    dates: a.seharian
+      ? `${tanggal(a.mulai)}/${tanggal(a.mulai, 1)}`
+      : `${utc(a.mulai)}/${utc(a.selesai)}`,
     location: a.tempat,
     details: a.catatan,
   });
@@ -44,8 +56,9 @@ export function buatIcs(a: AcaraKalender, sekarang = new Date()) {
     "BEGIN:VEVENT",
     `UID:${a.id}@hasri-ramli`,
     `DTSTAMP:${utc(sekarang.toISOString())}`,
-    `DTSTART:${utc(a.mulai)}`,
-    `DTEND:${utc(a.selesai)}`,
+    ...(a.seharian
+      ? [`DTSTART;VALUE=DATE:${tanggal(a.mulai)}`, `DTEND;VALUE=DATE:${tanggal(a.mulai, 1)}`]
+      : [`DTSTART:${utc(a.mulai)}`, `DTEND:${utc(a.selesai)}`]),
     `SUMMARY:${esc(a.judul)}`,
     `LOCATION:${esc(a.tempat)}`,
     `DESCRIPTION:${esc(a.catatan)}`,

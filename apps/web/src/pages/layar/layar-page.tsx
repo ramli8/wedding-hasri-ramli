@@ -167,7 +167,7 @@ function SapaView({ data }: { data: LayarFeed }) {
   const others = data.recent.filter((a) => a.id !== visible?.id).slice(0, 6);
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-between gap-8 px-6 py-12 text-center sm:px-12">
+    <div className="flex flex-1 flex-col items-center justify-between gap-8 px-6 pt-20 pb-12 text-center sm:px-12">
       <p className="text-sm font-medium tracking-[0.4em] text-neutral-400 uppercase sm:text-base">
         {data.couple && `Pernikahan ${data.couple}`}
       </p>
@@ -227,7 +227,7 @@ function DapurView({ data }: { data: LayarFeed }) {
   const notYet = k.rsvpPax === null ? null : Math.max(0, k.rsvpPax - k.arrivedPax);
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-8 px-6 py-16 sm:px-12">
+    <div className="flex flex-1 flex-col justify-center gap-8 px-6 py-20 sm:px-12">
       <div className="text-center">
         <p className="text-sm font-medium tracking-[0.4em] text-neutral-400 uppercase sm:text-base">
           Dapur

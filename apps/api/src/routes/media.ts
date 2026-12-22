@@ -8,6 +8,7 @@ import {
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { sendAudio } from "../http/audio.js";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { AppError } from "../http/errors.js";
 import { validate } from "../http/validate.js";
@@ -21,6 +22,7 @@ import {
   saveMedia,
   sweepOrphanMedia,
 } from "../services/media.js";
+import { MUSIC_FILE_RE, musicFile } from "../services/music.js";
 
 const idParam = z.object({ id: z.uuid() });
 
@@ -73,9 +75,20 @@ const fileParam = z.object({
   file: z.enum(["large.webp", "large.jpg", "thumb.webp", MEDIA_JPEG_FILE, MEDIA_OG_FILE]),
 });
 
-/** Menyajikan gambar tanpa login. Id acak dan tidak pernah berubah isinya, jadi boleh di-cache lama. */
+const musicParam = z.object({ file: z.string().regex(MUSIC_FILE_RE) });
+
+/** Menyajikan gambar dan musik latar tanpa login. Id acak dan tidak pernah berubah isinya, jadi boleh di-cache lama. */
 export function mediaPublicRoutes({ db, config }: AppDeps) {
-  return new Hono<AppEnv>().get("/:id/:file", validate("param", fileParam), async (c) => {
+  const music = new Hono<AppEnv>().get("/:file", validate("param", musicParam), async (c) =>
+    sendAudio(
+      c,
+      await musicFile(config.mediaDir, c.req.valid("param").file),
+      "public, max-age=31536000, immutable",
+    ),
+  );
+  // "/music" didaftarkan lebih dulu agar tidak dibaca sebagai id gambar.
+  const app = new Hono<AppEnv>().route("/music", music);
+  return app.get("/:id/:file", validate("param", fileParam), async (c) => {
     const { id, file } = c.req.valid("param");
     // Hanya gambar yang masih ada di database: folder sisa gambar yang sudah dihapus tidak tersaji.
     if (!(await mediaExists(db, id)))

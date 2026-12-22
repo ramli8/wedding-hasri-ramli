@@ -284,6 +284,7 @@ export const SECTION_KEYS = [
   "acara",
   "siaran",
   "rsvp",
+  "foto",
   "amplop",
   "wishlist",
   "faq",
@@ -299,6 +300,7 @@ export const SECTION_LABEL: Record<SectionKey, string> = {
   galeri: "Galeri",
   acara: "Waktu dan tempat",
   rsvp: "Konfirmasi kehadiran",
+  foto: "Foto dari tamu",
   amplop: "Amplop digital",
   wishlist: "Wishlist hadiah",
   faq: "Tanya jawab",
@@ -393,10 +395,18 @@ export const extrasSchema = z.object({
 export type Extras = z.infer<typeof extrasSchema>;
 export const extrasResponseSchema = z.object({ extras: extrasSchema });
 
+/** Musik latar undangan: satu lagu, diputar setelah sampul dibuka. MP3/M4A bisa di semua HP. */
+export const MUSIC_MAX_MB = 20;
+export const MUSIC_MAX_BYTES = MUSIC_MAX_MB * 1024 * 1024;
+export const musicSchema = z.object({ url: z.string(), name: z.string() });
+export type Music = z.infer<typeof musicSchema>;
+export const musicResponseSchema = z.object({ music: musicSchema.nullable() });
+
 export const layoutResponseSchema = z.object({
   cover: coverSchema,
   sections: z.array(sectionSchema),
   live: liveSchema.nullable(),
+  music: musicSchema.nullable(),
   extras: extrasSchema,
   /** Teks yang diganti admin saja; sisanya bawaan (INVITATION_TEXT_DEFAULTS). */
   texts: invitationTextsSavedSchema,
@@ -439,6 +449,8 @@ export const invitationResponseSchema = z.object({
   cover: coverSchema,
   sections: z.array(sectionSchema),
   live: liveSchema.nullable(),
+  /** Alamat berkas musik latar; null = tanpa musik. */
+  musicUrl: z.string().nullable(),
   /** Waktu mulai acara paling awal, untuk sampul. */
   eventDate: z.string().nullable(),
 });

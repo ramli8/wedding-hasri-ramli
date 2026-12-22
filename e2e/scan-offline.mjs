@@ -471,7 +471,18 @@ try {
   );
 
   const devB = (await admin("GET", "/devices")).json.items.find((d) => d.name === "HP Gerbang B");
+  // B masih menyimpan satu tamu baru yang belum terkirim saat dicabut.
+  await B.goto(`${WEB}/scan`, { waitUntil: "networkidle0" });
+  await openSearch(B);
+  await B.setOfflineMode(true);
+  await clickButton(B, "Tamu baru (tidak di daftar)");
+  await B.waitForSelector("[role=dialog] input");
+  await B.type("[role=dialog] input", "Tamu Tertahan");
+  await clickButton(B, "Catat masuk");
+  await B.waitForSelector("[role=alertdialog]");
+  await closeOverlay(B);
   await admin("POST", `/devices/${devB.id}/revoke`, {});
+  await B.setOfflineMode(false);
   await B.goto(`${WEB}/scan/siap`, { waitUntil: "networkidle0" });
   await waitText(B, "Perangkat aktif");
   await waitSyncButton(B);
@@ -479,6 +490,20 @@ try {
   await waitText(B, "dicabut", 20000);
   check(true, "perangkat B tahu dirinya dicabut setelah online");
   await B.screenshot({ path: `${OUT}/10-revoked.png` });
+
+  console.log("== perangkat B dipasangkan ulang: check-in yang tertahan ikut terkirim");
+  const baru = (await admin("POST", "/devices", { name: "HP Gerbang B2", kind: "scanner" })).json;
+  await B.goto(`${WEB}/scan/pasang`, { waitUntil: "networkidle0" });
+  await waitText(B, "belum terkirim tetap aman");
+  await B.type("input", (baru.code ?? baru.pairingCode).replace("-", ""));
+  await clickButton(B, "Pasangkan");
+  await B.waitForFunction(() => location.pathname === "/scan", { timeout: 30000 });
+  await sleep(1500);
+  dash = await dashboard();
+  check(
+    dash.totals.arrived === 7,
+    `check-in perangkat yang dicabut tidak hilang: total 7 (dapat ${dash.totals.arrived})`,
+  );
 } catch (err) {
   console.log("KEGAGALAN SKRIP:", err.stack?.split("\n").slice(0, 5).join("\n"));
   problems.push(`skrip berhenti: ${err.message}`);

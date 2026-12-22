@@ -15,6 +15,7 @@ import {
   Pengantar,
   Penutup,
   Siaran,
+  Usai,
 } from "./undangan/bagian.js";
 import {
   DataCtx,
@@ -23,7 +24,9 @@ import {
   type Undangan,
   useUndangan,
 } from "./undangan/data.js";
+import { FotoTamu } from "./undangan/foto-tamu.js";
 import { CodeCtx, useReveal } from "./undangan/kit.js";
+import { Musik, mulaiMusik } from "./undangan/musik.js";
 import { Rsvp, ticketQuery } from "./undangan/rsvp.js";
 import { Ucapan } from "./undangan/ucapan.js";
 import "./undangan/undangan.css";
@@ -34,7 +37,8 @@ import "./undangan/undangan.css";
  * `/` untuk pengunjung umum tanpa undangan (tanpa RSVP dan tiket, tetapi tetap bisa menulis ucapan
  * dengan nama sendiri; Tanda kasih juga disembunyikan). Isi dari database lewat
  * `GET /public/invitation` (diisi di menu admin Undangan); bagian yang kosong atau disembunyikan
- * admin tidak tampil. Rekening, wishlist, dan alamat kado diambil terpisah dengan kode tamu.
+ * admin tidak tampil. Mulai hari acara tamu bisa mengirim foto, dan besoknya setelah acara terakhir
+ * RSVP dan tiket berganti menjadi ucapan terima kasih. Rekening, wishlist, dan alamat kado diambil terpisah dengan kode tamu.
  *
  * Pintu ketiga `/admin/lihat-undangan` (`mempelai`): tampilan umum `/` tanpa sampul, ditambah alat
  * membalas sebagai mempelai dan menyembunyikan ucapan. Alat itu tidak pernah muncul di tautan tamu
@@ -100,7 +104,10 @@ function Isi({ mempelai }: { mempelai: boolean }) {
       {gate === "on" && (
         <Sampul
           guest={guest}
-          onOpen={() => scrollTo(0, 0)}
+          onOpen={() => {
+            mulaiMusik();
+            scrollTo(0, 0);
+          }}
           onGone={() => {
             scrollTo(0, 0);
             setGate("gone");
@@ -130,6 +137,7 @@ function Isi({ mempelai }: { mempelai: boolean }) {
         <section aria-label="Penutup">
           <Penutup />
         </section>
+        {d.musicUrl && !mempelai && <Musik url={d.musicUrl} tampil={gate === "gone"} />}
       </main>
     </CodeCtx.Provider>
   );
@@ -185,10 +193,25 @@ function bagian(
         )
       );
     case "rsvp":
+      // Besoknya setelah acara terakhir, RSVP dan tiket berganti menjadi ucapan terima kasih.
       return (
-        code && (
+        code &&
+        (d.usai ? (
+          <section aria-label="Terima kasih" className="u-band">
+            <Usai />
+          </section>
+        ) : (
           <section aria-label="Konfirmasi kehadiran" className="u-band">
             <Rsvp />
+          </section>
+        ))
+      );
+    case "foto":
+      return (
+        code &&
+        d.mulai && (
+          <section aria-label="Foto dari tamu">
+            <FotoTamu />
           </section>
         )
       );

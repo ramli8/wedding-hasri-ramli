@@ -134,7 +134,9 @@ api, variabel `MEDIA_DIR`) dalam folder per gambar: `<id>/large.jpg` (JPEG asli 
   kalau volume hilang, baris gambar masih ada tetapi fotonya tidak.
 - Aturan cache Cloudflare: `/media/*` boleh di-cache (WebP di-cache secara bawaan); hanya `/api/*` yang dilewati.
 - Image API memasang `sharp` (modul native) saat build, seperti argon2; versinya mengikuti `pnpm-lock.yaml`.
-- Satu foto resolusi asli bisa beberapa MB. Perhatikan sisa disk VPS bila galeri besar.
+- Satu foto resolusi asli bisa beberapa MB. Perhatikan sisa disk VPS bila galeri besar. Mulai hari
+  acara tamu juga bisa mengirim foto (paling banyak 20 per tamu, ±5–10 MB per foto). Sediakan ruang
+  kosong ±20 GB sebelum hari-H; di bawah 2 GB, foto dari tamu ditolak dengan pesan yang jelas.
 
 ## Belum ada (menyusul)
 

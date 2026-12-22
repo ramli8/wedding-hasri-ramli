@@ -4,10 +4,12 @@ import {
   guestbookListResponseSchema,
   guestbookPostResponseSchema,
   guestPhotoResponseSchema,
+  guestUploadResponseSchema,
   invitationResponseSchema,
   moodboardSchema,
   myClaimsResponseSchema,
   myTasksResponseSchema,
+  myUploadsResponseSchema,
   panitiaTaskResponseSchema,
   publicRundownSchema,
   type RsvpRequest,
@@ -68,6 +70,15 @@ export const publicApi = {
     form.append("audio", audio, `pesan.${ext}`);
     return request(`${base}/voice`, voiceUploadResponseSchema, { method: "POST", body: form });
   },
+  /** Foto yang sudah dikirim tamu ini. */
+  uploads: (code: string) => request(`${base}/uploads/${code}`, myUploadsResponseSchema),
+  /** Satu foto dari tamu, dikirim apa adanya. */
+  sendUpload: (code: string, file: File) =>
+    request(`${base}/uploads/${code}`, guestUploadResponseSchema, {
+      method: "POST",
+      headers: { "content-type": file.type || "image/jpeg" },
+      body: file,
+    }),
   /** Sampul undangan dibuka; `keepalive` agar tetap terkirim walau halaman langsung ditutup. */
   opened: (code: string) =>
     request(`${base}/opened`, okSchema, { ...withBody("POST", { code }), keepalive: true }),

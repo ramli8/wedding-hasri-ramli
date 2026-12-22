@@ -44,6 +44,7 @@ export const MEDIA_USERS: { table: string; column: string }[] = [
   { table: "vendor_payments", column: "proof_media_id" },
   { table: "moodboard_config", column: "cover_media_id" },
   { table: "moodboard_photos", column: "media_id" },
+  { table: "guest_uploads", column: "media_id" },
 ];
 
 const toMedia = (row: typeof media.$inferSelect): Media => ({
@@ -92,13 +93,16 @@ type Prepared = {
  * JPEG disimpan apa adanya: data gambarnya disalin byte demi byte (tanpa kompres ulang, tanpa
  * perkecilan), hanya metadata yang dibuang (lihat stripJpegMetadata). Jauh lebih cepat daripada
  * mengodekan ulang (foto 24 MP: ±0,06 detik, bukan ±7 detik) dan berkasnya tetap seukuran asli.
- * null bila bukan JPEG biasa atau melebihi MAX_LARGE_SIDE; pemanggil memakai jalur WebP.
+ * null bila bukan JPEG biasa atau sisinya melebihi `maxSide`; pemanggil memakai jalur WebP.
  */
-async function prepareOriginalJpeg(input: Buffer): Promise<Prepared | null> {
+async function prepareOriginalJpeg(
+  input: Buffer,
+  maxSide = MAX_LARGE_SIDE,
+): Promise<Prepared | null> {
   const meta = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
   if (meta.format !== "jpeg" || !meta.width || !meta.height) return null;
   if (meta.width * meta.height > MAX_INPUT_PIXELS) return null;
-  if (Math.max(meta.width, meta.height) > MAX_LARGE_SIDE) return null;
+  if (Math.max(meta.width, meta.height) > maxSide) return null;
   const orientation = meta.orientation ?? 1;
   const large = stripJpegMetadata(input, orientation);
   if (!large) return null;
@@ -143,8 +147,32 @@ export async function saveMedia(
   dir: string,
   input: { buffer: Buffer; originalName: string | null },
 ): Promise<Media> {
-  const prepared = await prepare(input.buffer);
+  return storePrepared(db, dir, await prepare(input.buffer), input.originalName);
+}
 
+/**
+ * Foto kiriman tamu: hanya JPEG, berapa pun sisinya (sampai MAX_INPUT_PIXELS). Jalur WebP sengaja
+ * tidak dipakai: PNG 24 MP memakan ±770 MB memori, cukup untuk mematikan API saat hari-H, sedangkan
+ * JPEG 50 MP hanya ±100 MB.
+ */
+export async function saveOriginalJpeg(db: Db, dir: string, buffer: Buffer): Promise<Media> {
+  const prepared = await prepareOriginalJpeg(buffer, Number.POSITIVE_INFINITY).catch(() => null);
+  if (!prepared) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      "Foto tidak bisa dibaca. Kirim foto JPEG dari galeri HP, maksimal 50 megapiksel.",
+    );
+  }
+  return storePrepared(db, dir, prepared, null);
+}
+
+async function storePrepared(
+  db: Db,
+  dir: string,
+  prepared: Prepared,
+  originalName: string | null,
+): Promise<Media> {
   const id = randomUUID();
   const folder = join(dir, id);
   await mkdir(folder, { recursive: true });
@@ -159,7 +187,7 @@ export async function saveMedia(
         height: prepared.height,
         bytes: prepared.large.length,
         format: prepared.format,
-        originalName: input.originalName?.slice(0, 200) || null,
+        originalName: originalName?.slice(0, 200) || null,
       })
       .returning();
     if (!row) throw new Error("Gagal menyimpan gambar");
@@ -270,7 +298,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
  * Menghapus folder gambar di disk yang tidak punya baris di database (mis. ikut dipulihkan dari
- * cadangan setelah gambarnya dihapus). Folder lain (mis. `voice/`) tidak disentuh, dan folder yang
+ * cadangan setelah gambarnya dihapus). Folder lain (mis. `voice/`, `music/`) tidak disentuh, dan folder yang
  * lebih muda dari ORPHAN_TTL_MS dibiarkan karena bisa jadi unggahan yang barisnya belum tersimpan.
  */
 async function sweepOrphanFolders(db: Db, dir: string, now: number): Promise<number> {

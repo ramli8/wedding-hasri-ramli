@@ -8,6 +8,7 @@ export * from "./doorprize.js";
 export * from "./errors.js";
 export * from "./events.js";
 export * from "./groups.js";
+export * from "./guest-uploads.js";
 export * from "./guestbook.js";
 export * from "./guests.js";
 export * from "./home.js";

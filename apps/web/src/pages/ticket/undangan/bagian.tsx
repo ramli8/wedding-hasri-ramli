@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { GiftsResponse, InvitationEvent, MediaRef, Wish } from "@wedding/shared";
+import type { GiftsResponse, MediaRef, Wish } from "@wedding/shared";
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Gift, MapPin, Wallet } from "lucide-react";
 import {
   type CSSProperties,
@@ -12,8 +12,9 @@ import {
 import { publicApi } from "../../../lib/public-api.js";
 import { safeHref } from "../../../lib/safe-url.js";
 import type { PhotoId } from "../issue/photos.js";
+import { type AcaraTamu, entriKalender, jamAcara } from "./acara.js";
 import { claimsQuery, giftsQuery, Judul, longDate, useUndangan, wib } from "./data.js";
-import { type AcaraKalender, pakaiApple, simpanKeKalender } from "./kalender.js";
+import { pakaiApple, simpanKeKalender } from "./kalender.js";
 import { CopyBtn, DrawName, Foto, Lbl, Script, useCode, useScene } from "./kit.js";
 import { ticketQuery } from "./rsvp.js";
 
@@ -92,7 +93,6 @@ export function Mempelai() {
   return (
     <div className="u-mp u-sec u-wrap">
       <header className="u-sec-head c">
-        <Lbl>{d.texts.mempelaiLabel}</Lbl>
         <h2 className="u-h2">
           <Judul text={d.texts.mempelaiJudul} />
         </h2>
@@ -328,7 +328,6 @@ export function Galeri() {
   return (
     <div className="u-gl u-sec u-wrap">
       <header className="u-gl-head">
-        <Lbl>{d.texts.galeriLabel}</Lbl>
         <h2 className="u-h2">
           <Judul text={d.texts.galeriJudul} />
         </h2>
@@ -357,7 +356,7 @@ export function Galeri() {
 
 const DOW = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
-type Hari = { key: string; day: number; events: InvitationEvent[] };
+type Hari = { key: string; day: number; events: AcaraTamu[] };
 type Bulan = {
   key: string;
   year: number;
@@ -367,7 +366,7 @@ type Bulan = {
 };
 
 /** Acara (yang punya jam mulai) dikelompokkan per bulan lalu per tanggal, dalam WIB. */
-function kelompokkan(events: InvitationEvent[]): Bulan[] {
+function kelompokkan(events: AcaraTamu[]): Bulan[] {
   const months = new Map<string, Bulan>();
   for (const e of events) {
     if (!e.startsAt) continue;
@@ -385,31 +384,11 @@ function kelompokkan(events: InvitationEvent[]): Bulan[] {
   return [...months.values()];
 }
 
-/** Satu entri kalender untuk satu tanggal; dua acara di hari yang sama digabung. */
-function entriKalender(h: Hari, names: string): AcaraKalender | null {
-  const evs = h.events.filter((e) => e.startsAt);
-  const first = evs[0];
-  if (!first?.startsAt) return null;
-  const end = (e: InvitationEvent) =>
-    e.endsAt ?? new Date(Date.parse(e.startsAt ?? "") + 2 * 3600_000).toISOString();
-  const nama = evs.map((e) => e.name).join(" & ");
-  const peta = evs.map((e) => safeHref(e.mapsUrl)).find(Boolean);
-  return {
-    id: `${evs.map((e) => e.id).join("-")}`,
-    judul: `${nama} ${names}`,
-    mulai: first.startsAt,
-    // Tanpa jam selesai: anggap dua jam.
-    selesai: evs.map(end).sort().at(-1) ?? end(first),
-    tempat: [first.venueName, first.address].filter(Boolean).join(", "),
-    catatan: `${nama} pernikahan ${names}.${peta ? ` Peta: ${peta}` : ""}`,
-  };
-}
-
 /**
  * Tamu berkode melihat acara yang ia diundang (dari tiketnya); pengunjung umum melihat semua acara.
  * Setiap tanggal acara dilingkari di kalender dan bisa diketuk untuk disimpan.
  */
-function useAcaraTamu(): InvitationEvent[] {
+function useAcaraTamu(): AcaraTamu[] {
   const d = useUndangan();
   const code = useCode();
   const ticket = useQuery(ticketQuery(code));
@@ -422,8 +401,15 @@ function useAcaraTamu(): InvitationEvent[] {
     venueName: e.venueName,
     address: e.address,
     mapsUrl: e.mapsUrl,
+    session: e.session,
   }));
 }
+
+const Lingkar = () => (
+  <svg viewBox="0 0 60 60" aria-hidden="true">
+    <path d="M30 6c14 0 25 9 24 23-1 15-13 25-27 24C13 52 5 42 6 28 7 15 18 5 33 7" />
+  </svg>
+);
 
 export function Acara() {
   const d = useUndangan();
@@ -464,7 +450,16 @@ export function Acara() {
               ))}
               {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
                 const h = m.days.get(n);
-                const kal = h && entriKalender(h, d.names);
+                const kal = h && entriKalender(h.events, d.names);
+                // Acara sudah lewat: tanggalnya tetap dilingkari, tetapi tidak perlu disimpan lagi.
+                if (kal && d.usai) {
+                  return (
+                    <span key={n} className="u-ac2-day on lewat">
+                      {n}
+                      <Lingkar />
+                    </span>
+                  );
+                }
                 return kal ? (
                   <button
                     key={n}
@@ -474,9 +469,7 @@ export function Acara() {
                     onClick={() => simpanKeKalender(kal, `undangan-${m.key}-${n}.ics`)}
                   >
                     {n}
-                    <svg viewBox="0 0 60 60" aria-hidden="true">
-                      <path d="M30 6c14 0 25 9 24 23-1 15-13 25-27 24C13 52 5 42 6 28 7 15 18 5 33 7" />
-                    </svg>
+                    <Lingkar />
                   </button>
                 ) : (
                   <span key={n} className="u-ac2-day">
@@ -488,11 +481,13 @@ export function Acara() {
           </div>
         );
       })}
-      <p className="u-ac2-hint">
-        {banyak || !satu
-          ? `Ketuk tanggal yang dilingkari untuk menyimpan ke ${app}`
-          : `Ketuk tanggal ${satu.day} untuk menyimpan ke ${app}`}
-      </p>
+      {!d.usai && (
+        <p className="u-ac2-hint">
+          {banyak || !satu
+            ? `Ketuk tanggal yang dilingkari untuk menyimpan ke ${app}`
+            : `Ketuk tanggal ${satu.day} untuk menyimpan ke ${app}`}
+        </p>
+      )}
       <div className="u-ac2-detail" data-rv>
         {events.map((ev) => (
           <AcaraRinci key={ev.id} e={ev} sameDay={!banyak} />
@@ -503,13 +498,10 @@ export function Acara() {
 }
 
 /** Satu acara: nama, jam (dan tanggal bila acaranya di beberapa hari), tempat, alamat. */
-function AcaraRinci({ e, sameDay }: { e: InvitationEvent; sameDay: boolean }) {
+function AcaraRinci({ e, sameDay }: { e: AcaraTamu; sameDay: boolean }) {
   const maps = safeHref(e.mapsUrl);
-  const jam = e.startsAt
-    ? `${sameDay ? "" : `${longDate(e.startsAt)} · `}${wib(e.startsAt).time}${
-        e.endsAt ? ` – ${wib(e.endsAt).time}` : ""
-      } WIB`
-    : null;
+  const tanggal = !sameDay && e.startsAt ? longDate(e.startsAt) : null;
+  const jam = [tanggal, jamAcara(e)].filter(Boolean).join(" · ");
   return (
     <div className="u-ac-ev">
       <h3 className="u-ac-name">{e.name}</h3>
@@ -538,14 +530,13 @@ export function Siaran() {
   const href = safeHref(live?.url);
   if (!live || !href) return null;
   return (
-    <div className="u-sr u-sec u-wrap c">
+    <div className="u-si u-sec u-wrap">
       <header className="u-sec-head c">
-        <Lbl>{texts.siaranLabel}</Lbl>
         <h2 className="u-h2">
           <Judul text={texts.siaranJudul} />
         </h2>
       </header>
-      {live.note && <p className="u-p u-sr-note">{live.note}</p>}
+      {live.note && <p className="u-p u-si-note">{live.note}</p>}
       <a className="u-btn" href={href} target="_blank" rel="noopener noreferrer">
         {texts.siaranTombol}
         <ArrowUpRight aria-hidden size={16} strokeWidth={1.8} />
@@ -620,7 +611,6 @@ export function Kado() {
   return (
     <div className="u-kd u-sec u-wrap">
       <header className="u-kd-head">
-        <Lbl>{d.texts.kadoLabel}</Lbl>
         <h2 className="u-h2">
           <Judul text={d.texts.kadoJudul} />
         </h2>
@@ -798,7 +788,6 @@ export function Info() {
       <div className="u-if2-grid">
         <div className="u-if2-side">
           <header className="u-if-head">
-            <Lbl>{texts.infoLabel}</Lbl>
             <h2 className="u-h2">
               <Judul text={texts.infoJudul} />
             </h2>
@@ -815,7 +804,6 @@ export function Info() {
                   aria-controls={`u-if2-a${i}`}
                   onClick={() => setOpen(open === i ? null : i)}
                 >
-                  <span className="u-if2-n">{String(i + 1).padStart(2, "0")}</span>
                   <span className="u-if2-q">{f.question}</span>
                   <span className="u-if2-pm" aria-hidden="true" />
                 </button>
@@ -831,16 +819,38 @@ export function Info() {
   );
 }
 
+/* ---------- Setelah acara: pengganti RSVP dan tiket ---------- */
+
+export function Usai() {
+  const { texts, visible } = useUndangan();
+  return (
+    <div className="u-si u-sec u-wrap">
+      <header className="u-sec-head c">
+        <h2 className="u-h2">
+          <Judul text={texts.usaiJudul} />
+        </h2>
+      </header>
+      {texts.usaiTeks && <p className="u-p u-si-note">{texts.usaiTeks}</p>}
+      {visible("ucapan") && (
+        <a className="u-btn" href="#ucapan">
+          Tulis ucapan
+        </a>
+      )}
+    </div>
+  );
+}
+
 /* ---------- Penutup (opsi 2: foto penuh + terima kasih) ---------- */
 
 export function Penutup() {
-  const { closing, texts } = useUndangan();
+  const { closing, texts, usai } = useUndangan();
+  const teks = usai ? texts.penutupUsai : texts.penutupTeks;
   return (
     <div className="u-pt2">
       <Foto id={1} media={closing} className="u-cover" />
       <div className="u-pt2-txt u-wrap">
         <Script className="u-pt2-s">{texts.penutupJudul}</Script>
-        {texts.penutupTeks && <p>{texts.penutupTeks}</p>}
+        {teks && <p>{teks}</p>}
         {texts.penutupSalam && <Lbl>{texts.penutupSalam}</Lbl>}
       </div>
     </div>

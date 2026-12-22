@@ -152,8 +152,7 @@ function QueueBody({ events, groups, settings, initialEventId }: Omit<Props, "op
 
       {!settings?.publicBaseUrl && (
         <Alert tone="error">
-          Alamat situs belum diisi, jadi link undangan belum bisa dibuat. Isi di Pengaturan →
-          Pernikahan.
+          Alamat situs belum diisi, jadi link undangan belum bisa dibuat. Isi di Pengaturan → Situs.
         </Alert>
       )}
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}

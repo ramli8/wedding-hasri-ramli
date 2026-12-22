@@ -68,7 +68,7 @@ export function useGuideSteps() {
       id: "kelompok",
       phase: "Persiapan",
       title: "Buat kelompok tamu",
-      why: "Setiap tamu wajib masuk satu kelompok. Kelompok menentukan warna, VIP, acara yang diundang, dan jam datang.",
+      why: "Setiap tamu wajib masuk satu kelompok. Kelompok menentukan VIP, acara yang diundang, dan jam datang.",
       todo: [
         "Nama kelompok, mis. Keluarga, Teman Kantor, VIP",
         "Centang acara yang diundang untuk kelompok ini",
@@ -103,7 +103,7 @@ export function useGuideSteps() {
         "Mempelai: foto dan nama (wajib), bagian lain boleh menyusul",
         "Cerita dan Galeri: foto beresolusi tinggi, tidak dikompres",
         "Amplop: rekening atau e-wallet untuk hadiah",
-        "Susunan: urutan dan tampil/sembunyi tiap bagian",
+        "Susunan: urutan dan tampil/sembunyi tiap bagian, siaran langsung, dan musik latar",
       ],
       to: "/admin/undangan/mempelai",
       cta: "Isi undangan",
@@ -144,7 +144,10 @@ export function useGuideSteps() {
       phase: "Undangan",
       title: "Pantau RSVP",
       why: "Lihat siapa yang hadir dan berapa orang, dan ingatkan yang belum menjawab.",
-      todo: ["Pastikan acara ditandai “RSVP”", "Gunakan Kirim pengingat untuk yang belum menjawab"],
+      todo: [
+        "Pastikan acara ditandai “RSVP”; tamu bisa menjawab sampai hari acara",
+        "Gunakan Kirim pengingat untuk yang belum menjawab",
+      ],
       to: "/admin/rsvp",
       cta: "Buka RSVP",
       done: answered > 0,
@@ -188,6 +191,20 @@ export function useGuideSteps() {
       to: "/admin/hadiah",
       cta: "Buka Hadiah",
       done: (h?.gifts.count ?? 0) > 0,
+    },
+    {
+      id: "arsip",
+      phase: "Setelah acara",
+      title: "Simpan rekap dan foto dari tamu",
+      why: "Mulai hari acara, tamu bisa mengirim foto dari halaman undangannya. Hanya kalian yang melihatnya.",
+      todo: [
+        "Unduh foto kiriman tamu di Ucapan → Foto",
+        "Unduh daftar yang datang di Check-in → Ekspor Excel",
+      ],
+      to: "/admin/undangan/ucapan",
+      cta: "Buka Ucapan",
+      optional: true,
+      done: false,
     },
   ];
 

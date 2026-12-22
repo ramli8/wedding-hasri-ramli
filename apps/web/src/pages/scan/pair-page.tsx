@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { ThemeProvider } from "@/context/theme-provider";
 import { useDocumentTitle } from "@/lib/document-title";
-import { getMeta, releaseDevice, repairDevice } from "../../lib/scan/db.js";
+import { getMeta, pendingCount, releaseDevice, repairDevice } from "../../lib/scan/db.js";
 import { deviceApi } from "../../lib/scan/device-api.js";
 import { syncEngine } from "../../lib/scan/sync.js";
 
@@ -35,7 +35,17 @@ function codeFromUrl() {
 export function PairPage() {
   useDocumentTitle("Pasang scanner");
   const navigate = useNavigate();
-  const auth = useLiveQuery(() => getMeta("auth"), []);
+  const device = useLiveQuery(async () => {
+    const [auth, revoked, pending] = await Promise.all([
+      getMeta("auth"),
+      getMeta("revoked"),
+      pendingCount(),
+    ]);
+    return { auth, revoked: !!revoked, pending };
+  }, []);
+  // Perangkat yang dicabut harus tetap bisa diberi kode baru: melepasnya ditolak selama ada
+  // check-in yang belum terkirim, sedangkan memasangkan ulang justru mengirimkannya.
+  const auth = device?.revoked ? undefined : device?.auth;
 
   // Terisi dari tautan bila ada; penjaga tetap harus mengetuk "Pasangkan".
   const [fromLink] = useState(codeFromUrl);
@@ -147,7 +157,13 @@ export function PairPage() {
               <CardHeader className="text-center">
                 <CardTitle className="text-xl tracking-tight">Pasang scanner</CardTitle>
                 <CardDescription>
-                  Masukkan kode pairing 8 karakter dari admin. Cukup sekali, saat internet menyala.
+                  {device?.revoked
+                    ? `Perangkat ini dicabut admin. Minta kode baru.${
+                        device.pending > 0
+                          ? ` ${device.pending} check-in yang belum terkirim tetap aman dan ikut terkirim setelah dipasangkan.`
+                          : ""
+                      }`
+                    : "Masukkan kode pairing 8 karakter dari admin. Cukup sekali, saat internet menyala."}
                 </CardDescription>
               </CardHeader>
               <CardContent>

@@ -23,7 +23,9 @@ import { VipWatcher } from "./vip-watcher";
 export function AppLayout() {
   const { data } = useSuspenseQuery(meQuery);
   const user = { name: data?.admin.name ?? "?", email: data?.admin.email ?? "" };
-  const defaultOpen = getCookie("sidebar_state") !== "false";
+  // Tablet mulai dengan menu ringkas (ikon) supaya tabel dan tombolnya muat; pilihan admin diingat.
+  const saved = getCookie("sidebar_state");
+  const defaultOpen = saved ? saved !== "false" : window.matchMedia("(min-width: 1024px)").matches;
   useDocumentTitle(adminPageTitle(useLocation().pathname));
 
   return (

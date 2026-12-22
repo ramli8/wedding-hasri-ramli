@@ -1,6 +1,7 @@
 import { VOICE_MAX_MS } from "@wedding/shared";
 import { useEffect, useRef, useState } from "react";
 import { publicApi } from "../../../lib/public-api.js";
+import { tahanMusik } from "../undangan/musik.js";
 import { OUTLINE, PRIMARY } from "./parts.js";
 
 type State =
@@ -69,11 +70,20 @@ export function PesanSuara({ code }: { code: string }) {
     [],
   );
 
+  // Musik latar diam selama merekam dan selama rekamannya bisa diputar ulang.
+  const diam = state.kind !== "idle" && state.kind !== "sent";
+  useEffect(() => {
+    tahanMusik(diam);
+    return () => tahanMusik(false);
+  }, [diam]);
+
   async function start() {
     setError(null);
+    tahanMusik(true);
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
+      tahanMusik(false);
       setError(
         "Mikrofon tidak bisa dipakai. Izinkan akses mikrofon untuk halaman ini, lalu coba lagi.",
       );

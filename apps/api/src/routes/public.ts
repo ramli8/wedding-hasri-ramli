@@ -3,6 +3,8 @@ import {
   guestbookListResponseSchema,
   guestbookPostRequestSchema,
   guestCodeSchema,
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_MB,
   openedRequestSchema,
   rsvpRequestSchema,
   type SiteInfo,
@@ -19,6 +21,7 @@ import { AppError } from "../http/errors.js";
 import { adminSession, clientIp } from "../http/middleware.js";
 import { validate } from "../http/validate.js";
 import { getGuestPhoto } from "../services/booth.js";
+import { assertCanUpload, myUploads, saveUpload } from "../services/guest-uploads.js";
 import { recordOpen } from "../services/invitation-opens.js";
 import { createInvitationCache, getGifts, type InvitationCache } from "../services/layout.js";
 import {
@@ -153,6 +156,43 @@ export function publicRoutes(
         anonLimiter.recordFailure(ip);
         return c.json({ entry: await postGuestbook(db, input, null) }, 201);
       })
+      // Foto kiriman tamu ini sendiri (hanya miliknya).
+      .get("/uploads/:code", validate("param", codeParam), async (c) => {
+        const guest = await knownCode(clientIp(c, config.trustProxy), c.req.valid("param").code);
+        c.header("cache-control", "no-store");
+        return c.json(await myUploads(db, guest.id));
+      })
+      // Foto dari tamu: isi permintaan = berkas JPEG apa adanya (bukan multipart, supaya foto 25 MB
+      // tidak disalin berkali-kali di memori). Kode dan batas kiriman diperiksa sebelum isinya
+      // dibaca. Tidak memakai countWrite: sudah dibatasi GUEST_UPLOAD_MAX per tamu.
+      .post(
+        "/uploads/:code",
+        validate("param", codeParam),
+        async (c, next) => {
+          const guest = await knownCode(clientIp(c, config.trustProxy), c.req.valid("param").code);
+          await assertCanUpload(db, config.mediaDir, guest.id);
+          c.set("guestId", guest.id);
+          await next();
+        },
+        bodyLimit({
+          maxSize: MAX_UPLOAD_BYTES,
+          onError: (c) =>
+            c.json(
+              {
+                error: {
+                  code: "VALIDATION_ERROR",
+                  message: `Ukuran foto maksimal ${MAX_UPLOAD_MB} MB`,
+                },
+              },
+              413,
+            ),
+        }),
+        async (c) => {
+          const data = Buffer.from(await c.req.arrayBuffer());
+          if (data.length === 0) throw new AppError(400, "VALIDATION_ERROR", "Foto kosong");
+          return c.json(await saveUpload(db, config.mediaDir, c.get("guestId"), data), 201);
+        },
+      )
       // Pesan suara (multipart: code, durationMs, audio). Hanya admin yang bisa mendengarkannya.
       .post(
         "/voice",

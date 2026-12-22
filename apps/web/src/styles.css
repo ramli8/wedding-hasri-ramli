@@ -272,6 +272,16 @@
   }
 }
 
+/* --- Tablet dan desktop ------------------------------------------------------------------------- */
+/* Tabel yang lebih lebar dari layar digulir ke samping; tombol aksi baris tetap terlihat di kanan. */
+@media (width >= 48rem) {
+  .table-cards td[data-card="actions"],
+  .table-cards thead th:last-child:empty {
+    position: sticky;
+    right: 0;
+  }
+}
+
 /* Garis sapu di bingkai bidik kamera scanner. */
 @keyframes scan-sweep {
   0%,

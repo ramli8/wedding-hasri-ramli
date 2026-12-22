@@ -17,34 +17,33 @@ export const INVITATION_TEXT_DEFAULTS = {
     "kasih dan sayang.",
   ].join("\n"),
   ayatSumber: "QS. Ar-Rum : 21",
-  mempelaiLabel: "Mempelai",
   mempelaiJudul: "Kami yang *berbahagia*",
   mempelaiWanita: "Mempelai wanita",
   mempelaiPria: "Mempelai pria",
-  ceritaJudul: "Cerita *kami*",
+  ceritaJudul: "Cerita kami",
   ceritaInstagram: "Kisah lengkap kami di Instagram",
-  galeriLabel: "Galeri",
-  galeriJudul: "Potret *kami*",
-  acaraJudul: "Waktu & *tempat*",
-  siaranLabel: "Siaran langsung",
-  siaranJudul: "Ikut *menyaksikan*",
+  galeriJudul: "Potret kami",
+  acaraJudul: "Waktu & tempat",
+  siaranJudul: "Siaran langsung",
   siaranTombol: "Tonton siaran",
-  rsvpLabel: "Konfirmasi kehadiran",
-  rsvpJudul: "Anda *datang?*",
-  kadoLabel: "Tanda kasih",
-  kadoJudul: "Hadiah & *doa*",
+  rsvpJudul: "Anda datang?",
+  usaiJudul: "Terima kasih *atas doanya*",
+  usaiTeks: "Kehadiran dan doa Anda membuat hari kami lengkap.",
+  fotoJudul: "Foto dari Anda",
+  fotoPengantar:
+    "Punya foto dari acara kami? Kirimkan ke sini, kualitasnya tetap asli. Hanya kami yang melihatnya.",
+  kadoJudul: "Tanda kasih",
   kadoPengantar:
     "Doa restu Anda sudah lebih dari cukup. Bila ingin memberi tanda kasih, ada dua cara.",
   kadoAmplop: "Amplop digital",
   kadoWishlist: "Wishlist",
-  infoLabel: "Informasi",
-  infoJudul: "Perlu *diketahui*",
+  infoJudul: "Perlu diketahui",
   infoPengantar:
     "Ada pertanyaan lain? Hubungi keluarga kami lewat pesan yang mengantar undangan ini.",
-  ucapanLabel: "Ucapan & doa",
-  ucapanJudul: "Kata-kata *baik*",
+  ucapanJudul: "Ucapan & doa",
   penutupJudul: "Terima kasih",
   penutupTeks: "Merupakan kehormatan bagi kami bila Anda berkenan hadir dan memberikan doa restu.",
+  penutupUsai: "Kami memulai perjalanan ini dengan doa dari Anda semua.",
   penutupSalam: "Wassalamu’alaikum warahmatullahi wabarakatuh",
 } as const;
 
@@ -55,9 +54,12 @@ export const INVITATION_TEXT_KEYS = Object.keys(INVITATION_TEXT_DEFAULTS) as Inv
 /** Teks panjang (beberapa baris) di form admin. */
 export const INVITATION_TEXT_LONG: InvitationTextKey[] = [
   "ayat",
+  "usaiTeks",
+  "fotoPengantar",
   "kadoPengantar",
   "infoPengantar",
   "penutupTeks",
+  "penutupUsai",
 ];
 
 /** Kelompok isian di tab Teks: judul kelompok dan label tiap isian. */
@@ -83,7 +85,6 @@ export const INVITATION_TEXT_GROUPS: {
   {
     title: "Mempelai",
     fields: [
-      { key: "mempelaiLabel", label: "Label" },
       { key: "mempelaiJudul", label: "Judul" },
       { key: "mempelaiWanita", label: "Sebutan mempelai wanita" },
       { key: "mempelaiPria", label: "Sebutan mempelai pria" },
@@ -94,7 +95,6 @@ export const INVITATION_TEXT_GROUPS: {
     fields: [
       { key: "ceritaJudul", label: "Judul cerita" },
       { key: "ceritaInstagram", label: "Teks tautan Instagram" },
-      { key: "galeriLabel", label: "Label galeri" },
       { key: "galeriJudul", label: "Judul galeri" },
     ],
   },
@@ -102,22 +102,32 @@ export const INVITATION_TEXT_GROUPS: {
     title: "Acara dan siaran",
     fields: [
       { key: "acaraJudul", label: "Judul acara" },
-      { key: "siaranLabel", label: "Label siaran" },
       { key: "siaranJudul", label: "Judul siaran" },
       { key: "siaranTombol", label: "Tombol siaran" },
     ],
   },
   {
     title: "Konfirmasi kehadiran",
+    fields: [{ key: "rsvpJudul", label: "Judul" }],
+  },
+  {
+    title: "Setelah acara",
     fields: [
-      { key: "rsvpLabel", label: "Label" },
-      { key: "rsvpJudul", label: "Judul" },
+      { key: "usaiJudul", label: "Judul" },
+      { key: "usaiTeks", label: "Teks" },
+      { key: "penutupUsai", label: "Teks penutup" },
+    ],
+  },
+  {
+    title: "Foto dari tamu",
+    fields: [
+      { key: "fotoJudul", label: "Judul" },
+      { key: "fotoPengantar", label: "Pengantar" },
     ],
   },
   {
     title: "Tanda kasih",
     fields: [
-      { key: "kadoLabel", label: "Label" },
       { key: "kadoJudul", label: "Judul" },
       { key: "kadoPengantar", label: "Pengantar" },
       { key: "kadoAmplop", label: "Tombol amplop" },
@@ -127,10 +137,8 @@ export const INVITATION_TEXT_GROUPS: {
   {
     title: "Informasi dan ucapan",
     fields: [
-      { key: "infoLabel", label: "Label informasi" },
       { key: "infoJudul", label: "Judul informasi" },
       { key: "infoPengantar", label: "Pengantar informasi" },
-      { key: "ucapanLabel", label: "Label ucapan" },
       { key: "ucapanJudul", label: "Judul ucapan" },
     ],
   },

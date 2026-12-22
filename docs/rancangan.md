@@ -618,6 +618,10 @@ Tamu desa (umumnya orang tua) menyumbang uang dan/atau barang (buwuh, nyumbang, 
 
 Menggantikan "berlaku 24 jam". Kode pairing kini berlaku sampai dipakai sekali, diganti ("Buat kode baru"), atau perangkatnya dicabut. Alasan pemilik: perangkat cadangan (scanner, booth, meja buwuh) disiapkan jauh hari supaya di hari-H siapa pun bisa langsung memasang tanpa perlu mempelai membuka admin. Kolom `pairing_expires_at` dibiarkan (tanpa migrasi) tetapi tidak diisi atau dicek; `pairingExpiresAt` di API selalu null. Tebakan kode tetap dibatasi 10 kali salah per IP per 15 menit, dan ruang kodenya 32^8.
 
+**Scanner yang dicabut bisa memasukkan kode baru** (22 Des 2026): layar scanner memberi tautan "Masukkan kode baru", dan halaman pasang menerima kode perangkat lain tanpa menghapus check-in yang belum terkirim (`repairDevice`). Sebelumnya HP yang dicabut saat masih punya antrean terkunci: tidak bisa dilepas (antrean belum terkirim) dan tidak bisa dipasangkan lagi.
+
+**Membatalkan tamu dobel dari admin** (22 Des 2026) membatalkan semua catatan masuk tamu itu di acara tersebut, bukan hanya yang pertama. Sebelumnya duplikatnya naik menjadi catatan utama, jadi tamunya tetap terhitung masuk.
+
 ### Kartu pasang perangkat (13 Nov 2026)
 
 Halaman Perangkat punya tombol **Cetak kartu pasang**: pilih perangkat (yang belum dipasang tercentang; yang sudah dipasang boleh ikut dicetak sebagai arsip), lalu pratinjau kartu A4 (dua per halaman) berisi nama perangkat, jenis, QR tautan pasang, kode besar, alamat, dan lima langkah pemasangan per jenis. Kode **disimpan** (`devices.pairing_code`, migrasi 0043, tidak ikut ekspor data) sehingga kartu bisa dicetak ulang kapan saja tanpa membuat kode baru (`POST /admin/devices/cards`). Hash kode tetap disimpan setelah dipakai/dicabut, jadi memakai kode itu lagi di perangkat lain ditolak 409 dengan pesan "sudah dipakai untuk memasang …" atau "sudah dicabut". Kartu perangkat terpasang diberi cap "Sudah dipakai"; perangkat yang terpasang sebelum perubahan ini tidak punya kode tersimpan (kartu tanpa kode). Tombol **Cetak / PDF** membuka dialog cetak browser; saat dicetak hanya kartu yang tampil. QR memakai alamat situs dari Pengaturan → Situs bila diisi.
@@ -715,6 +719,7 @@ Status: **sudah dibangun (belum di-commit per 10 Nov 2026)**; kamera X-A7 sudah 
 - **Jam datang per kelompok per acara:** *Jam bebas* (tidak ada baris `group_sessions`), atau *Jam tertentu* dengan jam selesai, atau "sampai selesai" (`group_sessions.ends_at` null, migrasi 0029). Tamu tanpa kelompok juga dianggap jam bebas. Di pesan undangan `{jam_sesi}` menjadi "10.00–12.00 WIB", "10.00 WIB – sampai selesai", atau "Bebas, datang kapan saja".
 - **Sinkron scanner tidak berubah:** snapshot tetap mengirim `endsAt` wajib; "sampai selesai" dikirim sebagai 23.59.59 WIB hari itu, jadi perangkat lama tidak perlu diperbarui dan `SYNC_PROTOCOL_VERSION` tidak naik. Server menandai `outsideSession` hanya bila sebelum jam mulai untuk sesi tanpa jam selesai.
 - **Tanggal acara diubah:** jam datang kelompok di acara itu ikut pindah ke tanggal baru (jamnya tetap).
+- **Jam di undangan** (22 Des 2026, `undangan/acara.ts`): tamu berkode melihat jam datang kelompoknya ("11.00 WIB – sampai selesai" atau "Bebas, datang kapan saja"), pengunjung umum hanya tanggal; 00.00 tidak pernah ditampilkan. Simpan ke kalender memakai jam itu, atau acara sehari penuh bila ada acara yang jamnya bebas.
 - **Acara per kelompok** (`group_events`, migrasi 0030; kelompok lama diisi semua acara): tidak semua kelompok diundang ke semua acara. Kelompok baru di formulir mulai dari "Tidak diundang" di semua acara dan wajib dicentang minimal satu. Jam datang hanya boleh untuk acara yang diundang.
 - **Tamu wajib berkelompok, acara tamu = acara kelompok** (keputusan pemilik 11 Nov 2026): `guestInputSchema.groupId` wajib dan `eventIds` dihapus dari input tamu. `syncGuestEvents` (services/guests.ts) menyamakan `guest_events` dengan `group_events` setiap kali tamu dibuat/diubah/dipindah, kelompok diubah acaranya, atau kelompok dihapus dengan `moveTo` (undangan yang tetap tidak disentuh, jadi status terkirim aman; rev tamu dinaikkan). Aksi massal tinggal "pindah kelompok"; `moveTo=none` tidak diterima lagi. Impor CSV mewajibkan kolom kelompok dan mengabaikan kolom acara (template tidak lagi memuatnya; ekspor tetap menulis acara sebagai informasi); kelompok baru dari impor diundang ke semua acara. Template dan ekspor tamu di UI berupa Excel (.xlsx, `services/xlsx-template.ts`, ditulis langsung dari XML OOXML dengan fflate): kolom kelompok dropdown dari lembar tersembunyi "Kelompok" (template: 5 baris contoh di baris 2–6 lembar "Tamu"; impor melewati baris yang nama, hp, dan instagram-nya sama persis dengan contoh, `isExampleRow`) (validasi `stop`), rombongan dropdown ya/tidak, semua sel teks. Halaman impor hanya menerima berkas .xlsx (atau tempelan dari spreadsheet), dibaca di peramban (`lib/xlsx.ts`) menjadi teks bertab lalu memakai pratinjau yang sama; endpoint CSV tetap ada. Ekspor hadiah masuk juga Excel (`GET /received-gifts/export.xlsx`, nominal sel angka berformat ribuan agar bisa dijumlah). Semua tombol impor/ekspor di UI memakai Excel; endpoint CSV dipertahankan untuk kompatibilitas. Kolom `guests.group_id` tetap boleh kosong di database hanya untuk tamu walk-in dari pintu. Di tes API, klien uji memasang kelompok "Uji: <id acara>" otomatis untuk tamu tanpa `groupId` (test/helpers.ts).
 - **Hitung mundur** undangan dihapus (9 Des 2026): undangan final tidak menampilkannya, jadi kolom `settings.countdown_at` dibuang (migrasi 0059); tanggal cadangan Waktu & tempat = acara pertama.
@@ -748,8 +753,8 @@ Tamu bisa menjawab dan mengubah RSVP sampai hari acara berakhir (23.59 WIB); bes
 Batasnya **dihitung dari tanggal acara** (`isRsvpClosed` di `packages/shared/src/rsvp.ts`, dipakai
 server dan web), jadi tidak ada kolom atau isian baru dan ikut pindah bila tanggal acara diubah.
 Acara tanpa tanggal tidak pernah ditutup. Setelah ditutup `POST /public/rsvp` menjawab 409, halaman
-undangan menampilkan jawaban terakhir tanpa pilihan (tiket QR tetap tampil), sedangkan admin tetap
-bisa **Catat jawaban**. Halaman RSVP menampilkan tanggal tutup dan menyembunyikan Kirim pengingat
+undangan menampilkan jawaban terakhir tanpa pilihan (tiket QR tetap tampil sampai semua acara lewat,
+lihat "Undangan setelah acara"), sedangkan admin tetap bisa **Catat jawaban**. Halaman RSVP menampilkan tanggal tutup dan menyembunyikan Kirim pengingat
 setelah lewat; Beranda menyebut sisa hari mulai 14 hari sebelumnya.
 
 ### Tanda undangan dibuka (22 Des 2026)
@@ -768,9 +773,62 @@ setelah lewat; Beranda menyebut sisa hari mulai 14 hari sebelumnya.
   belum dibuka; keduanya membuka daftar Tamu yang sudah tersaring.
 - "Dibuka" berarti tautannya pernah dibuka, belum tentu oleh tamunya sendiri.
 
+### Rekap kehadiran (22 Des 2026)
+
+Tombol **Ekspor Excel** di halaman Check-in (`GET /admin/checkins/export.xlsx`). Lembar "Kehadiran":
+yang datang urut jam lalu yang tidak datang, dengan jam WIB, jumlah orang, jawaban RSVP, cara, dan
+perangkat. Lembar "Per kelompok": diundang, datang, tidak datang, orang, dan TOTAL. Isinya dihitung
+dari `resolveCheckins` yang sama dengan dashboard, jadi angkanya tidak bisa berbeda.
+
+### Undangan setelah acara (22 Des 2026)
+
+- **Kapan:** begitu hari **semua** acara bertanggal lewat (`isWeddingOver` di
+  `packages/shared/src/rsvp.ts`, WIB). Dihitung dari tanggal acara, tanpa sakelar. Acara tanpa
+  tanggal diabaikan.
+- **Yang berubah:** bagian RSVP dan tiket menjadi ucapan terima kasih dengan tombol Tulis ucapan,
+  tanggal di kalender tidak lagi bisa disimpan, dan kalimat penutup memakai versi setelah acara.
+  Semua teksnya di Teks → "Setelah acara". Bagian lain tetap, supaya tautan lama masih enak dibuka.
+
+### Foto dari tamu (22 Des 2026)
+
+- **Untuk siapa:** tamu berkode, mulai hari acara pertama (`hasWeddingStarted`) dan seterusnya, paling
+  banyak 20 foto per tamu (`GUEST_UPLOAD_MAX`). Foto **hanya dilihat mempelai** (Ucapan → Foto: lihat,
+  unduh, hapus, Unduh ZIP); tamu lain tidak melihatnya, jadi tidak perlu moderasi.
+- **Bagian `foto`** di Susunan. Kunci bagian yang belum ada di susunan tersimpan disisipkan setelah
+  pendahulunya menurut urutan bawaan (`getSections`), bukan ditaruh di akhir.
+- **Kualitas asli:** `POST /public/uploads/:code` menerima badan JPEG mentah, disimpan apa adanya
+  seperti foto lain. Hanya JPEG: iPhone mengubah HEIC ke JPEG sendiri saat memilih foto, sedangkan
+  jalur PNG/WebP memakan ±770 MB RAM untuk 24 MP, melebihi `mem_limit` container api. JPEG 50 MP hanya
+  ±105 MB.
+- **Tidak mengganggu hari-H:** unggahan punya gerbang serentak sendiri (6 sekaligus, terpisah dari
+  gerbang rute tamu), diproses satu per satu, kode dan jatah diperiksa sebelum badan permintaan
+  dibaca, dan ditolak bila sisa disk kurang dari 2 GB supaya database dan check-in tidak kehabisan
+  ruang.
+- **ZIP dipecah per 2 GB** karena pustaka ZIP tidak mendukung berkas di atas 4 GB. Foto tamu tidak
+  ikut "Semua foto (ZIP)" di Cadangan, tetapi ikut cadangan otomatis server.
+- Tabel `guest_uploads` (migrasi 0061), terpisah dari `guests` sehingga sinkron scanner tidak
+  tersentuh.
+
+### Musik latar (22 Des 2026)
+
+- Satu lagu MP3/M4A paling besar 20 MB, diunggah di Susunan → Musik latar dan langsung tersimpan.
+  Berkasnya di `MEDIA_DIR/music/`, nama dan berkasnya di `invitation_cover.music_file/music_name`,
+  dilayani di `/media/music/<uuid>.(mp3|m4a)` dengan dukungan Range (iPhone membutuhkannya).
+- Musik mulai saat tamu membuka sampul, karena peramban hanya mengizinkan suara setelah ada sentuhan.
+  Tombol di kanan bawah mematikan dan menyalakan; pilihannya diingat di HP tamu. Musik diam saat
+  halaman tidak terlihat dan saat tamu merekam atau mendengarkan pesan suara. Mode mempelai tidak
+  memutar musik.
+
+### Judul bagian undangan dirapikan (22 Des 2026)
+
+Permintaan pemilik: buang ciri tampilan yang terasa buatan AI. Sembilan bagian memakai pola yang sama (label kecil huruf kapital, lalu judul dengan satu kata miring), jadi:
+
+- Label di atas judul dihapus beserta isiannya di tab Teks (`mempelaiLabel`, `galeriLabel`, `siaranLabel`, `rsvpLabel`, `usaiLabel`, `fotoLabel`, `kadoLabel`, `infoLabel`, `ucapanLabel`). Yang tersisa hanya yang memberi informasi: rentang tahun di Cerita dan tanggal di Waktu & tempat.
+- Bagian yang artinya dulu ada di label memakai nama itu sebagai judul: "Siaran langsung", "Tanda kasih", "Foto dari Anda", "Ucapan & doa". Kata miring bawaan tinggal di "Kami yang *berbahagia*" dan "Terima kasih *atas doanya*"; admin tetap bisa memakai `*kata*` di judul mana pun.
+- Nomor "01, 02" di pertanyaan dan lingkaran di belakang ikon Amplop/Wishlist dihapus.
+
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 
 - Desain dan format undangan (ide game 2D; sebaiknya "mode jelajah" opsional yang dimuat belakangan agar sinyal lemah tetap lancar).
-- Rincian fitur sisi tamu: wishlist dengan klaim, foto tamu, musik latar, live streaming.
 - Pilihan bahasa kedua di masa depan (struktur teks dipisah dari komponen supaya bisa ditambah).
 - Nama domain dan penyedia VPS.

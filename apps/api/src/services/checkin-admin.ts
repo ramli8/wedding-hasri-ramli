@@ -3,6 +3,8 @@ import {
   needsReview,
   type ResolveRequest,
   type ReviewItem,
+  RSVP_LABEL,
+  type RsvpStatus,
   resolveCheckins,
   type StoredEvent,
   uuid7,
@@ -16,11 +18,14 @@ import {
   guestEvents,
   guestGroups,
   guests,
+  rsvps,
 } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 import { findCheckin, getCheckinEvent, loadEvents, lockCheckinLog } from "./checkin-log.js";
 import { toDevice } from "./devices.js";
 import { rsvpHadirPax } from "./engage.js";
+import { safeCell } from "./guest-import.js";
+import { buildXlsx, wibTime } from "./xlsx-template.js";
 
 const NO_GROUP = { name: "Tanpa kelompok" };
 
@@ -39,11 +44,9 @@ async function loadContext(db: Db, eventId: string) {
   return { states, deviceRows, deviceName: new Map(deviceRows.map((d) => [d.id, d.name])) };
 }
 
-export async function buildDashboard(db: Db, eventId?: string): Promise<Dashboard> {
-  const event = await getCheckinEvent(db, eventId);
-  const { states, deviceRows, deviceName } = await loadContext(db, event.id);
-
-  const invited = await db
+/** Tamu yang diundang ke acara itu (termasuk tamu baru yang dicatat di pintu). */
+const loadInvited = (db: Db, eventId: string) =>
+  db
     .select({
       id: guests.id,
       displayName: guests.displayName,
@@ -54,9 +57,15 @@ export async function buildDashboard(db: Db, eventId?: string): Promise<Dashboar
     .from(guests)
     .innerJoin(
       guestEvents,
-      and(eq(guestEvents.guestId, guests.id), eq(guestEvents.eventId, event.id)),
+      and(eq(guestEvents.guestId, guests.id), eq(guestEvents.eventId, eventId)),
     )
     .where(isNull(guests.deletedAt));
+
+export async function buildDashboard(db: Db, eventId?: string): Promise<Dashboard> {
+  const event = await getCheckinEvent(db, eventId);
+  const { states, deviceRows, deviceName } = await loadContext(db, event.id);
+
+  const invited = await loadInvited(db, event.id);
   const groupRows = await db.select().from(guestGroups);
   const groupById = new Map(groupRows.map((g) => [g.id, g]));
   const guestById = new Map(invited.map((g) => [g.id, g]));
@@ -153,6 +162,117 @@ export async function buildDashboard(db: Db, eventId?: string): Promise<Dashboar
   };
 }
 
+const METHOD_LABEL: Record<string, string> = {
+  qr: "QR",
+  code: "Kode",
+  search: "Cari nama",
+  walkin: "Tamu baru",
+  admin: "Admin",
+};
+
+/**
+ * Excel rekap kehadiran. Lembar "Kehadiran" berisi satu baris per undangan: yang datang lebih dulu
+ * di atas, lalu yang tidak datang urut nama. Lembar "Per kelompok" berisi jumlahnya. Scan ganda
+ * sudah digabung `resolveCheckins`, jadi angkanya sama dengan halaman Check-in.
+ */
+export async function exportAttendanceXlsx(db: Db, eventId?: string): Promise<Uint8Array> {
+  const event = await getCheckinEvent(db, eventId);
+  const { states, deviceName } = await loadContext(db, event.id);
+  const invited = await loadInvited(db, event.id);
+  const groupRows = await db.select().from(guestGroups);
+  const rsvpRows = await db.select().from(rsvps).where(eq(rsvps.eventId, event.id));
+
+  const groupById = new Map(groupRows.map((g) => [g.id, g]));
+  const stateByGuest = new Map(states.map((s) => [s.guestId, s]));
+  const rsvpByGuest = new Map(rsvpRows.map((r) => [r.guestId, r]));
+
+  const rows = invited
+    .map((guest) => ({
+      guest,
+      group: guest.groupId ? groupById.get(guest.groupId) : undefined,
+      state: stateByGuest.get(guest.id),
+      rsvp: rsvpByGuest.get(guest.id),
+    }))
+    .sort((a, b) => {
+      if (a.state && b.state) {
+        return Date.parse(a.state.primary.scannedAt) - Date.parse(b.state.primary.scannedAt);
+      }
+      if (a.state || b.state) return a.state ? -1 : 1;
+      return a.guest.displayName.localeCompare(b.guest.displayName, "id");
+    });
+
+  const totals = new Map<string, { invited: number; arrived: number; pax: number }>();
+  for (const { group, state } of rows) {
+    const name = group?.name ?? NO_GROUP.name;
+    const total = totals.get(name) ?? { invited: 0, arrived: 0, pax: 0 };
+    total.invited += 1;
+    if (state) {
+      total.arrived += 1;
+      total.pax += state.pax;
+    }
+    totals.set(name, total);
+  }
+  const perGroup = [...totals].sort(([a], [b]) => a.localeCompare(b, "id"));
+  const sum = (pick: (total: { invited: number; arrived: number; pax: number }) => number) =>
+    perGroup.reduce((acc, [, total]) => acc + pick(total), 0);
+
+  return buildXlsx([
+    {
+      name: "Kehadiran",
+      columns: [
+        { header: "nama", width: 32 },
+        { header: "kelompok", width: 20 },
+        { header: "vip", width: 6 },
+        { header: "datang", width: 9 },
+        { header: "jam_datang", width: 17 },
+        { header: "orang", width: 8, type: "number" },
+        { header: "rsvp", width: 13 },
+        { header: "rsvp_orang", width: 12, type: "number" },
+        { header: "cara", width: 12 },
+        { header: "perangkat", width: 18 },
+      ],
+      rows: rows.map(({ guest, group, state, rsvp }) => [
+        safeCell(guest.displayName),
+        safeCell(group?.name ?? ""),
+        guest.isVip || group?.isVip ? "ya" : "",
+        state ? "ya" : "tidak",
+        state ? wibTime(state.primary.scannedAt) : "",
+        state?.pax ?? null,
+        rsvp ? RSVP_LABEL[rsvp.status as RsvpStatus] : "",
+        rsvp?.status === "hadir" ? rsvp.pax : null,
+        state?.primary.method ? (METHOD_LABEL[state.primary.method] ?? "") : "",
+        safeCell(state?.primary.deviceId ? (deviceName.get(state.primary.deviceId) ?? "") : ""),
+      ]),
+    },
+    {
+      name: "Per kelompok",
+      columns: [
+        { header: "kelompok", width: 24 },
+        { header: "diundang", width: 11, type: "number" },
+        { header: "datang", width: 10, type: "number" },
+        { header: "tidak_datang", width: 14, type: "number" },
+        { header: "orang", width: 10, type: "number" },
+      ],
+      rows: [
+        ...perGroup.map(([name, t]) => [
+          safeCell(name),
+          t.invited,
+          t.arrived,
+          t.invited - t.arrived,
+          t.pax,
+        ]),
+        [
+          "TOTAL",
+          sum((t) => t.invited),
+          sum((t) => t.arrived),
+          sum((t) => t.invited - t.arrived),
+          sum((t) => t.pax),
+        ],
+      ],
+    },
+  ]);
+}
+
 export async function reviewQueue(db: Db, eventId?: string): Promise<ReviewItem[]> {
   const event = await getCheckinEvent(db, eventId);
   const { states, deviceName } = await loadContext(db, event.id);
@@ -224,42 +344,51 @@ async function adminCorrection(
   db: Db,
   adminId: string,
   checkinId: string,
-  build: (target: { guestId: string; eventId: string }) => {
-    kind: "undo" | "set_pax";
-    pax: number | null;
-  },
+  correction: { kind: "undo"; pax: null } | { kind: "set_pax"; pax: number },
 ) {
   return db.transaction(async (tx) => {
     await lockCheckinLog(tx);
     const target = await findCheckin(tx, checkinId, "checkin");
     if (!target) throw new AppError(404, "NOT_FOUND", "Check-in tidak ditemukan");
 
-    const [undone] = await tx
-      .select({ id: checkinEvents.id })
+    const events = await tx
+      .select({
+        id: checkinEvents.id,
+        kind: checkinEvents.kind,
+        targetId: checkinEvents.targetId,
+      })
       .from(checkinEvents)
-      .where(and(eq(checkinEvents.targetId, checkinId), eq(checkinEvents.kind, "undo")))
-      .limit(1);
-    if (undone) throw new AppError(409, "CONFLICT", "Check-in ini sudah dibatalkan");
+      .where(
+        and(eq(checkinEvents.guestId, target.guestId), eq(checkinEvents.eventId, target.eventId)),
+      );
+    const undone = new Set(events.filter((e) => e.kind === "undo").map((e) => e.targetId));
+    if (undone.has(target.id)) throw new AppError(409, "CONFLICT", "Check-in ini sudah dibatalkan");
 
-    const { kind, pax } = build(target);
-    await tx.insert(checkinEvents).values({
-      id: uuid7(),
-      kind,
-      guestId: target.guestId,
-      eventId: target.eventId,
-      targetId: target.id,
-      pax,
-      adminId,
-      scannedAt: new Date(),
-    });
+    // Tamu dobel punya beberapa catatan masuk. Membatalkan hanya satu membuat duplikatnya
+    // menggantikan (lihat resolveCheckins), padahal admin ingin tamunya belum masuk.
+    const targets =
+      correction.kind === "undo"
+        ? events.filter((e) => e.kind === "checkin" && !undone.has(e.id)).map((e) => e.id)
+        : [target.id];
+    await tx.insert(checkinEvents).values(
+      targets.map((targetId) => ({
+        id: uuid7(),
+        ...correction,
+        guestId: target.guestId,
+        eventId: target.eventId,
+        targetId,
+        adminId,
+        scannedAt: new Date(),
+      })),
+    );
   });
 }
 
 export const adminUndo = (db: Db, adminId: string, checkinId: string) =>
-  adminCorrection(db, adminId, checkinId, () => ({ kind: "undo", pax: null }));
+  adminCorrection(db, adminId, checkinId, { kind: "undo", pax: null });
 
 export const adminSetPax = (db: Db, adminId: string, checkinId: string, pax: number) =>
-  adminCorrection(db, adminId, checkinId, () => ({ kind: "set_pax", pax }));
+  adminCorrection(db, adminId, checkinId, { kind: "set_pax", pax });
 
 export async function listLog(db: Db, query: { eventId?: string; page: number; pageSize: number }) {
   const event = await getCheckinEvent(db, query.eventId);

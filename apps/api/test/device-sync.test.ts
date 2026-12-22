@@ -12,6 +12,7 @@ import {
   uuid7,
 } from "@wedding/shared";
 import { eq } from "drizzle-orm";
+import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { devices, guests } from "../src/db/schema.js";
 import { lockGuestRev } from "../src/services/checkin-log.js";
@@ -638,6 +639,18 @@ describe("duplikat dan keputusan admin", () => {
     expect(dash.totals).toMatchObject({ needsReview: 0, arrivedPax: 7 });
   });
 
+  it("admin membatalkan tamu dobel: semua catatan masuknya batal, bukan digantikan duplikatnya", async () => {
+    const first = checkinEvent(world, world.joko.id, { scannedAt: "2026-01-01T00:00:00.000Z" });
+    const second = checkinEvent(world, world.joko.id, { scannedAt: "2026-01-01T00:01:00.000Z" });
+    await world.gateA.client.push(pushBody([first]));
+    await world.gateB.client.push(pushBody([second]));
+    expect((await dashboard()).totals).toMatchObject({ arrived: 1, needsReview: 1 });
+
+    expect((await api.post(`/checkins/${first.id}/undo`)).status).toBe(200);
+    expect((await dashboard()).totals).toMatchObject({ arrived: 0, needsReview: 0 });
+    expect((await api.post(`/checkins/${second.id}/undo`)).status).toBe(409);
+  });
+
   it("admin bisa membatalkan dan mengubah jumlah tanpa batas waktu; tidak bisa membatalkan dua kali", async () => {
     const e = checkinEvent(world, world.joko.id, { pax: 2, scannedAt: "2026-01-01T00:00:00.000Z" });
     await world.gateA.client.push(pushBody([e]));
@@ -690,6 +703,43 @@ describe("dashboard", () => {
     expect(none).toMatchObject({ invited: 2, arrived: 1, pax: 1 });
 
     expect(dash.devices.map((d) => d.name)).toEqual(["HP Gerbang A", "HP Gerbang B"]);
+  });
+
+  it("Excel rekap kehadiran: yang datang dulu di atas, scan ganda digabung, jumlah per kelompok", async () => {
+    await world.gateA.client.push(
+      pushBody([
+        checkinEvent(world, world.sari.id, { scannedAt: "2027-05-21T03:45:00.000Z" }),
+        checkinEvent(world, world.budi.id, { pax: 3, scannedAt: "2027-05-21T03:30:00.000Z" }),
+      ]),
+    );
+    await world.gateB.client.push(
+      pushBody([
+        checkinEvent(world, world.budi.id, { pax: 2, scannedAt: "2027-05-21T03:31:00.000Z" }),
+      ]),
+    );
+
+    const res = await api.get("/checkins/export.xlsx");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toMatch(/kehadiran-\d{4}-\d{2}-\d{2}\.xlsx/);
+    const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    const rows = (sheet: number) =>
+      strFromU8(files[`xl/worksheets/sheet${sheet}.xml`] ?? new Uint8Array())
+        .split("<row ")
+        .slice(1)
+        .map((row) =>
+          [...row.matchAll(/<c [^>]*?(?:\/>|>.*?<\/c>)/g)].map(([c]) => c.replace(/<[^>]+>/g, "")),
+        );
+
+    const [, ...guestRows] = rows(1);
+    expect(guestRows.map((row) => row[0])).toEqual(["Bpk. Budi", "Sari", "Pak Joko"]);
+    expect(guestRows[0]).toEqual(
+      expect.arrayContaining(["Surabaya", "ya", "2027-05-21 10:30", "3", "QR", "HP Gerbang A"]),
+    );
+    expect(guestRows[2]).toContain("tidak");
+    const total = rows(2).at(-1);
+    expect(total).toEqual(["TOTAL", "3", "2", "1", "4"]);
+
+    expect((await ctx.makeApp().request("/api/v1/admin/checkins/export.xlsx")).status).toBe(401);
   });
 
   it("acara dengan data check-in tidak bisa dihapus", async () => {

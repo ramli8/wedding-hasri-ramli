@@ -25,9 +25,14 @@ import { createInvitationCache } from "./services/layout.js";
 /** Rute unggahan berkas (multipart) yang memasang bodyLimit-nya sendiri. */
 const UPLOAD_PATHS = new Set([
   "/api/v1/admin/media",
+  "/api/v1/admin/invitation/music",
   "/api/v1/booth/photos",
   "/api/v1/public/voice",
 ]);
+
+/** Kiriman foto tamu (`/uploads/KODE`): badan permintaannya sampai 25 MB. */
+const isGuestUpload = (method: string, path: string) =>
+  method === "POST" && path.startsWith("/api/v1/public/uploads/");
 
 /** CSV impor tamu maksimal 2 MB (dikirim sebagai string JSON), push sinkron jauh di bawahnya. */
 const jsonLimit = bodyLimit({
@@ -55,6 +60,14 @@ const LIMITED_PREFIXES = ["/api/v1/public/", "/api/v1/auth/", "/api/v1/device/",
  */
 const GUEST_CONCURRENCY = 6;
 const GUEST_QUEUE_MAX = 5_000;
+/**
+ * Kiriman foto tamu punya antrean sendiri: satu foto lewat sinyal seluler bisa butuh belasan detik,
+ * dan bila memakai jatah di atas, enam pengunggah lambat sudah menahan tiket dan RSVP semua tamu.
+ * Databasenya hanya dipakai sebentar (sebelum dan sesudah foto diterima). Paling banyak
+ * 6 × 25 MB isi foto di memori sekaligus.
+ */
+const UPLOAD_CONCURRENCY = 6;
+const UPLOAD_QUEUE_MAX = 200;
 const GUEST_PREFIXES = ["/api/v1/public/", "/u/", "/foto/"];
 
 function concurrencyGate(max: number, queueMax: number) {
@@ -78,6 +91,7 @@ function concurrencyGate(max: number, queueMax: number) {
 
 export function createApp(deps: AppDeps) {
   const guestGate = concurrencyGate(GUEST_CONCURRENCY, GUEST_QUEUE_MAX);
+  const uploadGate = concurrencyGate(UPLOAD_CONCURRENCY, UPLOAD_QUEUE_MAX);
   const counter = new RequestCounter({ max: PUBLIC_REQUESTS_PER_MINUTE, windowMs: 60_000 });
   const invitation = createInvitationCache(deps.db);
   const v1 = new Hono<AppEnv>()
@@ -118,7 +132,8 @@ export function createApp(deps: AppDeps) {
         if (!GUEST_PREFIXES.some((prefix) => c.req.path.startsWith(prefix))) return next();
         // Isi undangan dilayani dari cache (lihat createInvitationCache), tidak perlu mengantre.
         if (c.req.path === "/api/v1/public/invitation") return next();
-        if (await guestGate(next)) return;
+        const gate = isGuestUpload(c.req.method, c.req.path) ? uploadGate : guestGate;
+        if (await gate(next)) return;
         c.header("retry-after", "10");
         return c.json(
           { error: { code: "RATE_LIMITED", message: "Server sedang ramai. Coba lagi sebentar." } },
@@ -128,7 +143,7 @@ export function createApp(deps: AppDeps) {
       // Tanpa batas ini, satu permintaan JSON raksasa ke endpoint publik (tanpa login) dibaca utuh ke
       // memori dan bisa menjatuhkan API. Unggahan gambar punya batas sendiri yang lebih besar.
       .use("/api/*", async (c, next) => {
-        if (UPLOAD_PATHS.has(c.req.path)) return next();
+        if (UPLOAD_PATHS.has(c.req.path) || isGuestUpload(c.req.method, c.req.path)) return next();
         return jsonLimit(c, next);
       })
       .route("/api", api)

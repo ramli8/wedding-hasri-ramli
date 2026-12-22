@@ -16,7 +16,7 @@ import { buwuhConfig, buwuhEntries, devices } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 import { type DeviceRow, touchDevice } from "./devices.js";
 import { safeCell } from "./guest-import.js";
-import { buildXlsx } from "./xlsx-template.js";
+import { buildXlsx, wibTime } from "./xlsx-template.js";
 
 type EntryRow = typeof buwuhEntries.$inferSelect;
 type DeviceEntry = z.output<typeof buwuhDeviceEntrySchema>;
@@ -265,11 +265,6 @@ const pick = (input: BuwuhData) => ({
   items: input.items satisfies BuwuhItem[],
   note: input.note,
 });
-
-const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
-/** "2027-05-21 10:15" dalam WIB. */
-const wibTime = (iso: string) =>
-  new Date(new Date(iso).getTime() + WIB_OFFSET_MS).toISOString().slice(0, 16).replace("T", " ");
 
 /** Excel dua lembar: Buwuh (satu baris per pemberi) dan Rekap barang. */
 export async function exportBuwuhXlsx(db: Db): Promise<Uint8Array> {

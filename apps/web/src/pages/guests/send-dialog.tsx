@@ -67,8 +67,7 @@ function SendBody({
       </div>
       {!settings && (
         <Alert tone="error">
-          Alamat situs belum diisi, jadi link undangan belum bisa dibuat. Isi di Pengaturan →
-          Pernikahan.
+          Alamat situs belum diisi, jadi link undangan belum bisa dibuat. Isi di Pengaturan → Situs.
         </Alert>
       )}
       {!first ? (

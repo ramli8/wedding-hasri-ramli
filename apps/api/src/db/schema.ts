@@ -411,6 +411,9 @@ export const invitationCover = pgTable(
     storyIgPhotoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
     // Teks halaman yang diganti admin (kunci INVITATION_TEXT_KEYS); sisanya bawaan.
     texts: jsonb().$type<Record<string, string>>().notNull().default({}),
+    // Musik latar: nama berkas di MEDIA_DIR/music dan nama asli berkas unggahan.
+    musicFile: text(),
+    musicName: text(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check("invitation_cover_singleton", sql`${table.id} = 1`)],
@@ -849,6 +852,23 @@ export const voiceMessages = pgTable(
       sql`${table.mimeType} in ('audio/webm', 'audio/ogg', 'audio/mp4')`,
     ),
   ],
+);
+
+// Foto kiriman tamu dari halaman undangan, mulai hari-H. Hanya admin yang melihat dan menghapusnya.
+export const guestUploads = pgTable(
+  "guest_uploads",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    guestId: uuid()
+      .notNull()
+      .references(() => guests.id, { onDelete: "cascade" }),
+    mediaId: uuid()
+      .notNull()
+      .unique()
+      .references(() => media.id),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("guest_uploads_guest_idx").on(table.guestId)],
 );
 
 // Tamu yang pernah membuka tautan undangannya (sampul dibuka). Tidak ada baris = belum pernah.

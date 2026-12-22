@@ -27,6 +27,24 @@ export function isRsvpClosed(eventStartsAt: string | null, now = Date.now()): bo
   return eventStartsAt !== null && daysUntil(eventStartsAt, now) < 0;
 }
 
+type Dated = { startsAt: string | null };
+const daysToEvents = (events: readonly Dated[], now: number) =>
+  events.flatMap((e) => (e.startsAt ? [daysUntil(e.startsAt, now)] : []));
+
+/** Hari acara pertama sudah tiba (WIB). Mulai saat ini tamu bisa mengirim foto. */
+export function hasWeddingStarted(events: readonly Dated[], now = Date.now()): boolean {
+  return daysToEvents(events, now).some((days) => days <= 0);
+}
+
+/**
+ * Semua acara yang bertanggal sudah lewat harinya (WIB): RSVP dan tiket di undangan berganti menjadi
+ * ucapan terima kasih. Acara tanpa tanggal tidak dihitung.
+ */
+export function isWeddingOver(events: readonly Dated[], now = Date.now()): boolean {
+  const days = daysToEvents(events, now);
+  return days.length > 0 && days.every((d) => d < 0);
+}
+
 // --- Tiket publik (/u/KODE) ---------------------------------------------------------------------
 
 export const ticketEventSchema = z.object({

@@ -1,5 +1,6 @@
 import {
   formatEventDate,
+  hasClockTime,
   type MediaRef,
   MOODBOARD_KIND_LABEL,
   MOODBOARD_KINDS,
@@ -150,7 +151,8 @@ export function MoodboardView({ board, slots }: { board: Moodboard; slots?: Mood
                   <dd className="min-w-0">
                     {event.startsAt && (
                       <span className="block tabular-nums">
-                        {formatEventDate(event.startsAt)} · {clock(event.startsAt)} WIB
+                        {formatEventDate(event.startsAt)}
+                        {hasClockTime(event.startsAt) && ` · ${clock(event.startsAt)} WIB`}
                       </span>
                     )}
                     {event.venueName && (

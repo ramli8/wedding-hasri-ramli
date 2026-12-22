@@ -52,6 +52,7 @@ import {
   guestDuplicatesResponseSchema,
   guestListResponseSchema,
   guestResponseSchema,
+  guestUploadListSchema,
   homeResponseSchema,
   importCommitResponseSchema,
   importPreviewResponseSchema,
@@ -69,6 +70,7 @@ import {
   type MoodboardSectionInput,
   mediaResponseSchema,
   moodboardAdminResponseSchema,
+  musicResponseSchema,
   type PanitiaMemberInput,
   type PanitiaTaskInput,
   pairingCardsResponseSchema,
@@ -362,6 +364,16 @@ export const adminApi = {
       request(`${base}/invitation/extras`, extrasResponseSchema, withBody("PUT", input)),
     saveLive: (input: LiveInput) =>
       request(`${base}/invitation/live`, liveResponseSchema, withBody("PUT", input)),
+    /** Musik latar langsung tersimpan begitu selesai diunggah. */
+    saveMusic: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return request(`${base}/invitation/music`, musicResponseSchema, {
+        method: "PUT",
+        body: form,
+      });
+    },
+    removeMusic: () => request(`${base}/invitation/music`, okSchema, withBody("DELETE")),
     saveSections: (items: Section[]) =>
       request(`${base}/invitation/sections`, sectionsResponseSchema, withBody("PUT", { items })),
   },
@@ -557,6 +569,12 @@ export const adminApi = {
     remove: (id: string) => request(`${base}/voice/${id}`, okSchema, withBody("DELETE")),
   },
 
+  guestUploads: {
+    list: (page: number) =>
+      request(`${base}/guest-uploads${queryString({ page, pageSize: 24 })}`, guestUploadListSchema),
+    remove: (id: string) => request(`${base}/guest-uploads/${id}`, okSchema, withBody("DELETE")),
+  },
+
   layar: {
     getPortions: () => request(`${base}/layar`, layarPortionsResponseSchema),
     savePortions: (input: LayarPortionsInput) =>
@@ -660,9 +678,12 @@ export const downloads = {
   mediaZip: `/api${base}/export/media.zip`,
   boothPhotosZip: `/api${base}/booth/photos.zip`,
   vendorsXlsx: `/api${base}/vendors/export.xlsx`,
+  /** Rekap kehadiran: siapa yang datang, jam berapa, berapa orang. */
+  attendanceXlsx: `/api${base}/checkins/export.xlsx`,
   buwuhXlsx: `/api${base}/buwuh/export.xlsx`,
   seserahanXlsx: `/api${base}/seserahan/export.xlsx`,
   voiceZip: `/api${base}/voice/export.zip`,
+  guestUploadsZip: (part: number) => `/api${base}/guest-uploads/export.zip?part=${part}`,
   voiceAudio: (id: string) => `/api${base}/voice/${id}/audio`,
   /** Mengikuti filter yang sedang dipilih di halaman Hadiah. */
   receivedGiftsXlsx: (filter: ReceivedGiftFilter) => {

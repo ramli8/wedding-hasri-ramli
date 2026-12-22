@@ -58,6 +58,7 @@ Struktur di bucket:
 prod/db/db-20270101T000000Z.dump     # satu berkas per putaran
 prod/media/<id>/large.jpg|large.webp # foto disalin (tidak pernah dihapus otomatis)
 prod/media/<id>/thumb.webp
+prod/media/voice/, prod/media/music/  # pesan suara tamu dan musik latar undangan
 ```
 
 Foto memakai `rclone copy`, bukan `sync`: foto yang dihapus dari server tidak ikut terhapus dari

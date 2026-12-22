@@ -2,7 +2,16 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Dashboard, ReviewItem } from "@wedding/shared";
-import { ChefHat, Copy, ExternalLink, KeyRound, SquarePen, Star, Undo2 } from "lucide-react";
+import {
+  ChefHat,
+  Copy,
+  Download,
+  ExternalLink,
+  KeyRound,
+  SquarePen,
+  Star,
+  Undo2,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { DataTable } from "@/components/data-table/data-table";
@@ -24,7 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { adminApi } from "../lib/admin-api.js";
+import { adminApi, downloads } from "../lib/admin-api.js";
 import {
   dashboardQuery,
   layarQuery,
@@ -219,6 +228,12 @@ export function CheckinPage() {
           <>
             <PortionsButton />
             <VipLinkMenu />
+            <Button variant="outline" asChild>
+              <a href={downloads.attendanceXlsx}>
+                <Download aria-hidden />
+                Ekspor Excel
+              </a>
+            </Button>
           </>
         }
       />

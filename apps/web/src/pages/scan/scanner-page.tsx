@@ -195,7 +195,10 @@ function Scanner() {
           <div className="flex flex-col gap-3">
             {status.revoked && (
               <Alert tone="error">
-                Perangkat ini sudah dicabut oleh admin. Scan dinonaktifkan; hubungi admin.
+                Perangkat ini sudah dicabut oleh admin. Scan dinonaktifkan.{" "}
+                <Link to="/scan/pasang" className="font-medium underline">
+                  Masukkan kode baru
+                </Link>
               </Alert>
             )}
             {status.outdated && !status.revoked && (

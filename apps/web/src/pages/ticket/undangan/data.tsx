@@ -11,7 +11,7 @@ import type {
   SectionKey,
   StoryItem,
 } from "@wedding/shared";
-import { resolveInvitationTexts } from "@wedding/shared";
+import { hasWeddingStarted, isWeddingOver, resolveInvitationTexts } from "@wedding/shared";
 import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { publicApi } from "../../../lib/public-api.js";
 
@@ -74,6 +74,12 @@ export type Undangan = {
   faqs: Faq[];
   /** Acara utama (dilingkari di kalender): resepsi, atau acara terakhir. */
   event: InvitationEvent | null;
+  /** Hari acara pertama sudah tiba (WIB): tamu bisa mengirim foto. */
+  mulai: boolean;
+  /** Semua acara sudah lewat harinya (WIB): RSVP dan tiket berganti ucapan terima kasih. */
+  usai: boolean;
+  /** Musik latar, diputar setelah sampul dibuka. */
+  musicUrl: string | null;
   /** Waktu acara utama (ISO), untuk tanggal di sampul dan pembuka. */
   date: string | null;
   visible: (key: SectionKey) => boolean;
@@ -117,6 +123,9 @@ export function toUndangan(r: InvitationResponse): Undangan {
     gallery: r.gallery,
     faqs: r.faqs,
     event,
+    mulai: hasWeddingStarted(r.events),
+    usai: isWeddingOver(r.events),
+    musicUrl: r.musicUrl,
     date: event?.startsAt ?? r.eventDate,
     visible: (key) => !hidden.has(key),
   };

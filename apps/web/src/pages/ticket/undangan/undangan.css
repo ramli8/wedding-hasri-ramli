@@ -465,7 +465,7 @@
   gap: 8px;
   padding: 22px 22px 24px;
   border-radius: 18px;
-  background: rgb(250 246 239 / 0.94);
+  background: rgb(250 246 239);
   box-shadow: 0 10px 30px rgb(43 37 32 / 0.08);
 }
 .u-cr10-stop.r {
@@ -569,7 +569,6 @@
   gap: 10px;
   margin-bottom: clamp(28px, 5vw, 56px);
 }
-.u-gl-head.c,
 .und :where([class*="u-gl"]) :where(button) {
   padding: 0;
   border: 0;
@@ -710,7 +709,10 @@
   gap: 10px;
   margin-bottom: clamp(32px, 5vw, 60px);
 }
-.u-ac-head.c,
+.u-ac-head.c {
+  justify-items: center;
+  text-align: center;
+}
 .u-ac-ev {
   display: grid;
   gap: 4px;
@@ -1110,23 +1112,15 @@
   border-radius: 2px;
 }
 .u-kd-ic {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--bg-2);
   color: var(--clay);
-  transition:
-    background-color 0.35s var(--ease),
-    color 0.35s var(--ease);
+  transition: color 0.35s var(--ease);
 }
 .u-kd-ic svg {
-  width: 26px;
-  height: 26px;
+  display: block;
+  width: 30px;
+  height: 30px;
 }
 .u-kd-opt.on .u-kd-ic {
-  background: rgb(243 237 227 / 0.14);
   color: var(--bg);
 }
 .u-kd-opt-t {
@@ -1318,10 +1312,6 @@
   .u-kd-panel {
     padding: 4px 16px;
   }
-  .u-kd-ic {
-    width: 50px;
-    height: 50px;
-  }
   .u-kd-thumb {
     width: 60px;
     height: 60px;
@@ -1369,16 +1359,12 @@
   width: 100%;
   min-height: 64px;
   display: grid;
-  grid-template-columns: 28px 1fr 16px;
+  grid-template-columns: 1fr 16px;
   align-items: center;
   gap: 16px;
   padding: 18px 0;
 }
 
-.u-if2-n {
-  font: 400 15px / 1 var(--serif);
-  color: var(--clay);
-}
 .u-if2-q {
   font: 400 22px / 1.25 var(--serif);
 }
@@ -1421,7 +1407,6 @@
   gap: 10px;
   margin-bottom: clamp(28px, 5vw, 52px);
 }
-.u-uc-head.c,
 /* Formulir ucapan: secarik kertas, tulisan serif seperti ucapan yang sudah terkirim, lalu satu
    baris berisi nama dan tombol kirim kecil. */
 .u-uc-form {
@@ -1995,18 +1980,18 @@
 }
 
 /* Siaran langsung. */
-.u-sr {
+.u-si {
   display: grid;
   justify-items: center;
-  gap: 16px;
+  gap: 28px;
 }
-.u-sr .u-btn {
+.u-si .u-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   text-decoration: none;
 }
-.u-sr-note {
+.u-si-note {
   max-width: 44ch;
   text-align: center;
 }
@@ -2014,4 +1999,69 @@
 /* Acara di dua bulan berbeda: satu kalender per bulan. */
 .u-ac2-cal + .u-ac2-cal {
   margin-top: 20px;
+}
+
+/* Kalender setelah acara lewat: lingkaran tetap ada, tidak berdenyut dan tidak bisa diketuk. */
+.und .u-ac2-day.lewat {
+  cursor: default;
+}
+.u-ac2-cal.in .u-ac2-day.lewat svg {
+  animation: none;
+}
+
+/* Foto dari tamu: kiriman sendiri berupa kotak kecil di atas tombol */
+.u-ft {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+.u-ft-note {
+  max-width: 44ch;
+  text-align: center;
+}
+.u-ft-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 520px;
+  margin-block: 8px;
+}
+.u-ft-grid img {
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--bg-2);
+}
+.u-ft-state {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+/* Tombol musik latar di sudut bawah; di bawah panel ucapan (70) dan galeri layar penuh (80) */
+.und .u-ms {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  transition: background-color 0.2s ease;
+}
+.und .u-ms:hover {
+  background: var(--bg-2);
+}
+.u-ms svg {
+  width: 20px;
+  height: 20px;
 }

@@ -14,6 +14,7 @@ import {
   adminSetPax,
   adminUndo,
   buildDashboard,
+  exportAttendanceXlsx,
   listLog,
   resolveReview,
   reviewQueue,
@@ -26,6 +27,7 @@ import {
   renewPairingCode,
   revokeDevice,
 } from "../services/devices.js";
+import { todayWib } from "../services/received-gifts.js";
 
 const idParam = z.object({ id: z.uuid() });
 
@@ -55,6 +57,13 @@ export function checkinAdminRoutes({ db }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/dashboard", validate("query", dashboardQuerySchema), async (c) => {
       return c.json(await buildDashboard(db, c.req.valid("query").eventId));
+    })
+    .get("/export.xlsx", validate("query", dashboardQuerySchema), async (c) => {
+      c.header("content-type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      c.header("content-disposition", `attachment; filename="kehadiran-${todayWib()}.xlsx"`);
+      c.header("cache-control", "no-store");
+      const file = await exportAttendanceXlsx(db, c.req.valid("query").eventId);
+      return c.body(new Uint8Array(file).buffer);
     })
     .get("/review", validate("query", dashboardQuerySchema), async (c) => {
       return c.json({ items: await reviewQueue(db, c.req.valid("query").eventId) });

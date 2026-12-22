@@ -7,7 +7,7 @@ const SECTIONS: Record<string, { title: string; desc: string; shown: string; req
     mempelai: {
       title: "Mempelai",
       desc: "Foto dan perkenalan singkat kedua mempelai.",
-      shown: "Profil",
+      shown: "Mempelai",
       required: "Nama lengkap tiap mempelai. Foto, orang tua, dan Instagram boleh menyusul.",
     },
     cerita: {
@@ -19,44 +19,44 @@ const SECTIONS: Record<string, { title: string; desc: string; shown: string; req
     galeri: {
       title: "Galeri",
       desc: "Foto-foto yang tampil sebagai esai foto. Foto diunggah dalam resolusi aslinya, tidak dikompres.",
-      shown: "Galeri foto",
+      shown: "Potret kami",
       required:
         "Opsional. Unggah beberapa foto sekaligus; atur urutan dan keterangannya setelahnya.",
     },
     amplop: {
       title: "Amplop digital",
       desc: "Rekening bank atau e-wallet untuk tamu yang ingin memberi hadiah dari jauh.",
-      shown: "Kupon hadiah",
+      shown: "Tanda kasih",
       required: "Opsional. Nama bank/e-wallet, nomor, dan atas nama.",
     },
     faq: {
       title: "FAQ",
       desc: "Pertanyaan yang sering ditanyakan tamu: dress code, parkir, anak-anak, dan sejenisnya.",
-      shown: "Tanya jawab",
+      shown: "Perlu diketahui",
       required: "Opsional. Tulis pertanyaan dan jawabannya.",
     },
     wishlist: {
       title: "Wishlist",
       desc: "Daftar barang yang diharapkan. Tamu bisa menandai barang yang akan mereka berikan.",
-      shown: "Wishlist",
+      shown: "Tanda kasih",
       required: "Opsional. Nama barang dan jumlahnya; keterangan, tautan toko, dan foto bila ada.",
     },
     susunan: {
       title: "Susunan",
-      desc: "Sampul halaman undangan, tautan siaran langsung, serta urutan dan tampil/sembunyi tiap bagian.",
+      desc: "Sampul halaman undangan, siaran langsung, musik latar, serta urutan dan tampil/sembunyi tiap bagian.",
       shown: "Seluruh halaman",
       required:
         "Foto sampul (disarankan); kalimat pembuka opsional. Bagian yang belum diisi tidak tampil walau dicentang.",
     },
     teks: {
       title: "Teks",
-      desc: "Judul, label, ayat, dan kalimat penutup di halaman undangan. Kosongkan untuk memakai teks bawaan; *kata* di judul dicetak miring.",
+      desc: "Judul, ayat, dan kalimat penutup di halaman undangan. Kosongkan untuk memakai teks bawaan; *kata* di judul dicetak miring.",
       shown: "Seluruh halaman",
     },
     ucapan: {
       title: "Ucapan",
-      desc: "Ucapan dari tamu di buku tamu. Balas, sembunyikan, atau hapus yang tidak pantas.",
-      shown: "Surat tamu",
+      desc: "Ucapan, pesan suara, dan foto dari tamu.",
+      shown: "Ucapan & doa",
     },
   };
 

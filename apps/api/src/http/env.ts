@@ -11,6 +11,8 @@ export type AppEnv = {
     requestId: string;
     device: DeviceRow;
     syncVersion: number;
+    /** Tamu pemilik kode, diisi rute kiriman foto sebelum isi fotonya dibaca. */
+    guestId: string;
   };
 };
 

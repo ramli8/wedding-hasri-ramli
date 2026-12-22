@@ -19,7 +19,7 @@ const PAGE_SIZE = 24;
 
 /**
  * Alamat halaman foto tamu, sama dengan isi QR di cetakan: alamat situs dari Pengaturan →
- * Pernikahan (seperti `photoLink` di booth), atau alamat admin ini bila belum diisi.
+ * Situs (seperti `photoLink` di booth), atau alamat admin ini bila belum diisi.
  */
 const guestPageUrl = (id: string, base: string | null | undefined) =>
   `${(base || window.location.origin).replace(/\/+$/, "")}/foto/${id}`;

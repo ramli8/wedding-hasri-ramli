@@ -19,6 +19,11 @@ export type XlsxSheet = {
   lists?: Record<string, { formula: string; error: string }>;
 };
 
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+/** Waktu untuk sel Excel: "2027-05-21 10:15" dalam WIB. */
+export const wibTime = (iso: string) =>
+  new Date(new Date(iso).getTime() + WIB_OFFSET_MS).toISOString().slice(0, 16).replace("T", " ");
+
 /** Baris yang diberi dropdown (cukup untuk daftar tamu pernikahan mana pun). */
 const LAST_ROW = 3000;
 

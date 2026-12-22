@@ -133,9 +133,13 @@ export function useCamera(onCode: (raw: string) => void, paused: boolean) {
           | { torch?: boolean }
           | undefined;
         setTorch({ supported: !!capabilities?.torch, on: false });
-        void navigator.wakeLock?.request("screen").then((lock) => {
-          lockRef.current = lock;
-        });
+        void navigator.wakeLock
+          ?.request("screen")
+          .then((lock) => {
+            lockRef.current = lock;
+          })
+          // Ditolak HP (mis. mode hemat baterai): scan tetap jalan, layar hanya bisa meredup.
+          .catch(() => {});
 
         let last = 0;
         let busy = false;
@@ -269,9 +273,13 @@ export function useCamera(onCode: (raw: string) => void, paused: boolean) {
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible" && streamRef.current && !lockRef.current) {
-        void navigator.wakeLock?.request("screen").then((lock) => {
-          lockRef.current = lock;
-        });
+        void navigator.wakeLock
+          ?.request("screen")
+          .then((lock) => {
+            lockRef.current = lock;
+          })
+          // Ditolak HP (mis. mode hemat baterai): scan tetap jalan, layar hanya bisa meredup.
+          .catch(() => {});
       }
     };
     document.addEventListener("visibilitychange", onVisible);

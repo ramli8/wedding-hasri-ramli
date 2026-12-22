@@ -40,7 +40,6 @@ function Head() {
   const { texts } = useUndangan();
   return (
     <header className="u-rv-head">
-      <Lbl>{texts.rsvpLabel}</Lbl>
       <h2 className="u-h2">
         <Judul text={texts.rsvpJudul} />
       </h2>
@@ -78,7 +77,7 @@ export function Rsvp() {
         ) : (
           <p className="u-p">{t ? "Tunjukkan tiket ini di pintu masuk." : "Memuat…"}</p>
         )}
-        <Ticket guest={t?.guest} />
+        <Ticket ticket={t} />
       </div>
     </div>
   );
@@ -221,8 +220,8 @@ function Answer({
   );
 }
 
-/** Gambar tiket untuk diunduh: krem, nama mempelai, nama tamu, QR besar, kode. */
-async function ticketImage(code: string, guest: string, names: string) {
+/** Gambar tiket untuk diunduh: krem, tanggal acara, nama mempelai, nama tamu, QR besar, kode. */
+async function ticketImage(code: string, guest: string, names: string, date: string) {
   const W = 1080;
   const H = 1440;
   const c = document.createElement("canvas");
@@ -242,7 +241,7 @@ async function ticketImage(code: string, guest: string, names: string) {
   g.textAlign = "center";
   g.fillStyle = "#6a5d4f";
   g.font = `500 30px ${sans}`;
-  g.fillText("E-TIKET · JUMAT, 21 MEI 2027", W / 2, 200);
+  g.fillText(["E-TIKET", date.toUpperCase()].filter(Boolean).join(" · "), W / 2, 200);
   g.fillStyle = "#2b2520";
   g.font = `400 84px ${serif}`;
   g.fillText(names, W / 2, 310);
@@ -265,7 +264,12 @@ async function ticketImage(code: string, guest: string, names: string) {
   return c.toDataURL("image/png");
 }
 
-function Ticket({ guest }: { guest: TicketResponse["guest"] | undefined }) {
+function Ticket({ ticket }: { ticket: TicketResponse | undefined }) {
+  const guest = ticket?.guest;
+  // Tiket dipakai di pintu, jadi tanggalnya mengikuti acara yang memakai check-in QR.
+  const date = formatEventDate(
+    (ticket?.events.find((e) => e.checkinEnabled) ?? ticket?.events[0])?.startsAt ?? null,
+  );
   const code = useCode();
   const { names } = useUndangan();
   const [busy, setBusy] = useState(false);
@@ -276,7 +280,7 @@ function Ticket({ guest }: { guest: TicketResponse["guest"] | undefined }) {
     setErr(null);
     try {
       const a = document.createElement("a");
-      a.href = await ticketImage(guest.code, guest.displayName, names);
+      a.href = await ticketImage(guest.code, guest.displayName, names, date);
       a.download = `tiket-${guest.code}.png`;
       a.click();
     } catch {

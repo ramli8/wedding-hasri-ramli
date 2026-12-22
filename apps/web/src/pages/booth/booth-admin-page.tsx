@@ -41,11 +41,8 @@ function FramesCard() {
       <CardHeader>
         <CardTitle>Bingkai aktif</CardTitle>
         <CardDescription>
-          Hasil cetak 4R mendatar (152×102 mm), bertema bunga, tanpa filter warna. Bila lebih dari
-          satu bingkai aktif, tamu memilih sendiri di layar booth. Booth mengambil pilihan ini saat
-          tersambung internet. QR di pojok kanan bawah berbeda di setiap foto dan membuka halaman
-          berisi foto itu saja (dengan tombol Unduh) di situs ini, memakai alamat situs di
-          Pengaturan → Situs.
+          Cetak 4R mendatar. Nama, tanggal, dan tempat mengikuti Mempelai dan Acara (Resepsi). Bila
+          lebih dari satu bingkai aktif, tamu memilih sendiri di layar booth.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -57,7 +54,7 @@ function FramesCard() {
             const id = `booth-frame-${frame}`;
             return (
               <li key={frame} className="flex flex-col gap-3 rounded-lg border p-3">
-                <FrameThumb frame={frame} />
+                <FrameThumb frame={frame} event={config.data?.config.event} />
                 <div className="flex min-h-11 items-center justify-between gap-3">
                   <label htmlFor={id} className="font-medium">
                     {BOOTH_FRAME_LABELS[frame]}

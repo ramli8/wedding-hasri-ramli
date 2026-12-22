@@ -4,6 +4,7 @@ import { Download, RefreshCw, Share2 } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../lib/api.js";
 import { publicApi } from "../../lib/public-api.js";
+import { invitationQuery, longDate, toUndangan } from "../ticket/undangan/data.js";
 
 /** Selama foto belum terunggah dari laptop booth, halaman memeriksa ulang sendiri sesering ini. */
 const RETRY_MS = 15_000;
@@ -39,6 +40,8 @@ export function GuestPhotoPage() {
     retry: false,
     refetchInterval: (query) => (notYet(query.state.error) ? RETRY_MS : false),
   });
+  // Nama dan tanggal sama dengan undangan; gagal dimuat pun fotonya tetap tampil.
+  const undangan = useQuery({ ...invitationQuery, select: toUndangan }).data;
   const fileName = `hasri-ramli-photobooth-${id.slice(-6)}.jpg`;
   const jpegUrl = photo.data?.photo.media.jpeg;
   const share = useQuery({
@@ -80,9 +83,10 @@ export function GuestPhotoPage() {
     <main className="guest-photo">
       <div className="guest-photo__inner">
         <header className="guest-photo__header">
-          <p className="guest-photo__kicker">The Wedding of</p>
-          <h1 className="guest-photo__names">Hasri &amp; Ramli</h1>
-          <p className="guest-photo__text">Jumat, 21 Mei 2027 · Photobooth</p>
+          <h1 className="guest-photo__names">{undangan?.names ?? "Hasri & Ramli"}</h1>
+          <p className="guest-photo__text">
+            {["Photobooth", undangan?.date && longDate(undangan.date)].filter(Boolean).join(" · ")}
+          </p>
         </header>
 
         {photo.isPending && <p className="guest-photo__text">Memuat foto…</p>}

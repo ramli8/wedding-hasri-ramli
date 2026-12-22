@@ -190,7 +190,7 @@ function LiveForm({ live }: { live: Live | null }) {
         <CardTitle>Siaran langsung</CardTitle>
         <CardDescription>
           Untuk tamu yang tidak bisa hadir. Isi tautan YouTube, Instagram Live, atau Zoom bila sudah
-          ada; kosongkan untuk menyembunyikan bagian ini.
+          ada; tombolnya tampil di Waktu & tempat. Kosongkan untuk menyembunyikannya.
         </CardDescription>
       </CardHeader>
       <form onSubmit={onSubmit} className="flex flex-col gap-4 px-6">

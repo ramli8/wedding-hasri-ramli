@@ -66,6 +66,15 @@ export const coupleProfileSchema = z.object({
 });
 export type CoupleProfile = z.infer<typeof coupleProfileSchema>;
 
+/** Nama pendek mempelai: panggilan, atau kata pertama nama lengkap, atau nama di Pengaturan. */
+export function coupleShortName(
+  profile: Pick<CoupleProfile, "nickname" | "fullName"> | null,
+  fallback: string | null | undefined,
+): string | null {
+  if (!profile) return fallback || null;
+  return profile.nickname || (profile.fullName.trim().split(/\s+/)[0] ?? profile.fullName);
+}
+
 export const coupleSchema = z.object({
   groom: coupleProfileSchema.nullable(),
   bride: coupleProfileSchema.nullable(),
@@ -282,7 +291,6 @@ export const SECTION_KEYS = [
   "cerita",
   "galeri",
   "acara",
-  "siaran",
   "rsvp",
   "foto",
   "amplop",
@@ -295,7 +303,6 @@ export type SectionKey = z.infer<typeof sectionKeySchema>;
 
 export const SECTION_LABEL: Record<SectionKey, string> = {
   mempelai: "Mempelai",
-  siaran: "Siaran langsung",
   cerita: "Cerita kami",
   galeri: "Galeri",
   acara: "Waktu dan tempat",

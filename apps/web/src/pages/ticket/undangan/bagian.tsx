@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -14,6 +15,7 @@ import { safeHref } from "../../../lib/safe-url.js";
 import type { PhotoId } from "../issue/photos.js";
 import { type AcaraTamu, entriKalender, jamAcara } from "./acara.js";
 import { claimsQuery, giftsQuery, Judul, longDate, useUndangan, wib } from "./data.js";
+import { susunGaleri } from "./galeri.js";
 import { pakaiApple, simpanKeKalender } from "./kalender.js";
 import { CopyBtn, DrawName, Foto, Lbl, Script, useCode, useScene } from "./kit.js";
 import { ticketQuery } from "./rsvp.js";
@@ -204,15 +206,6 @@ export function Cerita() {
 
 /* ---------- Galeri (bento: 15 foto berukuran campur, ketuk untuk slider layar penuh) ---------- */
 
-/**
- * Pola bento berulang tiap 15 foto: foto ke-1 dan ke-10 besar (2×2), ke-3, ke-4, dan ke-9 tinggi
- * (1×2), sisanya kecil; `grid-auto-flow: dense` di undangan.css merapatkan petaknya, jadi jumlah
- * foto berapa pun tetap rapi. Foto dipotong rapi oleh petaknya; slider menampilkannya utuh.
- */
-const petak = (i: number) => {
-  const k = i % 15;
-  return k === 0 || k === 9 ? "big" : k === 2 || k === 3 || k === 8 ? "tall" : "";
-};
 type G = { k: string; media: MediaRef; caption: string | null };
 
 /**
@@ -325,6 +318,8 @@ export function Galeri() {
   const close = useCallback(() => setOpen(null), []);
   const d = useUndangan();
   const G: G[] = d.gallery.map((g) => ({ k: g.id, media: g.photo, caption: g.caption }));
+  const hp = useMemo(() => susunGaleri(G.length, 2), [G.length]);
+  const lebar = useMemo(() => susunGaleri(G.length, 4), [G.length]);
   return (
     <div className="u-gl u-sec u-wrap">
       <header className="u-gl-head">
@@ -337,9 +332,15 @@ export function Galeri() {
           <button
             key={g.k}
             type="button"
-            className={`u-gl-t ${petak(i)}`}
+            className="u-gl-t"
             data-rv
-            style={st({ "--d": i % 4 })}
+            style={st({
+              "--d": i % 4,
+              "--w2": hp[i]?.w ?? 1,
+              "--h2": hp[i]?.h ?? 1,
+              "--w4": lebar[i]?.w ?? 1,
+              "--h4": lebar[i]?.h ?? 1,
+            })}
             onClick={() => setOpen(i)}
             aria-label={`Buka foto ${i + 1} dari ${G.length}`}
           >
@@ -492,6 +493,7 @@ export function Acara() {
         {events.map((ev) => (
           <AcaraRinci key={ev.id} e={ev} sameDay={!banyak} />
         ))}
+        <Siaran />
       </div>
     </div>
   );
@@ -523,20 +525,17 @@ function AcaraRinci({ e, sameDay }: { e: AcaraTamu; sameDay: boolean }) {
   );
 }
 
-/* ---------- Siaran langsung (tautan dari admin Susunan) ---------- */
-
-export function Siaran() {
+/** Siaran langsung (tautan dari admin Susunan) untuk yang tidak bisa hadir, di bawah daftar acara. */
+function Siaran() {
   const { live, texts } = useUndangan();
   const href = safeHref(live?.url);
   if (!live || !href) return null;
   return (
-    <div className="u-si u-sec u-wrap">
-      <header className="u-sec-head c">
-        <h2 className="u-h2">
-          <Judul text={texts.siaranJudul} />
-        </h2>
-      </header>
-      {live.note && <p className="u-p u-si-note">{live.note}</p>}
+    <div className="u-ac-ev u-ac-live">
+      <h3 className="u-ac-name">
+        <Judul text={texts.siaranJudul} />
+      </h3>
+      {live.note && <p className="u-ac-addr">{live.note}</p>}
       <a className="u-btn" href={href} target="_blank" rel="noopener noreferrer">
         {texts.siaranTombol}
         <ArrowUpRight aria-hidden size={16} strokeWidth={1.8} />

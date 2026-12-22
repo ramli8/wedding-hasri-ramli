@@ -574,7 +574,7 @@ Selisih antara rancangan di atas dan yang benar-benar dibangun di fase 1:
 ### Kalender dan siaran langsung
 
 - **Tambah ke kalender:** kartu acara di `/u/KODE` punya tombol yang mengunduh berkas `.ics` (dibuat di peramban tamu, `apps/web/src/lib/ics.ts`: UTC, teks dinetralkan, baris dilipat 75 byte, pengingat sehari sebelumnya, UID tetap `<id acara>@hasri-ramli` agar impor ulang memperbarui). Memakai jam sesi kelompok tamu bila ada, jika tidak jam acara; tombol tidak tampil bila acara belum punya waktu mulai.
-- **Siaran langsung:** `invitation_cover` kini juga memuat `live_url` (wajib https) dan `live_note`. Diatur di tab Susunan; menjadi bagian `siaran` yang bisa diurutkan/disembunyikan (bawaan kedua setelah Mempelai) dan hanya tampil bila tautannya diisi. Menyimpan sampul dan menyimpan siaran tidak saling menimpa.
+- **Siaran langsung:** `invitation_cover` kini juga memuat `live_url` (wajib https) dan `live_note`. Diatur di tab Susunan; hanya tampil bila tautannya diisi. Sejak 22 Des 2026 bukan bagian sendiri lagi (kunci `siaran` dihapus), tombolnya ada di bawah daftar acara di Waktu & tempat. Menyimpan sampul dan menyimpan siaran tidak saling menimpa.
 
 ### Wishlist ke hadiah masuk
 
@@ -826,6 +826,14 @@ Permintaan pemilik: buang ciri tampilan yang terasa buatan AI. Sembilan bagian m
 - Label di atas judul dihapus beserta isiannya di tab Teks (`mempelaiLabel`, `galeriLabel`, `siaranLabel`, `rsvpLabel`, `usaiLabel`, `fotoLabel`, `kadoLabel`, `infoLabel`, `ucapanLabel`). Yang tersisa hanya yang memberi informasi: rentang tahun di Cerita dan tanggal di Waktu & tempat.
 - Bagian yang artinya dulu ada di label memakai nama itu sebagai judul: "Siaran langsung", "Tanda kasih", "Foto dari Anda", "Ucapan & doa". Kata miring bawaan tinggal di "Kami yang *berbahagia*" dan "Terima kasih *atas doanya*"; admin tetap bisa memakai `*kata*` di judul mana pun.
 - Nomor "01, 02" di pertanyaan dan lingkaran di belakang ikon Amplop/Wishlist dihapus.
+
+### Tata letak undangan dan bingkai photobooth (22 Des 2026)
+
+- **Judul bagian:** rata tengah di HP dan tablet. Mulai 860px RSVP, Informasi, dan Ucapan menjadi dua kolom dan judulnya rata kiri.
+- **Galeri:** ukuran petak dihitung `susunGaleri` (`undangan/galeri.ts`), terpisah untuk 2 kolom (HP) dan 4 kolom. Pola 15 foto tetap; hanya beberapa foto terakhir yang diubah ukurannya supaya tidak ada ruang kosong (dites 1–80 foto).
+- **Ucapan:** dua kolom kartu baru dipakai mulai tiga ucapan.
+- **Bingkai photobooth** mengikuti tema undangan (krem, espresso, Corinthia, EB Garamond) menggantikan bingkai bunga merah muda, semuanya berlatar krem dan tetap berbunga (permintaan pemilik): **Sampul** (`poster`, foto memudar ke krem), **Kalender** (`strip`, kalender dengan tanggal dilingkari), **Lengkung** (`tiket`, jendela melengkung). Bunganya digambar kode di `lib/booth/flowers.ts` dengan warna undangan: anemon gading, ranunculus sampanye dan tanah liat, daun zaitun. Halaman `/foto/<id>` ikut tema yang sama. Kunci lama dipertahankan.
+- **Teks bingkai** tidak lagi ditulis di kode: `GET /booth/config` mengirim `event` (nama pendek mempelai, tanggal dan tempat acara utama lewat `mainEvent`, sama dengan undangan), disimpan di Dexie booth supaya tetap ada tanpa internet.
 
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 

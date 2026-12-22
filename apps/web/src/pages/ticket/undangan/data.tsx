@@ -11,7 +11,13 @@ import type {
   SectionKey,
   StoryItem,
 } from "@wedding/shared";
-import { hasWeddingStarted, isWeddingOver, resolveInvitationTexts } from "@wedding/shared";
+import {
+  coupleShortName,
+  hasWeddingStarted,
+  isWeddingOver,
+  mainEvent,
+  resolveInvitationTexts,
+} from "@wedding/shared";
 import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { publicApi } from "../../../lib/public-api.js";
 
@@ -85,10 +91,8 @@ export type Undangan = {
   visible: (key: SectionKey) => boolean;
 };
 
-const firstWord = (s: string) => s.trim().split(/\s+/)[0] ?? s;
-
 function orang(p: CoupleProfile | null, fallback: string | undefined, label: string): Orang {
-  const short = p?.nickname || (p ? firstWord(p.fullName) : fallback) || label;
+  const short = coupleShortName(p, fallback) ?? label;
   return {
     short,
     full: p?.fullName ?? fallback ?? label,
@@ -102,8 +106,7 @@ function orang(p: CoupleProfile | null, fallback: string | undefined, label: str
 export function toUndangan(r: InvitationResponse): Undangan {
   const bride = orang(r.couple.bride, r.names?.bride, "Mempelai wanita");
   const groom = orang(r.couple.groom, r.names?.groom, "Mempelai pria");
-  const event =
-    r.events.find((e) => /resepsi/i.test(e.name)) ?? r.events[r.events.length - 1] ?? null;
+  const event = mainEvent(r.events);
   const hidden = new Set(r.sections.filter((s) => !s.visible).map((s) => s.key));
   return {
     bride,

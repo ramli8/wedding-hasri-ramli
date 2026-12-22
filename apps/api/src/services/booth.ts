@@ -1,23 +1,34 @@
 import {
   BOOTH_FRAMES,
   type BoothConfig,
+  type BoothEvent,
   type BoothFrame,
   type BoothPhoto,
   type BoothUpload,
   type BoothUploadResponse,
   type boothConfigSchema,
+  coupleShortName,
   type GuestPhotoResponse,
   type MediaFormat,
+  mainEvent,
   mediaFile,
   mediaJpegUrl,
   mediaUrl,
 } from "@wedding/shared";
-import { count, desc, eq } from "drizzle-orm";
+import { asc, count, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "../db/client.js";
-import { boothConfig, boothPhotoDeletions, boothPhotos, devices, media } from "../db/schema.js";
+import {
+  boothConfig,
+  boothPhotoDeletions,
+  boothPhotos,
+  devices,
+  events,
+  media,
+} from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 import { zipFilesStream } from "./export.js";
+import { getCouple } from "./invitation.js";
 import { discardMedia, ensureJpeg, saveJpegCopy, saveMedia } from "./media.js";
 import { getSettings } from "./settings.js";
 
@@ -29,7 +40,24 @@ export async function getBoothConfig(db: Db): Promise<BoothConfig> {
   );
   return {
     frames: frames.length > 0 ? frames : [...BOOTH_FRAMES],
+    event: await getBoothEvent(db),
     photoBaseUrl: null,
+  };
+}
+
+/** Nama, tanggal, dan tempat di bingkai diambil dari data yang sama dengan undangan. */
+async function getBoothEvent(db: Db): Promise<BoothEvent> {
+  const [couple, site, rows] = await Promise.all([
+    getCouple(db),
+    getSettings(db),
+    db.select().from(events).orderBy(asc(events.startsAt), asc(events.name)),
+  ]);
+  const event = mainEvent(rows);
+  return {
+    bride: coupleShortName(couple.bride, site?.brideName),
+    groom: coupleShortName(couple.groom, site?.groomName),
+    startsAt: event?.startsAt?.toISOString() ?? null,
+    venue: event?.venueName ?? null,
   };
 }
 
@@ -89,7 +117,7 @@ export async function saveBoothConfig(
       target: boothConfig.id,
       set: { frames: input.frames, updatedAt: new Date() },
     });
-  return { frames: input.frames, photoBaseUrl: null };
+  return getBoothConfig(db);
 }
 
 /**

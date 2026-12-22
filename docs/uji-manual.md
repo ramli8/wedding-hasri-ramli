@@ -304,8 +304,8 @@ Buka lewat ALAMAT-HP supaya terasa seperti tamu sungguhan. Sebaiknya coba di **i
   **Harusnya**: musik berhenti. Muat ulang halaman dan buka sampul lagi: tetap diam, karena pilihan
   Anda diingat. Ketuk lagi: musik berbunyi. Pindah ke aplikasi lain: musik berhenti; kembali: lanjut.
 - [ ] **7.4** Gulir sampai bawah.
-  **Harusnya**: tampil berurutan pembuka, ayat, mempelai, cerita, galeri, waktu dan tempat, siaran
-  langsung, konfirmasi kehadiran beserta tiket, tanda kasih, informasi, ucapan, dan penutup. Belum
+  **Harusnya**: tampil berurutan pembuka, ayat, mempelai, cerita, galeri, waktu dan tempat (tombol siaran
+  langsung di bawah daftar acara), konfirmasi kehadiran beserta tiket, tanda kasih, informasi, ucapan, dan penutup. Belum
   ada bagian "Foto dari Anda" karena belum hari acara.
 - [ ] **7.5** Ketuk satu foto galeri.
   **Harusnya**: foto terbuka layar penuh, berpindah foto dengan digeser (di laptop juga
@@ -517,7 +517,7 @@ Semua langkah di bagian ini butuh alatnya **(alat)**. Pemasangan lengkap ada di 
   `/scan/pasang`: harus ditolak "Kode ini untuk laptop photobooth...". Lalu ketik kodenya di layar
   booth **Pasang photobooth**, tekan **Pasangkan**.
   **Harusnya**: layar booth bergaya admin: bilah atas (Photobooth, status Online, tombol
-  **Petugas**), pratinjau kamera di dalam bingkai bunga (tanpa filter warna) di kiri, dan kartu
+  **Petugas**), pratinjau kamera di dalam bingkai (warna dan huruf sama dengan undangan) di kiri, dan kartu
   "Siap berfoto?" dengan tiga pilihan bingkai dan tombol **Ambil foto** di kanan.
   Izinkan kamera bila ditanya.
 - [ ] **11.5** Klik **Petugas** di kanan atas.
@@ -525,9 +525,10 @@ Semua langkah di bagian ini butuh alatnya **(alat)**. Pemasangan lengkap ada di 
 
 ### Memotret dan mencetak
 
-- [ ] **11.6** Di admin (jendela lain): **Photobooth → Bingkai** → matikan bingkai **Panel samping**.
-  **Harusnya**: dalam ±15 detik pilihan bingkai di booth tinggal Bunga sudut dan Lengkung bunga.
-- [ ] **11.7** Pilih bingkai **Lengkung bunga**, tekan **Ambil foto** (atau Spasi).
+- [ ] **11.6** Di admin (jendela lain): **Photobooth → Bingkai** → matikan bingkai **Kalender**.
+  **Harusnya**: dalam ±15 detik pilihan bingkai di booth tinggal Sampul dan Lengkung. Nama, tanggal,
+  dan tempat di bingkai sama dengan menu Mempelai dan acara Resepsi.
+- [ ] **11.7** Pilih bingkai **Lengkung**, tekan **Ambil foto** (atau Spasi).
   **Harusnya**: hitung mundur 3-2-1, kilat putih, bunyi rana, lalu kartu "Cetak foto ini?".
 - [ ] **11.8** Tekan **Ulangi**.
   **Harusnya**: kembali ke layar awal, foto dibuang.

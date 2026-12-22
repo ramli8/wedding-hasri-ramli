@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { BOOTH_FRAME_LABELS, type BoothFrame, uuid7 } from "@wedding/shared";
+import { BOOTH_FRAME_LABELS, type BoothEvent, type BoothFrame, uuid7 } from "@wedding/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Camera, Check, Printer, RotateCcw, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -29,6 +29,7 @@ import {
   drawFrame,
   FRAME_SPECS,
   formatPhotoNumber,
+  frameText,
   loadFrameFonts,
   PHOTO_SIZE,
 } from "../../lib/booth/frames.js";
@@ -111,6 +112,7 @@ function Booth() {
   const auth = useLiveQuery(() => getBoothMeta("auth"), [], null);
   // QR pratinjau: contoh tautan halaman foto; setiap foto mendapat QR-nya sendiri saat dipotret.
   const previewQr = useLiveQuery(() => photoLink(SAMPLE_PHOTO_ID), [], null);
+  const event = useLiveQuery(() => getBoothMeta("event"), [], null);
   const authError = useLiveQuery(() => getBoothMeta("authError"), [], null);
   // undefined = belum pernah sinkron; null = alamat situs belum diisi di Pengaturan. Keduanya membuat
   // QR memakai alamat laptop ini (mis. localhost), yang mungkin tidak bisa dibuka HP tamu.
@@ -150,12 +152,12 @@ function Booth() {
       const ctx = canvas?.getContext("2d");
       if (cancelled || !canvas || !ctx) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawFrame(ctx, frame, previewQr);
+      drawFrame(ctx, frame, frameText(event), previewQr);
     });
     return () => {
       cancelled = true;
     };
-  }, [frame, previewQr]);
+  }, [frame, event, previewQr]);
 
   const capture = useCallback(async () => {
     const video = camera.videoRef.current;
@@ -181,6 +183,7 @@ function Booth() {
       source,
       { width: source.width, height: source.height },
       frame,
+      frameText(await getBoothMeta("event")),
       await photoLink(id),
     );
     const blob = await canvasToJpeg(out);
@@ -493,6 +496,7 @@ function Booth() {
                 onStart={start}
                 counting={stage.kind === "countdown"}
                 disabled={!!camera.error || !camera.size || stage.kind === "countdown"}
+                event={event}
                 previewQr={previewQr}
               />
             )}
@@ -533,6 +537,7 @@ function IdlePanel({
   onStart,
   counting,
   disabled,
+  event,
   previewQr,
 }: {
   frames: BoothFrame[];
@@ -541,6 +546,7 @@ function IdlePanel({
   onStart: () => void;
   counting: boolean;
   disabled: boolean;
+  event: BoothEvent | null | undefined;
   previewQr: string | null;
 }) {
   return (
@@ -570,7 +576,12 @@ function IdlePanel({
                   f === frame && "border-primary ring-2 ring-primary/30",
                 )}
               >
-                <FrameThumb frame={f} qr={previewQr} className="rounded-sm border-0" />
+                <FrameThumb
+                  frame={f}
+                  event={event}
+                  qr={previewQr}
+                  className="rounded-sm border-0"
+                />
                 <span className="flex items-center justify-center gap-1">
                   {f === frame && <Check className="size-3.5" aria-hidden />}
                   {BOOTH_FRAME_LABELS[f]}

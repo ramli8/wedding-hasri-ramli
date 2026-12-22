@@ -1,4 +1,4 @@
-import { BOOTH_FRAMES, type BoothFrame } from "@wedding/shared";
+import { BOOTH_FRAMES, type BoothEvent, type BoothFrame } from "@wedding/shared";
 import Dexie, { type Table } from "dexie";
 
 /**
@@ -26,6 +26,8 @@ export type BoothMetaMap = {
   auth: BoothAuth;
   /** Bingkai aktif dari server (disimpan agar tetap ada tanpa internet). */
   frames: BoothFrame[];
+  /** Nama, tanggal, dan tempat yang tercetak di bingkai, dari server. */
+  event: BoothEvent | null;
   /** Alamat situs untuk QR foto (`<alamat>/foto/<id>`), dari server; null = alamat booth sendiri. */
   photoBaseUrl: string | null;
   /** Nomor foto terakhir di perangkat ini. */

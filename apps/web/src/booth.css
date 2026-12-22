@@ -1,4 +1,6 @@
-@import "@fontsource/great-vibes/400.css";
+@import "@fontsource/corinthia/400.css";
+@import "@fontsource-variable/eb-garamond/wght.css";
+@import "@fontsource-variable/albert-sans/wght.css";
 
 /* Layar photobooth (/booth). Ukuran kertas cetak (@page) dipasang oleh halaman booth sendiri
    agar tidak memengaruhi halaman cetak admin. */
@@ -32,19 +34,19 @@
   }
 }
 
-/* Halaman foto tamu (/foto/<id>, tujuan QR di cetakan photobooth): krem, emas, dan merah mawar
-   seperti bingkai bunga. Terpisah dari tema admin. */
+/* Halaman foto tamu (/foto/<id>, tujuan QR di cetakan photobooth): token yang sama dengan undangan
+   (pages/ticket/undangan/undangan.css). Terpisah dari tema admin. */
 .guest-photo {
-  --gp-ground: #fbf6ef;
-  --gp-ink: #5b3f3a;
-  --gp-rose: #8f4a55;
-  --gp-gold: #c9a66b;
-  --gp-gold-deep: #9c7a45;
+  --gp-bg: #f3ede3;
+  --gp-paper: #faf6ef;
+  --gp-ink: #2b2520;
+  --gp-ink-2: #4a3f36;
+  --gp-rule: rgb(43 37 32 / 0.14);
   min-height: 100dvh;
-  background: var(--gp-ground);
+  background: var(--gp-bg);
   color: var(--gp-ink);
   padding: max(2rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom));
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "EB Garamond Variable", "Times New Roman", serif;
 }
 .guest-photo__inner {
   margin-inline: auto;
@@ -61,28 +63,16 @@
   align-items: center;
   gap: 0.25rem;
 }
-.guest-photo__kicker {
-  font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: 0.35em;
-  text-transform: uppercase;
-  color: var(--gp-gold-deep);
-}
 .guest-photo__names {
-  font-family: "Great Vibes", cursive;
-  font-size: 3rem;
+  font-family: "Corinthia", cursive;
+  font-size: clamp(4rem, 18vw, 6rem);
   font-weight: 400;
-  line-height: 1.25;
-  color: var(--gp-rose);
-}
-@media (min-width: 640px) {
-  .guest-photo__names {
-    font-size: 3.75rem;
-  }
+  line-height: 1;
 }
 .guest-photo__text {
   font-size: 1.125rem;
-  line-height: 1.4;
+  line-height: 1.5;
+  color: var(--gp-ink-2);
 }
 .guest-photo__notice {
   display: flex;
@@ -90,16 +80,16 @@
   flex-direction: column;
   align-items: center;
   gap: 1rem;
-  border: 1px solid color-mix(in srgb, var(--gp-gold) 60%, transparent);
-  border-radius: 1rem;
-  background: rgb(255 255 255 / 0.7);
+  border: 1px solid var(--gp-rule);
+  border-radius: 1.5rem;
+  background: var(--gp-paper);
   padding: 1.5rem;
 }
 .guest-photo__image {
   height: auto;
   width: 100%;
-  border-radius: 0.5rem;
-  box-shadow: 0 18px 50px -18px rgb(91 63 58 / 0.45);
+  border-radius: 0.75rem;
+  box-shadow: 0 18px 50px rgb(43 37 32 / 0.16);
 }
 .guest-photo__button {
   display: inline-flex;
@@ -109,11 +99,11 @@
   justify-content: center;
   gap: 0.5rem;
   border-radius: 999px;
-  background: var(--gp-rose);
+  background: var(--gp-ink);
   padding-inline: 1.5rem;
-  font-family: "Inter Variable", system-ui, sans-serif;
+  font-family: "Albert Sans Variable", system-ui, sans-serif;
   font-weight: 500;
-  color: #fff;
+  color: var(--gp-bg);
 }
 @media (min-width: 640px) {
   .guest-photo__button {
@@ -123,7 +113,7 @@
 .guest-photo__button--outline {
   min-height: 2.75rem;
   width: auto;
-  border: 1px solid var(--gp-gold);
+  border: 1px solid var(--gp-ink);
   background: transparent;
   color: var(--gp-ink);
 }

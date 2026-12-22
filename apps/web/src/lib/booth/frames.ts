@@ -1,66 +1,83 @@
-import { BOOTH_PHOTO_HEIGHT, BOOTH_PHOTO_WIDTH, type BoothFrame } from "@wedding/shared";
+import {
+  BOOTH_PHOTO_HEIGHT,
+  BOOTH_PHOTO_WIDTH,
+  type BoothEvent,
+  type BoothFrame,
+  formatEventDate,
+} from "@wedding/shared";
 import QRCode from "qrcode";
+import { cornerBouquet } from "./flowers.js";
 
 /**
- * Bingkai photobooth bertema bunga (contoh dari pemilik, 11 Nov 2026), digambar di canvas 1800×1200
- * (4R mendatar, 300 dpi). Setiap bingkai punya satu jendela foto; foto dipotong menutupi jendela
- * itu, lalu bingkai ditumpuk di atasnya. Bunga, daun, dan pelat nama digambar oleh kode (tanpa
- * berkas gambar), jadi tetap jalan offline. Foto tidak diberi filter warna.
+ * Bingkai photobooth bertema undangan tamu (22 Des 2026), digambar di canvas 1800×1200 (4R
+ * mendatar, 300 dpi). Warna, huruf, sudut membulat, dan lingkaran tanggalnya sama dengan
+ * `pages/ticket/undangan/undangan.css`; bunganya dari `flowers.ts`. Setiap bingkai punya satu jendela foto; foto dipotong
+ * menutupi jendela itu, lalu bingkai ditumpuk di atasnya. Semua digambar oleh kode (tanpa berkas
+ * gambar), jadi tetap jalan offline. Foto tidak diberi filter warna.
  *
  * Kunci bingkai (`poster`, `strip`, `tiket`) dipertahankan dari desain lama supaya foto dan
  * pengaturan yang sudah tersimpan tetap sah; nama tampilannya ada di BOOTH_FRAME_LABELS.
  *
- * Teks mengikuti isi undangan; ganti di sini bila nama, tanggal, atau lokasi berubah.
+ * Nama, tanggal, dan tempat datang dari server (`BoothConfig.event`), sama dengan isi undangan.
  */
-const TEXT = {
-  kicker: "THE WEDDING OF",
-  names: "Hasri & Ramli",
-  first: "Hasri",
-  second: "Ramli",
-  date: "Jumat, 21 Mei 2027",
-  venue: "Gedung Graha Bunga",
-  qr: "Unduh fotomu",
-};
-
 const COLOR = {
-  cream: "#fbf6ef",
-  paper: "#fffdf9",
-  gold: "#c9a66b",
-  goldDeep: "#9c7a45",
-  ink: "#5b3f3a",
-  rose: "#8f4a55",
-  dim: "#8a7268",
+  bg: "#f3ede3",
+  paper: "#faf6ef",
+  ink: "#2b2520",
+  ink2: "#4a3f36",
+  mute: "#6a5d4f",
+  sand: "#d9c7ae",
+  clay: "#9a6a4b",
 };
 
 const FONT = {
-  script: '"Great Vibes", "Brush Script MT", cursive',
-  serif: '"Cormorant Garamond", Georgia, serif',
+  script: '"Corinthia", cursive',
+  serif: '"EB Garamond Variable", "Times New Roman", serif',
+  sans: '"Albert Sans Variable", system-ui, sans-serif',
 };
 
 /** Font yang harus sudah dimuat sebelum menggambar (lihat `loadFrameFonts`). */
-const FONT_FACES = [`400 64px ${FONT.script}`, `500 32px ${FONT.serif}`, `400 32px ${FONT.serif}`];
+const FONT_FACES = [
+  `400 64px ${FONT.script}`,
+  `400 32px ${FONT.serif}`,
+  `600 32px ${FONT.serif}`,
+  `500 20px ${FONT.sans}`,
+];
+
+const W = BOOTH_PHOTO_WIDTH;
+const H = BOOTH_PHOTO_HEIGHT;
+/** Jarak isi dari tepi kertas; printer tanpa tepi memotong sekitar 2–3 mm (±35 px). */
+const PAD = 48;
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
 export type FrameSpec = {
   /** Kotak jendela foto dalam koordinat canvas 1800×1200 (foto menutupi kotak ini). */
   window: Rect;
-  /** Sudut atas jendela dibulatkan (bingkai lengkung); 0 = persegi. */
-  archRadius: number;
+  /** Sudut jendela: satu angka, atau [kiri atas, kanan atas, kanan bawah, kiri bawah]. */
+  radius: number | number[];
   /** Warna latar layar booth agar pratinjau menyatu dengan bingkai. */
   ground: string;
 };
 
 export const FRAME_SPECS: Record<BoothFrame, FrameSpec> = {
-  // Bunga di keempat sudut, pelat nama di tengah bawah (paling mirip contoh pemilik).
-  poster: { window: { x: 60, y: 60, w: 1680, h: 1080 }, archRadius: 0, ground: COLOR.cream },
-  // Foto besar di kiri, panel krem berbunga di kanan berisi nama dan QR.
-  strip: { window: { x: 60, y: 60, w: 1200, h: 1080 }, archRadius: 0, ground: COLOR.cream },
-  // Jendela lengkung di tengah, untaian bunga di kedua sisi.
-  tiket: { window: { x: 300, y: 60, w: 1200, h: 960 }, archRadius: 340, ground: COLOR.cream },
+  // Foto penuh yang memudar ke krem di bawah, seperti sampul undangan.
+  poster: {
+    window: { x: PAD, y: PAD, w: W - PAD * 2, h: H - PAD * 2 },
+    radius: 28,
+    ground: COLOR.bg,
+  },
+  // Foto besar di kiri, kalender dengan tanggal dilingkari di kanan.
+  strip: { window: { x: PAD, y: PAD, w: 1190, h: H - PAD * 2 }, radius: 28, ground: COLOR.bg },
+  // Jendela lengkung di tengah, bunga di dua sisinya, nama di bawah.
+  tiket: {
+    window: { x: 330, y: PAD + 14, w: 1140, h: 900 },
+    radius: [430, 430, 28, 28],
+    ground: COLOR.bg,
+  },
 };
 
-export const PHOTO_SIZE = { width: BOOTH_PHOTO_WIDTH, height: BOOTH_PHOTO_HEIGHT };
+export const PHOTO_SIZE = { width: W, height: H };
 
 /**
  * Potongan sumber (sx, sy, sw, sh) agar gambar `src` menutupi `target` tanpa gepeng, seperti
@@ -80,6 +97,38 @@ export function coverCrop(src: { width: number; height: number }, target: Rect):
 /** Nomor foto: 4 digit, mis. 0127 (untuk petugas; tidak tercetak di bingkai). */
 export const formatPhotoNumber = (n: number) => String(n).padStart(4, "0");
 
+export type FrameText = {
+  names: string;
+  /** "Sabtu, 22 Mei 2027"; kosong bila acara belum bertanggal. */
+  date: string;
+  venue: string;
+  /** Bulan yang digambar sebagai kalender; null bila acara belum bertanggal. */
+  calendar: { monthName: string; year: number; day: number; lead: number; total: number } | null;
+};
+
+const WIB = 7 * 3600_000;
+
+/** Isi teks bingkai. Tanpa data (booth belum pernah tersambung) hanya nama mempelai yang tampil. */
+export function frameText(event: BoothEvent | null | undefined): FrameText {
+  const names = `${event?.bride || "Hasri"} & ${event?.groom || "Ramli"}`;
+  const at = event?.startsAt ? new Date(Date.parse(event.startsAt) + WIB) : null;
+  if (!at) return { names, date: "", venue: event?.venue ?? "", calendar: null };
+  const [year, month] = [at.getUTCFullYear(), at.getUTCMonth()];
+  return {
+    names,
+    date: formatEventDate(event?.startsAt ?? null),
+    venue: event?.venue ?? "",
+    calendar: {
+      monthName: new Intl.DateTimeFormat("id-ID", { month: "long", timeZone: "UTC" }).format(at),
+      year,
+      day: at.getUTCDate(),
+      // Kolom Senin sampai Minggu; `lead` = sel kosong sebelum tanggal 1.
+      lead: (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7,
+      total: new Date(Date.UTC(year, month + 1, 0)).getUTCDate(),
+    },
+  };
+}
+
 export async function loadFrameFonts(): Promise<void> {
   if (typeof document === "undefined" || !document.fonts) return;
   await Promise.all(FONT_FACES.map((face) => document.fonts.load(face).catch(() => [])));
@@ -87,187 +136,62 @@ export async function loadFrameFonts(): Promise<void> {
 
 type Ctx = CanvasRenderingContext2D;
 
-function text(
-  ctx: Ctx,
-  value: string,
-  x: number,
-  y: number,
-  opts: { font: string; color: string; align?: CanvasTextAlign; spacing?: number },
-) {
-  ctx.font = opts.font;
+type TextOpts = {
+  family: string;
+  size: number;
+  color: string;
+  weight?: number;
+  italic?: boolean;
+  align?: CanvasTextAlign;
+  spacing?: number;
+  /** Huruf dikecilkan bila teksnya lebih lebar dari ini (nama atau tempat yang panjang). */
+  maxWidth?: number;
+};
+
+function text(ctx: Ctx, value: string, x: number, y: number, opts: TextOpts) {
+  const font = (size: number) =>
+    `${opts.italic ? "italic " : ""}${opts.weight ?? 400} ${size}px ${opts.family}`;
+  // letterSpacing belum ada di semua peramban; tanpa itu teks tetap terbaca, hanya lebih rapat.
+  if ("letterSpacing" in ctx) ctx.letterSpacing = `${opts.spacing ?? 0}px`;
+  ctx.font = font(opts.size);
+  const width = ctx.measureText(value).width;
+  if (opts.maxWidth && width > opts.maxWidth) ctx.font = font((opts.size * opts.maxWidth) / width);
   ctx.fillStyle = opts.color;
   ctx.textAlign = opts.align ?? "center";
   ctx.textBaseline = "alphabetic";
-  // letterSpacing belum ada di semua peramban; tanpa itu teks tetap terbaca, hanya lebih rapat.
-  if ("letterSpacing" in ctx) ctx.letterSpacing = `${opts.spacing ?? 0}px`;
   ctx.fillText(value, x, y);
   if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
 }
 
-function roundRect(ctx: Ctx, r: Rect, radius: number) {
+function roundRect(ctx: Ctx, r: Rect, radius: number | number[]) {
   ctx.beginPath();
   ctx.roundRect(r.x, r.y, r.w, r.h, radius);
 }
 
-/** Jalur jendela foto: persegi, atau lengkung dengan sudut atas membulat besar. */
-function windowPath(ctx: Ctx, spec: FrameSpec, inset = 0) {
-  const { x, y, w, h } = spec.window;
-  const r = spec.archRadius;
-  ctx.beginPath();
-  if (r > 0) {
-    ctx.roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, [
-      Math.max(0, r - inset),
-      Math.max(0, r - inset),
-      0,
-      0,
-    ]);
-  } else {
-    ctx.rect(x + inset, y + inset, w - inset * 2, h - inset * 2);
-  }
-}
-
-// --- Bunga ---------------------------------------------------------------------------------------
-
-type Palette = { edge: string; mid: string; heart: string };
-
-const BLUSH: Palette = { edge: "#f0a9ac", mid: "#f8d3d0", heart: "#c9606f" };
-const PEACH: Palette = { edge: "#f2b38f", mid: "#fbdcc6", heart: "#c97b52" };
-const ROSE: Palette = { edge: "#e58a96", mid: "#f6c2c6", heart: "#a8485a" };
-const LEAF = { light: "#b9c9a6", dark: "#7f9a74", vein: "#e8eedf" };
-
-/** Bunga berlapis (kesan cat air): tiga lapis kelopak dengan gradasi, putik di tengah. */
-function blossom(ctx: Ctx, x: number, y: number, r: number, rot: number, palette: Palette) {
+/** Kartu kertas: krem muda, sudut membulat, bayangan tipis seperti kartu di undangan. */
+function card(ctx: Ctx, r: Rect, radius: number) {
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  const layers: [number, number][] = [
-    [1, 6],
-    [0.72, 5],
-    [0.46, 5],
-  ];
-  layers.forEach(([scale, count], layer) => {
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + layer * 0.55;
-      const dist = r * 0.5 * scale;
-      ctx.save();
-      ctx.rotate(angle);
-      ctx.translate(dist, 0);
-      const g = ctx.createRadialGradient(-r * 0.3 * scale, 0, 0, 0, 0, r * 0.6 * scale);
-      g.addColorStop(0, palette.mid);
-      g.addColorStop(1, palette.edge);
-      ctx.fillStyle = g;
-      ctx.globalAlpha = 0.92;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.56 * scale, r * 0.4 * scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  });
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = palette.heart;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.13, 0, Math.PI * 2);
+  ctx.shadowColor = "rgba(43,37,32,.1)";
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = COLOR.paper;
+  roundRect(ctx, r, radius);
   ctx.fill();
-  ctx.fillStyle = COLOR.gold;
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.arc(Math.cos(a) * r * 0.2, Math.sin(a) * r * 0.2, r * 0.035, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-/** Daun runcing dengan tulang daun tipis. */
-function leaf(ctx: Ctx, x: number, y: number, len: number, rot: number) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  const g = ctx.createLinearGradient(0, 0, len, 0);
-  g.addColorStop(0, LEAF.dark);
-  g.addColorStop(1, LEAF.light);
-  ctx.fillStyle = g;
-  ctx.globalAlpha = 0.95;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(len * 0.5, -len * 0.26, len, 0);
-  ctx.quadraticCurveTo(len * 0.5, len * 0.26, 0, 0);
-  ctx.fill();
-  ctx.strokeStyle = LEAF.vein;
-  ctx.lineWidth = Math.max(1.5, len * 0.015);
-  ctx.globalAlpha = 0.6;
-  ctx.beginPath();
-  ctx.moveTo(len * 0.05, 0);
-  ctx.lineTo(len * 0.9, 0);
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** Kuncup kecil. */
-function bud(ctx: Ctx, x: number, y: number, r: number, palette: Palette) {
-  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
-  g.addColorStop(0, palette.mid);
-  g.addColorStop(1, palette.edge);
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-/**
- * Rangkaian bunga di satu titik. `dir` = arah rangkaian menjulur (radian); bunga besar di pangkal,
- * daun dan kuncup menjulur ke arah `dir` dan ke kedua sisinya. Susunannya tetap (tanpa acak),
- * jadi pratinjau dan hasil cetak selalu sama.
- */
-function cluster(ctx: Ctx, x: number, y: number, scale: number, dir: number) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(dir);
-  ctx.scale(scale, scale);
-  const leaves: [number, number, number, number][] = [
-    [40, -30, 230, -0.55],
-    [40, 30, 230, 0.55],
-    [90, -10, 260, -0.15],
-    [70, 20, 200, 0.25],
-    [-10, -60, 170, -1.2],
-    [-10, 60, 170, 1.2],
-    [150, -70, 150, -0.35],
-    [150, 70, 150, 0.4],
-  ];
-  for (const [lx, ly, len, rot] of leaves) leaf(ctx, lx, ly, len, rot);
-  bud(ctx, 260, -60, 16, BLUSH);
-  bud(ctx, 285, 40, 13, PEACH);
-  bud(ctx, 210, 95, 12, ROSE);
-  blossom(ctx, 150, 30, 58, 0.4, PEACH);
-  blossom(ctx, 120, -70, 52, 1.1, BLUSH);
-  blossom(ctx, 30, 70, 64, 0.2, BLUSH);
-  blossom(ctx, 0, -20, 92, 0.9, ROSE);
-  blossom(ctx, 205, -5, 34, 0.3, ROSE);
   ctx.restore();
 }
 
 // --- QR halaman foto ------------------------------------------------------------------------------
 
-/** Kartu QR putih berisi tautan halaman foto tamu (`/foto/<id>`), dengan keterangan di bawahnya. */
-function qrCard(ctx: Ctx, url: string, x: number, y: number, size: number) {
-  const pad = 16;
-  const label = 34;
-  ctx.save();
-  ctx.shadowColor = "rgba(91,63,58,.18)";
-  ctx.shadowBlur = 18;
-  ctx.fillStyle = "#fff";
-  roundRect(ctx, { x, y, w: size, h: size + label }, 16);
-  ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = COLOR.gold;
-  ctx.lineWidth = 2;
-  roundRect(ctx, { x, y, w: size, h: size + label }, 16);
-  ctx.stroke();
+const QR_SIZE = 240;
 
+/** Kartu QR berisi tautan halaman foto tamu (`/foto/<id>`). */
+function qrCard(ctx: Ctx, url: string, x: number, y: number) {
+  const pad = 18;
+  card(ctx, { x, y, w: QR_SIZE, h: QR_SIZE }, 20);
   const qr = QRCode.create(url, { errorCorrectionLevel: "M" });
   const n = qr.modules.size;
-  const cell = (size - pad * 2) / n;
-  ctx.fillStyle = "#1f1714";
+  const cell = (QR_SIZE - pad * 2) / n;
+  ctx.fillStyle = COLOR.ink;
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       if (qr.modules.get(r, c)) {
@@ -276,157 +200,183 @@ function qrCard(ctx: Ctx, url: string, x: number, y: number, size: number) {
       }
     }
   }
-  text(ctx, TEXT.qr, x + size / 2, y + size + 18, {
-    font: `500 22px ${FONT.serif}`,
-    color: COLOR.ink,
-    spacing: 1,
-  });
+}
+
+/** Keterangan QR di sebelah kirinya, dua baris rata kanan. */
+function qrLabel(ctx: Ctx, right: number, middle: number, color: string) {
+  const opts: TextOpts = {
+    family: FONT.sans,
+    size: 21,
+    weight: 500,
+    color,
+    align: "right",
+    spacing: 3,
+  };
+  text(ctx, "UNDUH", right, middle - 6, opts);
+  text(ctx, "FOTOMU", right, middle + 24, opts);
 }
 
 // --- Bingkai ---------------------------------------------------------------------------------------
 
-/** Garis emas ganda di sekeliling jendela foto. */
-function goldOutline(ctx: Ctx, spec: FrameSpec) {
-  ctx.strokeStyle = COLOR.gold;
-  ctx.lineWidth = 6;
-  windowPath(ctx, spec, -14);
-  ctx.stroke();
-  ctx.lineWidth = 2;
-  windowPath(ctx, spec, -26);
-  ctx.stroke();
-}
+/** Sampul: foto memudar ke krem di bawah, nama di atas pudarannya, bunga di dua sudut. */
+function decorSampul(ctx: Ctx, spec: FrameSpec, t: FrameText, qr: string | null) {
+  const { y, h } = spec.window;
+  const fade = ctx.createLinearGradient(0, y + h * 0.66, 0, y + h * 0.92);
+  fade.addColorStop(0, "rgba(243,237,227,0)");
+  fade.addColorStop(0.55, "rgba(243,237,227,.72)");
+  fade.addColorStop(1, COLOR.bg);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, y + h * 0.66, W, H);
+  cornerBouquet(ctx, 0, H, 0.86, { flipY: true });
+  cornerBouquet(ctx, W, 0, 0.8, { flipX: true });
 
-/** Pelat nama putih bertepi emas (seperti contoh), berpusat di (cx, cy). */
-function namePlate(ctx: Ctx, cx: number, cy: number) {
-  const w = 700;
-  const h = 236;
-  const box = { x: cx - w / 2, y: cy - h / 2, w, h };
-  ctx.save();
-  ctx.shadowColor = "rgba(91,63,58,.22)";
-  ctx.shadowBlur = 24;
-  ctx.fillStyle = COLOR.paper;
-  roundRect(ctx, box, 118);
-  ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = COLOR.gold;
-  ctx.lineWidth = 5;
-  roundRect(ctx, box, 118);
-  ctx.stroke();
-  ctx.lineWidth = 1.5;
-  roundRect(ctx, { x: box.x + 12, y: box.y + 12, w: w - 24, h: h - 24 }, 106);
-  ctx.stroke();
-
-  text(ctx, TEXT.kicker, cx, box.y + 62, {
-    font: `500 26px ${FONT.serif}`,
-    color: COLOR.goldDeep,
-    spacing: 7,
-  });
-  text(ctx, TEXT.names, cx, box.y + 160, { font: `400 104px ${FONT.script}`, color: COLOR.rose });
-  text(ctx, `${TEXT.date} · ${TEXT.venue}`, cx, box.y + 206, {
-    font: `500 26px ${FONT.serif}`,
+  // Di antara bunga dan keterangan QR.
+  const cx = W / 2 + 62;
+  text(ctx, t.names, cx, H - 118, {
+    family: FONT.script,
+    size: 180,
     color: COLOR.ink,
-    spacing: 1,
+    maxWidth: 800,
   });
-}
-
-/** A: bunga di empat sudut, pelat nama di tengah bawah, QR di pojok kanan bawah. */
-function decorSudut(ctx: Ctx, spec: FrameSpec, qr: string | null) {
-  goldOutline(ctx, spec);
-  const W = BOOTH_PHOTO_WIDTH;
-  const H = BOOTH_PHOTO_HEIGHT;
-  cluster(ctx, 40, 40, 1.05, Math.PI / 4);
-  cluster(ctx, W - 40, 40, 1.05, (Math.PI * 3) / 4);
-  cluster(ctx, 40, H - 40, 1.05, -Math.PI / 4);
-  // Sudut kanan bawah lebih kecil agar QR tidak tertutup bunga.
-  cluster(ctx, W - 30, H - 30, qr ? 0.62 : 1.05, (-Math.PI * 3) / 4);
-  namePlate(ctx, W / 2, H - 150);
-  if (qr) qrCard(ctx, qr, W - 312, H - 362, 230);
-}
-
-/** B: foto di kiri, panel krem di kanan berisi nama bersusun, tanggal, dan QR. */
-function decorPanel(ctx: Ctx, spec: FrameSpec, qr: string | null) {
-  goldOutline(ctx, spec);
-  const W = BOOTH_PHOTO_WIDTH;
-  const H = BOOTH_PHOTO_HEIGHT;
-  const panelX = spec.window.x + spec.window.w;
-  const cx = (panelX + W) / 2;
-
-  cluster(ctx, W - 30, 30, 0.95, (Math.PI * 3) / 4);
-  cluster(ctx, 40, H - 40, 1.0, -Math.PI / 4);
-  cluster(ctx, panelX + 10, 40, 0.6, Math.PI / 3);
-
-  const top = qr ? 330 : 420;
-  text(ctx, TEXT.kicker, cx, top, {
-    font: `500 28px ${FONT.serif}`,
-    color: COLOR.goldDeep,
-    spacing: 7,
+  text(ctx, [t.date, t.venue].filter(Boolean).join(" · "), cx, H - 52, {
+    family: FONT.serif,
+    size: 36,
+    color: COLOR.ink2,
+    maxWidth: 780,
   });
-  text(ctx, TEXT.first, cx, top + 130, { font: `400 128px ${FONT.script}`, color: COLOR.rose });
-  text(ctx, "&", cx, top + 200, { font: `400 64px ${FONT.script}`, color: COLOR.gold });
-  text(ctx, TEXT.second, cx, top + 310, { font: `400 128px ${FONT.script}`, color: COLOR.rose });
-  ctx.strokeStyle = COLOR.gold;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cx - 120, top + 362);
-  ctx.lineTo(cx + 120, top + 362);
-  ctx.stroke();
-  text(ctx, TEXT.date, cx, top + 412, { font: `500 30px ${FONT.serif}`, color: COLOR.ink });
-  text(ctx, TEXT.venue, cx, top + 452, { font: `400 28px ${FONT.serif}`, color: COLOR.dim });
-  // QR di pojok kanan bawah panel (permintaan pemilik), bukan di tengah kolom teks.
-  if (qr) qrCard(ctx, qr, W - 284, H - 302, 220);
+  if (qr) {
+    qrCard(ctx, qr, W - PAD - QR_SIZE, H - PAD - QR_SIZE);
+    qrLabel(ctx, W - PAD - QR_SIZE - 22, H - PAD - 40, COLOR.mute);
+  }
 }
 
-/** C: jendela lengkung di tengah, untaian bunga di kedua sisi, nama di bawah, QR di pojok kanan bawah. */
-function decorLengkung(ctx: Ctx, spec: FrameSpec, qr: string | null) {
-  goldOutline(ctx, spec);
-  const W = BOOTH_PHOTO_WIDTH;
-  const H = BOOTH_PHOTO_HEIGHT;
+const DOW = ["SEN", "SEL", "RAB", "KAM", "JUM", "SAB", "MIN"];
+/** Lingkaran tangan di kalender undangan (`Lingkar` di bagian.tsx), kotak 60×60. */
+const CIRCLE = "M30 6c14 0 25 9 24 23-1 15-13 25-27 24C13 52 5 42 6 28 7 15 18 5 33 7";
+
+/** Kartu kalender bulan acara; mengembalikan tinggi kartunya. */
+function calendar(ctx: Ctx, cal: NonNullable<FrameText["calendar"]>, x: number, y: number) {
+  const w = 466;
+  const pad = 26;
+  const col = (w - pad * 2) / 7;
+  const row = 56;
+  const rows = Math.ceil((cal.lead + cal.total) / 7);
+  const h = 168 + rows * row;
+  card(ctx, { x, y, w, h }, 24);
+  text(ctx, cal.monthName, x + pad + 4, y + 92, {
+    family: FONT.script,
+    size: 98,
+    color: COLOR.ink,
+    align: "left",
+    maxWidth: 300,
+  });
+  text(ctx, String(cal.year), x + w - pad - 6, y + 88, {
+    family: FONT.serif,
+    size: 32,
+    color: COLOR.mute,
+    align: "right",
+  });
+  DOW.forEach((day, i) => {
+    text(ctx, day, x + pad + col * (i + 0.5), y + 142, {
+      family: FONT.sans,
+      size: 16,
+      weight: 500,
+      color: COLOR.mute,
+      spacing: 1,
+    });
+  });
+  for (let n = 1; n <= cal.total; n++) {
+    const cell = cal.lead + n - 1;
+    const cx = x + pad + col * ((cell % 7) + 0.5);
+    const cy = y + 180 + row * Math.floor(cell / 7);
+    const on = n === cal.day;
+    text(ctx, String(n), cx, cy + 9, {
+      family: FONT.serif,
+      size: on ? 32 : 27,
+      weight: on ? 600 : 400,
+      color: on ? COLOR.ink : COLOR.mute,
+    });
+    if (!on) continue;
+    const size = 62;
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(size / 60, size / 60);
+    ctx.strokeStyle = COLOR.clay;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.stroke(new Path2D(CIRCLE));
+    ctx.restore();
+  }
+  return h;
+}
+
+/** Kalender: foto berbunga di kiri; nama, kalender, tempat, dan QR di kolom kanan. */
+function decorKalender(ctx: Ctx, spec: FrameSpec, t: FrameText, qr: string | null) {
+  const x = spec.window.x + spec.window.w + PAD;
+  const w = W - PAD - x;
+  const cx = x + w / 2;
+  cornerBouquet(ctx, 0, H, 0.88, { flipY: true });
+  text(ctx, t.names, cx, 172, { family: FONT.script, size: 150, color: COLOR.ink, maxWidth: w });
+  const top = 236;
+  const bottom = t.calendar ? top + calendar(ctx, t.calendar, x, top) : top;
+  text(ctx, t.venue, cx, bottom + 66, {
+    family: FONT.serif,
+    size: 34,
+    color: COLOR.ink2,
+    maxWidth: w,
+  });
+  if (qr) {
+    qrCard(ctx, qr, W - PAD - QR_SIZE, H - PAD - QR_SIZE);
+    qrLabel(ctx, W - PAD - QR_SIZE - 22, H - PAD - QR_SIZE / 2, COLOR.mute);
+  }
+}
+
+/** Lengkung: jendela melengkung bergaris tipis, bunga di kiri bawah dan kanan atas. */
+function decorLengkung(ctx: Ctx, spec: FrameSpec, t: FrameText, qr: string | null) {
   const { x, y, w, h } = spec.window;
-
-  // Untaian menjulur naik di kedua sisi lengkung, dari pangkal di bawah. Dengan QR, untaian kanan
-  // condong ke atas agar pojok kanan bawah kosong untuk QR.
-  cluster(ctx, x - 10, y + h - 20, 1.0, -Math.PI / 2 - 0.35);
-  cluster(ctx, x + 40, y + 300, 0.62, -Math.PI / 2 + 0.6);
-  cluster(
-    ctx,
-    x + w + 10,
-    y + h - (qr ? 60 : 20),
-    qr ? 0.85 : 1.0,
-    -Math.PI / 2 + (qr ? 0.1 : 0.35),
-  );
-  cluster(ctx, x + w - 40, y + 300, 0.62, -Math.PI / 2 - 0.6);
-  cluster(ctx, 30, 30, 0.75, Math.PI / 4);
-  cluster(ctx, W - 30, 30, 0.75, (Math.PI * 3) / 4);
-  if (!qr) cluster(ctx, W - 30, H - 30, 0.75, (-Math.PI * 3) / 4);
-
-  text(ctx, TEXT.names, W / 2, H - 70, { font: `400 100px ${FONT.script}`, color: COLOR.rose });
-  text(ctx, `${TEXT.date} · ${TEXT.venue}`, W / 2, H - 22, {
-    font: `500 26px ${FONT.serif}`,
+  ctx.strokeStyle = COLOR.sand;
+  ctx.lineWidth = 3;
+  roundRect(ctx, { x: x - 16, y: y - 16, w: w + 32, h: h + 32 }, [446, 446, 40, 40]);
+  ctx.stroke();
+  cornerBouquet(ctx, x - 190, y + h + 36, 0.95, { flipY: true });
+  cornerBouquet(ctx, x + w + 150, y - 10, 0.86, { flipX: true });
+  text(ctx, t.names, W / 2, H - 92, {
+    family: FONT.script,
+    size: 176,
     color: COLOR.ink,
-    spacing: 1,
+    maxWidth: 880,
   });
-  if (qr) qrCard(ctx, qr, W - 238, H - 290, 214);
+  text(ctx, [t.date, t.venue].filter(Boolean).join(" · "), W / 2, H - 38, {
+    family: FONT.serif,
+    size: 34,
+    color: COLOR.ink2,
+    maxWidth: 900,
+  });
+  if (qr) {
+    qrCard(ctx, qr, W - PAD - QR_SIZE, H - PAD - QR_SIZE);
+    qrLabel(ctx, W - PAD - 2, H - PAD - QR_SIZE - 52, COLOR.mute);
+  }
 }
 
 /**
- * Menggambar bingkai saja (tanpa foto): latar krem, jendela foto dikosongkan (transparan), lalu
- * hiasan yang boleh menutupi tepi foto (bunga, pelat nama, QR). Dipakai sebagai lapisan atas
- * pratinjau langsung dan saat menyusun hasil.
+ * Menggambar bingkai saja (tanpa foto): latar, jendela foto dikosongkan (transparan), lalu hiasan
+ * yang boleh menutupi tepi foto (pudaran, nama, QR). Dipakai sebagai lapisan atas pratinjau
+ * langsung dan saat menyusun hasil.
  *
  * `qr` = tautan halaman foto tamu (`/foto/<id>`, unik per foto); kosong = tanpa QR.
  */
-export function drawFrame(ctx: Ctx, frame: BoothFrame, qr: string | null = null) {
+export function drawFrame(ctx: Ctx, frame: BoothFrame, t: FrameText, qr: string | null = null) {
   const spec = FRAME_SPECS[frame];
   ctx.save();
   ctx.fillStyle = spec.ground;
-  ctx.fillRect(0, 0, BOOTH_PHOTO_WIDTH, BOOTH_PHOTO_HEIGHT);
+  ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = "destination-out";
-  windowPath(ctx, spec);
+  roundRect(ctx, spec.window, spec.radius);
   ctx.fill();
   ctx.globalCompositeOperation = "source-over";
-  if (frame === "poster") decorSudut(ctx, spec, qr);
-  else if (frame === "strip") decorPanel(ctx, spec, qr);
-  else decorLengkung(ctx, spec, qr);
+  if (frame === "poster") decorSampul(ctx, spec, t, qr);
+  else if (frame === "strip") decorKalender(ctx, spec, t, qr);
+  else decorLengkung(ctx, spec, t, qr);
   ctx.restore();
 }
 
@@ -439,10 +389,11 @@ export function composePhoto(
   source: CanvasImageSource,
   sourceSize: { width: number; height: number },
   frame: BoothFrame,
+  t: FrameText,
   qr: string | null,
 ) {
-  canvas.width = BOOTH_PHOTO_WIDTH;
-  canvas.height = BOOTH_PHOTO_HEIGHT;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas tidak tersedia");
 
@@ -452,14 +403,14 @@ export function composePhoto(
 
   // Bingkai digambar di canvas terpisah agar jendela transparannya tidak menghapus foto.
   const overlay = document.createElement("canvas");
-  overlay.width = BOOTH_PHOTO_WIDTH;
-  overlay.height = BOOTH_PHOTO_HEIGHT;
+  overlay.width = W;
+  overlay.height = H;
   const overlayCtx = overlay.getContext("2d");
   if (!overlayCtx) throw new Error("Canvas tidak tersedia");
-  drawFrame(overlayCtx, frame, qr);
+  drawFrame(overlayCtx, frame, t, qr);
 
   ctx.fillStyle = spec.ground;
-  ctx.fillRect(0, 0, BOOTH_PHOTO_WIDTH, BOOTH_PHOTO_HEIGHT);
+  ctx.fillRect(0, 0, W, H);
   ctx.drawImage(source, crop.x, crop.y, crop.w, crop.h, win.x, win.y, win.w, win.h);
   ctx.drawImage(overlay, 0, 0);
 }

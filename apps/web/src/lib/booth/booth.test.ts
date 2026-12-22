@@ -13,7 +13,7 @@ import {
   savePhoto,
   setBoothMeta,
 } from "./db.js";
-import { coverCrop, FRAME_SPECS, formatPhotoNumber } from "./frames.js";
+import { coverCrop, FRAME_SPECS, formatPhotoNumber, frameText } from "./frames.js";
 import { startBoothSync, syncBooth } from "./uploader.js";
 
 describe("coverCrop", () => {
@@ -62,6 +62,32 @@ describe("coverCrop", () => {
   it("nomor foto 4 digit", () => {
     expect(formatPhotoNumber(7)).toBe("0007");
     expect(formatPhotoNumber(127)).toBe("0127");
+  });
+});
+
+describe("teks bingkai", () => {
+  it("nama, tanggal, tempat, dan kalender mengikuti acara dari server (WIB)", () => {
+    const t = frameText({
+      bride: "Hasri",
+      groom: "Ramli",
+      // 22 Mei 2027 pukul 00.00 WIB masih 21 Mei di UTC.
+      startsAt: "2027-05-21T17:00:00.000Z",
+      venue: "Rumah Mempelai Wanita",
+    });
+    expect(t.names).toBe("Hasri & Ramli");
+    expect(t.date).toBe("Sabtu, 22 Mei 2027");
+    expect(t.venue).toBe("Rumah Mempelai Wanita");
+    // 1 Mei 2027 hari Sabtu: lima sel kosong mulai Senin.
+    expect(t.calendar).toEqual({ monthName: "Mei", year: 2027, day: 22, lead: 5, total: 31 });
+  });
+
+  it("tanpa data dari server hanya nama yang tampil", () => {
+    expect(frameText(null)).toEqual({
+      names: "Hasri & Ramli",
+      date: "",
+      venue: "",
+      calendar: null,
+    });
   });
 });
 

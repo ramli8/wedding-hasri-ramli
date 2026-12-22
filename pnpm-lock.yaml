@@ -254,12 +254,6 @@ importers:
       '@fontsource/corinthia':
         specifier: ^5.3.0
         version: 5.3.0
-      '@fontsource/cormorant-garamond':
-        specifier: ^5.3.0
-        version: 5.3.0
-      '@fontsource/great-vibes':
-        specifier: 5.2.8
-        version: 5.2.8
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.0
         version: 5.3.0
@@ -1532,12 +1526,6 @@ packages:
 
   '@fontsource/corinthia@5.3.0':
     resolution: {integrity: sha512-q9LxRjynQR5cNPrBzB6J9Ho+My1qObNYSdBxWzZCR72LuLnVeRIo+5wzUj2b5EJtvJU/AnXE/fagn8WDwPBDlQ==}
-
-  '@fontsource/cormorant-garamond@5.3.0':
-    resolution: {integrity: sha512-weuGsCirGVWBWqpt6YUp0yLThTe4G8YO45noq8wxeJCRvEpq5lFrxNMFSTxcyOyV5k5otzJ8guDzYegdYlcLMQ==}
-
-  '@fontsource/great-vibes@5.2.8':
-    resolution: {integrity: sha512-/PATz436NGixjNaigierUpv50wfNv2UhAAijcCPkn4ynvl41x66TCLbXVSVfp4pth9gjWnGqgoj0lVIhHapAuw==}
 
   '@fontsource/ibm-plex-mono@5.3.0':
     resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
@@ -5813,10 +5801,6 @@ snapshots:
   '@fontsource-variable/inter@5.3.0': {}
 
   '@fontsource/corinthia@5.3.0': {}
-
-  '@fontsource/cormorant-garamond@5.3.0': {}
-
-  '@fontsource/great-vibes@5.2.8': {}
 
   '@fontsource/ibm-plex-mono@5.3.0': {}
 

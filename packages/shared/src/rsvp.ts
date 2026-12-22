@@ -45,6 +45,11 @@ export function isWeddingOver(events: readonly Dated[], now = Date.now()): boole
   return days.length > 0 && days.every((d) => d < 0);
 }
 
+/** Acara utama: Resepsi, atau acara terakhir (daftar sudah urut waktu). Dipakai undangan dan photobooth. */
+export function mainEvent<T extends { name: string }>(events: readonly T[]): T | null {
+  return events.find((e) => /resepsi/i.test(e.name)) ?? events[events.length - 1] ?? null;
+}
+
 // --- Tiket publik (/u/KODE) ---------------------------------------------------------------------
 
 export const ticketEventSchema = z.object({

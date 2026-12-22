@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  type BoothConfigResponse,
   type BoothPhotoListResponse,
   type Device,
   type GuestPhotoResponse,
@@ -296,6 +297,37 @@ describe("photobooth", () => {
     expect((await read<{ config: { photoBaseUrl: string } }>(config)).config.photoBaseUrl).toBe(
       "https://hasriramli.com",
     );
+  });
+
+  it("teks bingkai mengikuti nama panggilan mempelai dan acara Resepsi", async () => {
+    const { token } = await pairBooth();
+    const event = async () => {
+      const res = await app.request("/api/v1/booth/config", {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      return (await read<BoothConfigResponse>(res)).config.event;
+    };
+    expect(await event()).toEqual({ bride: null, groom: null, startsAt: null, venue: null });
+
+    await api.put("/invitation/couple/bride", { fullName: "Hasri Wiji Aqsari", nickname: "Hasri" });
+    await api.put("/invitation/couple/groom", { fullName: "Ramli Mohamad" });
+    for (const input of [
+      {
+        slug: "resepsi",
+        name: "Resepsi",
+        startsAt: "2027-05-22T03:00:00Z",
+        venueName: "Rumah Mempelai Wanita",
+      },
+      { slug: "ngunduh-mantu", name: "Ngunduh mantu", startsAt: "2027-05-29T03:00:00Z" },
+    ]) {
+      expect((await api.post("/events", input)).status).toBe(201);
+    }
+    expect(await event()).toEqual({
+      bride: "Hasri",
+      groom: "Ramli",
+      startsAt: "2027-05-22T03:00:00.000Z",
+      venue: "Rumah Mempelai Wanita",
+    });
   });
 
   it("admin mengunduh semua foto booth sebagai ZIP", async () => {

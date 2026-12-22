@@ -14,7 +14,6 @@ import {
   Pembuka,
   Pengantar,
   Penutup,
-  Siaran,
   Usai,
 } from "./undangan/bagian.js";
 import {
@@ -181,14 +180,6 @@ function bagian(
         d.event?.startsAt && (
           <section aria-label="Waktu dan tempat">
             <Acara />
-          </section>
-        )
-      );
-    case "siaran":
-      return (
-        d.live && (
-          <section aria-label="Siaran langsung">
-            <Siaran />
           </section>
         )
       );

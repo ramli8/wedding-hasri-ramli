@@ -566,6 +566,8 @@
 
 .u-gl-head {
   display: grid;
+  justify-items: center;
+  text-align: center;
   gap: 10px;
   margin-bottom: clamp(28px, 5vw, 56px);
 }
@@ -623,7 +625,7 @@
 
 /* Bento: 15 petak. HP 2 kolom (12 baris), desktop 4 kolom (6 baris); dua blok yang saling
    bercermin supaya foto besar tidak menumpuk di satu sisi. */
-/* Pola berulang tiap 15 foto (lihat `petak` di bagian.tsx); dense merapatkan petak kosong. */
+/* Ukuran tiap petak dari `susunGaleri` (galeri.ts): --w2/--h2 di HP, --w4/--h4 di layar lebar. */
 .u-gl-bento {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -631,18 +633,19 @@
   grid-auto-flow: dense;
   gap: 8px;
 }
-.u-gl-t.big {
-  grid-column: span 2;
-  grid-row: span 2;
-}
-.u-gl-t.tall {
-  grid-row: span 2;
+.u-gl-t {
+  grid-column: span var(--w2);
+  grid-row: span var(--h2);
 }
 @media (min-width: 760px) {
   .u-gl-bento {
     grid-template-columns: repeat(4, 1fr);
     grid-auto-rows: clamp(180px, 19vw, 260px);
     gap: 12px;
+  }
+  .u-gl-t {
+    grid-column: span var(--w4);
+    grid-row: span var(--h4);
   }
 }
 .u-gl-t {
@@ -853,12 +856,10 @@
 
 .u-rv-head {
   display: grid;
-  gap: 10px;
-  margin-bottom: clamp(28px, 5vw, 56px);
-}
-.u-rv-head.c {
   justify-items: center;
   text-align: center;
+  gap: 10px;
+  margin-bottom: clamp(28px, 5vw, 56px);
 }
 @keyframes u-rv-in {
   from {
@@ -1328,12 +1329,10 @@
 
 .u-if-head {
   display: grid;
-  gap: 10px;
-  margin-bottom: clamp(28px, 5vw, 52px);
-}
-.u-if-head.c {
   justify-items: center;
   text-align: center;
+  gap: 10px;
+  margin-bottom: clamp(28px, 5vw, 52px);
 }
 .und :where([class*="u-if"]) :where(button:not(.u-chip, .u-btn)) {
   border: 0;
@@ -1404,6 +1403,8 @@
 
 .u-uc-head {
   display: grid;
+  justify-items: center;
+  text-align: center;
   gap: 10px;
   margin-bottom: clamp(28px, 5vw, 52px);
 }
@@ -1413,7 +1414,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
-  max-width: 560px;
   padding: 4px 16px 10px 20px;
   border: 1px solid var(--rule);
   border-radius: 18px;
@@ -1815,7 +1815,8 @@
   font-size: 19px;
 }
 @media (min-width: 1100px) {
-  .u-uc7-list {
+  /* Dua kolom baru dipakai mulai tiga ucapan; sebelum itu satu kartu selebar kolomnya. */
+  .u-uc7-list:has(> :nth-child(3)) {
     columns: 2;
   }
   .u-uc-all-body > .u-uc7-list {
@@ -1979,7 +1980,37 @@
   object-fit: contain;
 }
 
-/* Siaran langsung. */
+/* Judul bagian rata tengah. Mulai 860px RSVP, Informasi, dan Ucapan menjadi dua kolom, dan judulnya
+   rata kiri mengikuti kolomnya. */
+@media (max-width: 859px) {
+  .u-rv1-form > .u-p,
+  .u-if2-side > .u-p {
+    justify-self: center;
+    text-align: center;
+  }
+}
+@media (min-width: 860px) {
+  .u-rv-head,
+  .u-if-head,
+  .u-uc-head {
+    justify-items: start;
+    text-align: start;
+  }
+}
+
+/* Siaran langsung di bawah daftar acara. */
+.u-ac-live {
+  justify-items: center;
+}
+.u-ac-live .u-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  text-decoration: none;
+}
+
+/* Terima kasih setelah acara. */
 .u-si {
   display: grid;
   justify-items: center;

@@ -2,17 +2,17 @@ import { z } from "zod";
 import { mediaRefSchema } from "./media.js";
 
 /**
- * Bingkai bawaan photobooth bertema bunga (lihat docs/rancangan.md §14 "Photobooth"). Digambar oleh
- * kode di peramban, jadi server hanya menyimpan kuncinya. Kunci lama (poster/strip/tiket, dari
+ * Bingkai bawaan photobooth bertema undangan (lihat docs/rancangan.md §14 "Photobooth"). Digambar
+ * oleh kode di peramban, jadi server hanya menyimpan kuncinya. Kunci lama (poster/strip/tiket, dari
  * desain bioskop) dipertahankan agar foto dan pengaturan yang sudah tersimpan tetap sah.
  */
 export const BOOTH_FRAMES = ["poster", "strip", "tiket"] as const;
 export type BoothFrame = (typeof BOOTH_FRAMES)[number];
 
 export const BOOTH_FRAME_LABELS: Record<BoothFrame, string> = {
-  poster: "Bunga sudut",
-  strip: "Panel samping",
-  tiket: "Lengkung bunga",
+  poster: "Sampul",
+  strip: "Kalender",
+  tiket: "Lengkung",
 };
 
 /** Ukuran hasil: 4R mendatar (152 × 102 mm) pada 300 dpi. */
@@ -33,8 +33,18 @@ export const boothConfigSchema = z.object({
 });
 export type BoothConfigInput = z.input<typeof boothConfigSchema>;
 
+/** Teks di bingkai: nama pendek mempelai serta tanggal dan tempat acara utama (Resepsi). */
+export const boothEventSchema = z.object({
+  bride: z.string().nullable(),
+  groom: z.string().nullable(),
+  startsAt: z.string().nullable(),
+  venue: z.string().nullable(),
+});
+export type BoothEvent = z.infer<typeof boothEventSchema>;
+
 export const boothConfigDataSchema = z.object({
   frames: z.array(boothFrameSchema),
+  event: boothEventSchema.nullable().default(null),
   /**
    * Alamat situs (Pengaturan → Situs) untuk QR foto: `<photoBaseUrl>/foto/<id foto>`. Hanya
    * dikirim ke booth; null = booth memakai alamat yang sedang dibukanya.

@@ -49,6 +49,7 @@ export async function syncBooth(): Promise<SyncResult> {
   try {
     const { config } = await call("/config", boothConfigResponseSchema, auth.token);
     await setBoothMeta("frames", config.frames);
+    await setBoothMeta("event", config.event);
     await setBoothMeta("photoBaseUrl", config.photoBaseUrl);
     await setBoothMeta("authError", null);
   } catch (err) {

@@ -29,6 +29,18 @@ export function wibTimeToIso(date: string, time: string): string | null {
   return date && time ? wibInputToIso(`${date}T${time}`) : null;
 }
 
+/** Tanggal pernikahan dari data acara (WIB): "21 Mei 2027", atau "21–22 Mei 2027" bila beda hari. */
+export function weddingDateLabel(events: readonly { startsAt: string | null }[]): string | null {
+  const times = events.flatMap((e) => (e.startsAt ? [Date.parse(e.startsAt)] : []));
+  if (times.length === 0) return null;
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).formatRange(Math.min(...times), Math.max(...times));
+}
+
 export function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
   return new Intl.DateTimeFormat("id-ID", {

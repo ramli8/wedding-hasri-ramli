@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isoToWibDate, isoToWibTime, wibTimeToIso } from "./datetime.js";
+import { isoToWibDate, isoToWibTime, weddingDateLabel, wibTimeToIso } from "./datetime.js";
 
 describe("jam sesi WIB", () => {
   it("memecah ISO UTC menjadi tanggal dan jam WIB", () => {
@@ -17,5 +17,28 @@ describe("jam sesi WIB", () => {
     expect(wibTimeToIso("", "10:00")).toBeNull();
     expect(wibTimeToIso("2027-05-21", "")).toBeNull();
     expect(isoToWibTime(null)).toBe("");
+  });
+});
+
+describe("tanggal pernikahan di sidebar", () => {
+  const at = (startsAt: string | null) => ({ startsAt });
+
+  it("satu tanggal bila semua acara di hari WIB yang sama", () => {
+    expect(weddingDateLabel([at("2027-05-21T00:00:00Z"), at("2027-05-21T03:00:00Z")])).toBe(
+      "21 Mei 2027",
+    );
+    // 17.00 UTC sudah hari berikutnya di WIB
+    expect(weddingDateLabel([at("2027-05-20T17:00:00Z")])).toBe("21 Mei 2027");
+  });
+
+  it("rentang bila beda hari, tanpa bergantung urutan", () => {
+    expect(weddingDateLabel([at("2027-05-22T03:00:00Z"), at("2027-05-21T00:00:00Z")])).toBe(
+      "21–22 Mei 2027",
+    );
+  });
+
+  it("kosong bila belum ada acara bertanggal", () => {
+    expect(weddingDateLabel([])).toBeNull();
+    expect(weddingDateLabel([at(null)])).toBeNull();
   });
 });

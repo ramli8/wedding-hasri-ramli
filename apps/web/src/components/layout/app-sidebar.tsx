@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { ChevronsUpDown } from "lucide-react";
 import {
   DropdownMenu,
@@ -17,6 +18,8 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { weddingDateLabel } from "@/lib/datetime";
+import { eventsQuery } from "@/lib/queries";
 import { NavGroup } from "./nav-group";
 import { NavUser } from "./nav-user";
 import { navGroups } from "./sidebar-data";
@@ -24,6 +27,7 @@ import { navGroups } from "./sidebar-data";
 /** TeamSwitcher shadcn-admin: hanya satu "tim" (pernikahan ini), dropdown tetap ada seperti aslinya. */
 function TeamSwitcher() {
   const { isMobile } = useSidebar();
+  const date = weddingDateLabel(useQuery(eventsQuery).data ?? []);
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -38,7 +42,7 @@ function TeamSwitcher() {
               </div>
               <div className="grid flex-1 text-start text-sm leading-tight">
                 <span className="truncate font-semibold">Hasri &amp; Ramli</span>
-                <span className="truncate text-xs">21 Mei 2027</span>
+                {date && <span className="truncate text-xs">{date}</span>}
               </div>
               <ChevronsUpDown className="ms-auto" />
             </SidebarMenuButton>

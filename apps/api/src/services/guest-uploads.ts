@@ -17,6 +17,7 @@ import { AppError } from "../http/errors.js";
 import { zipFilesStream } from "./export.js";
 import { toRef } from "./invitation.js";
 import { discardMedia, saveOriginalJpeg } from "./media.js";
+import { createOneAtATime } from "./one-at-a-time.js";
 
 /**
  * Sisa ruang disk yang selalu dijaga. Database memakai disk yang sama, jadi disk yang penuh oleh
@@ -55,12 +56,7 @@ export async function assertCanUpload(db: Db, dir: string, guestId: string): Pro
  * Foto diolah satu per satu: banyak tamu mengirim bersamaan di gedung, dan memori API terbatas
  * (HP pintu memakai API yang sama).
  */
-let lastSave: Promise<unknown> = Promise.resolve();
-function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
-  const run = lastSave.then(task, task);
-  lastSave = run.catch(() => {});
-  return run;
-}
+const oneAtATime = createOneAtATime();
 
 export function saveUpload(
   db: Db,

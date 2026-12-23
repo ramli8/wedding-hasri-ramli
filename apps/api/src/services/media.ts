@@ -21,9 +21,17 @@ import type { Db } from "../db/client.js";
 import { media } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 import { stripJpegMetadata } from "./jpeg-clean.js";
+import { createOneAtATime } from "./one-at-a-time.js";
 
 // Batas piksel gambar masukan (mencegah "bom dekompresi": berkas kecil yang terurai jadi raksasa).
 const MAX_INPUT_PIXELS = 50_000_000;
+
+/**
+ * Batas piksel hasil jalur WebP (PNG, WebP, dan JPEG yang tidak bisa disimpan apa adanya). Encoder
+ * near-lossless memakan ±25 MB memori per megapiksel: 24 MP hampir menghabiskan `mem_limit` container
+ * api (768 MB) dan bisa mematikan API, 13 MP ±350 MB. Cukup untuk foto HP 12 MP (sampai 4080 × 3072).
+ */
+const MAX_WEBP_PIXELS = 13_000_000;
 
 /**
  * Tabel dan kolom yang menunjuk ke `media.id`. Gambar yang masih dipakai tidak boleh dihapus.
@@ -124,23 +132,42 @@ async function prepareOriginalJpeg(
 /** Hanya format foto biasa; libvips juga bisa membaca SVG, TIFF, HEIF, dll. yang tidak perlu diterima. */
 const ALLOWED_FORMATS = new Set(["jpeg", "png", "webp"]);
 
+/** Menolak gambar yang terlalu besar untuk jalur WebP, dihitung sesudah dibatasi MAX_LARGE_SIDE. */
+function assertWebpSize(width: number, height: number) {
+  const scale = Math.min(1, MAX_LARGE_SIDE / Math.max(width, height));
+  if (width * height * scale ** 2 <= MAX_WEBP_PIXELS) return;
+  throw new AppError(
+    400,
+    "VALIDATION_ERROR",
+    `Gambar ${width} × ${height} piksel terlalu besar. Simpan sebagai JPEG dengan sisi terpanjang maksimal ${MAX_LARGE_SIDE} piksel.`,
+  );
+}
+
+/** Dua gambar besar yang dikodekan bersamaan memakan memori dua kali lipat, jadi bergantian. */
+const encodeOneAtATime = createOneAtATime();
+
 async function prepare(input: Buffer): Promise<Prepared> {
   try {
-    const { format } = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+    const { format, width, height } = await sharp(input, {
+      limitInputPixels: MAX_INPUT_PIXELS,
+    }).metadata();
     if (!format || !ALLOWED_FORMATS.has(format)) throw unsupported();
     const original = await prepareOriginalJpeg(input);
     if (original) return original;
-    const large = await render(input, "large");
-    const thumb = await render(input, "thumb");
-    return {
-      format: "webp",
-      large: large.data,
-      thumb: thumb.data,
-      width: large.info.width,
-      height: large.info.height,
-    };
-  } catch {
-    throw unsupported();
+    assertWebpSize(width, height);
+    return await encodeOneAtATime(async () => {
+      const large = await render(input, "large");
+      const thumb = await render(input, "thumb");
+      return {
+        format: "webp",
+        large: large.data,
+        thumb: thumb.data,
+        width: large.info.width,
+        height: large.info.height,
+      };
+    });
+  } catch (err) {
+    throw err instanceof AppError ? err : unsupported();
   }
 }
 

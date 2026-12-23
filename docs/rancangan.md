@@ -799,7 +799,9 @@ dari `resolveCheckins` yang sama dengan dashboard, jadi angkanya tidak bisa berb
 - **Kualitas asli:** `POST /public/uploads/:code` menerima badan JPEG mentah, disimpan apa adanya
   seperti foto lain. Hanya JPEG: iPhone mengubah HEIC ke JPEG sendiri saat memilih foto, sedangkan
   jalur PNG/WebP memakan ±770 MB RAM untuk 24 MP, melebihi `mem_limit` container api. JPEG 50 MP hanya
-  ±105 MB.
+  ±105 MB. Karena sebab yang sama, unggahan admin lewat jalur PNG/WebP dibatasi 13 megapiksel dan
+  dikodekan satu per satu (23 Des 2026, `MAX_WEBP_PIXELS`). JPEG bersisi sampai 8000 piksel tidak
+  kena batas ini karena disimpan apa adanya.
 - **Tidak mengganggu hari-H:** unggahan punya gerbang serentak sendiri (6 sekaligus, terpisah dari
   gerbang rute tamu), diproses satu per satu, kode dan jatah diperiksa sebelum badan permintaan
   dibaca, dan ditolak bila sisa disk kurang dari 2 GB supaya database dan check-in tidak kehabisan

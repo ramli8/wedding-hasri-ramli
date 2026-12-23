@@ -137,6 +137,21 @@ describe("unggah gambar", () => {
     expect([media.width, media.height]).toEqual([120, 80]);
   });
 
+  it("menolak PNG di atas 13 megapiksel dengan saran JPEG, tetapi menerima JPEG seukuran itu", async () => {
+    const blank = (width: number, height: number) =>
+      sharp({ create: { width, height, channels: 3, background: "#a8bba0" } });
+
+    const res = await upload(await blank(6000, 4000).png().toBuffer());
+    expect(res.status).toBe(400);
+    expect((await read<{ error: { message: string } }>(res)).error.message).toBe(
+      "Gambar 6000 × 4000 piksel terlalu besar. Simpan sebagai JPEG dengan sisi terpanjang maksimal 8000 piksel.",
+    );
+
+    // Foto HP 12 MP tetap diterima sebagai PNG; JPEG disimpan apa adanya jadi tidak kena batas ini.
+    expect((await upload(await blank(4080, 3072).png().toBuffer())).status).toBe(201);
+    expect((await upload(await blank(6000, 4000).jpeg().toBuffer(), "a.jpg")).status).toBe(201);
+  });
+
   it("menolak berkas yang bukan gambar, kosong, atau tanpa berkas", async () => {
     const text = await upload(Buffer.from("ini bukan gambar"), "catatan.png");
     expect(text.status).toBe(400);

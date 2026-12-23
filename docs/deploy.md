@@ -140,7 +140,8 @@ api, variabel `MEDIA_DIR`) dalam folder per gambar: `<id>/large.jpg` (JPEG asli 
 
 ## Belum ada (menyusul)
 
-- Backup `pg_dump` terjadwal ke Cloudflare R2 dan uji restore. Dikerjakan begitu VPS dan akun R2 siap.
+- Uji cadangan dan pemulihan ke R2 sungguhan. Layanan cadangannya sudah ada (bagian 5) dan sudah
+  diuji lokal; tinggal dicoba begitu VPS dan akun R2 siap.
 - Deploy otomatis dari CI (saat ini manual).
 
 ## Pratinjau tautan (WhatsApp, Instagram)

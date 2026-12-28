@@ -23,7 +23,6 @@ const EXAMPLE_QUESTIONS = [
   "Di mana tempat parkir?",
   "Bolehkah membawa anak?",
   "Jam berapa sebaiknya datang?",
-  "Apakah ada siaran langsung?",
 ];
 
 export function FaqPage() {

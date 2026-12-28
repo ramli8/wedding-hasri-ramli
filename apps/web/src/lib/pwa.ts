@@ -1,5 +1,6 @@
 import { registerSW } from "virtual:pwa-register";
 import { useSyncExternalStore } from "react";
+import { INVITATION_PATH } from "./invitation-path.js";
 
 type PwaState = { needRefresh: boolean; offlineReady: boolean };
 
@@ -10,13 +11,19 @@ const set = (patch: Partial<PwaState>) => {
   for (const listener of listeners) listener();
 };
 
-const updateSW = registerSW({
-  onNeedRefresh: () => set({ needRefresh: true }),
-  onOfflineReady: () => set({ offlineReady: true }),
-});
+let updateSW: ReturnType<typeof registerSW> | undefined;
+
+/** Menyimpan aplikasi untuk offline, sekali saja dan tidak dari halaman undangan tamu. */
+export function startPwa(path: string) {
+  if (updateSW || INVITATION_PATH.test(path)) return;
+  updateSW = registerSW({
+    onNeedRefresh: () => set({ needRefresh: true }),
+    onOfflineReady: () => set({ offlineReady: true }),
+  });
+}
 
 /** Memasang versi baru dan memuat ulang. Panggil hanya saat penjaga memilihnya. */
-export const applyUpdate = () => updateSW(true);
+export const applyUpdate = async () => updateSW?.(true);
 
 export function usePwaState(): PwaState {
   return useSyncExternalStore(

@@ -11,7 +11,6 @@ import {
   giftInputSchema,
   giftOrderSchema,
   invitationTextsInputSchema,
-  liveInputSchema,
   MUSIC_MAX_BYTES,
   MUSIC_MAX_MB,
   sectionsInputSchema,
@@ -54,14 +53,7 @@ import {
   updateStoryItem,
   updateWish,
 } from "../services/invitation.js";
-import {
-  getLayout,
-  saveCover,
-  saveExtras,
-  saveLive,
-  saveSections,
-  saveTexts,
-} from "../services/layout.js";
+import { getLayout, saveCover, saveExtras, saveSections, saveTexts } from "../services/layout.js";
 import { removeMusic, saveMusic } from "../services/music.js";
 import { withUndo } from "../services/undo.js";
 import {
@@ -245,9 +237,6 @@ export function invitationAdminRoutes({ db, config }: AppDeps) {
       .get("/layout", async (c) => c.json(await getLayout(db)))
       .put("/cover", validate("json", coverInputSchema), async (c) => {
         return c.json({ cover: await saveCover(db, config.mediaDir, c.req.valid("json")) });
-      })
-      .put("/live", validate("json", liveInputSchema), async (c) => {
-        return c.json({ live: await saveLive(db, c.req.valid("json")) });
       })
       .put(
         "/music",

@@ -8,7 +8,7 @@ import {
   loadFrameAssets,
   PHOTO_SIZE,
 } from "../../lib/booth/frames.js";
-import { WARNA } from "../ticket/undangan/warna.js";
+import { WARNA } from "../../lib/booth/warna.js";
 
 /** Contoh id foto untuk QR pratinjau; QR asli berbeda di setiap foto. */
 export const SAMPLE_PHOTO_ID = "0190f4c2-6b1e-7a3c-9d2e-1f2a3b4c5d6e";

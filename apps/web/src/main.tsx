@@ -6,9 +6,9 @@ import { createRoot } from "react-dom/client";
 import { toast } from "./components/kit/toast.js";
 import { adminApi } from "./lib/admin-api.js";
 import { ApiError } from "./lib/api.js";
+import { startPwa } from "./lib/pwa.js";
 import { meQuery } from "./lib/queries.js";
 import { undoIdsOf } from "./lib/undo.js";
-import "./lib/pwa.js";
 import { router } from "./router.js";
 import "./styles.css";
 
@@ -63,6 +63,10 @@ const queryClient: QueryClient = new QueryClient({
     },
   }),
 });
+
+startPwa(window.location.pathname);
+// Dari undangan pindah ke halaman petugas atau admin tanpa memuat ulang.
+router.subscribe("onResolved", ({ toLocation }) => startPwa(toLocation.pathname));
 
 const root = document.getElementById("root");
 if (!root) throw new Error("elemen #root tidak ditemukan");

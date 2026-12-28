@@ -85,7 +85,6 @@ describe("profil mempelai", () => {
     const saved = await api.put("/invitation/couple/groom", {
       ...GROOM,
       parents: "Putra dari Bpk. A & Ibu B",
-      bio: "  Suka kopi.  ",
     });
     expect(saved.status).toBe(200);
     expect((await read<{ profile: CoupleProfile }>(saved)).profile).toMatchObject({
@@ -93,7 +92,6 @@ describe("profil mempelai", () => {
       fullName: "Ramli Hidayat",
       nickname: "Ramli",
       parents: "Putra dari Bpk. A & Ibu B",
-      bio: "Suka kopi.",
       instagram: "ramli.h",
       photo: null,
     });
@@ -302,9 +300,8 @@ describe("isi undangan untuk tamu", () => {
       gallery: [],
       faqs: [],
       events: [],
-      cover: { greeting: null, photo: null },
+      cover: { photo: null },
       sections: SECTION_KEYS.map((key) => ({ key, visible: true })),
-      live: null,
       musicUrl: null,
       eventDate: null,
     });
@@ -550,7 +547,7 @@ describe("sampul dan susunan bagian", () => {
 
   it("bawaan: semua bagian tampil dengan urutan standar", async () => {
     const layout = await read<LayoutResponse>(await api.get("/invitation/layout"));
-    expect(layout.cover).toEqual({ greeting: null, photo: null });
+    expect(layout.cover).toEqual({ photo: null });
     expect(layout.sections.map((s) => s.key)).toEqual([...SECTION_KEYS]);
     expect(layout.sections.every((s) => s.visible)).toBe(true);
   });
@@ -600,22 +597,16 @@ describe("sampul dan susunan bagian", () => {
 
   it("menyimpan sampul, mengganti foto dengan pembersihan, dan mengirim tanggal acara", async () => {
     const p1 = await uploadPhoto("sampul1.png");
-    const saved = await api.put("/invitation/cover", {
-      greeting: "  Bismillah  ",
-      photoMediaId: p1.id,
-    });
+    const saved = await api.put("/invitation/cover", { photoMediaId: p1.id });
     expect(saved.status).toBe(200);
-    expect(
-      (await read<{ cover: { greeting: string; photo: { id: string } } }>(saved)).cover,
-    ).toMatchObject({
-      greeting: "Bismillah",
+    expect((await read<{ cover: { photo: { id: string } } }>(saved)).cover).toMatchObject({
       photo: { id: p1.id },
     });
     // Menyimpan ulang dengan foto yang sama tidak dianggap "sudah dipakai".
     expect((await api.put("/invitation/cover", { photoMediaId: p1.id })).status).toBe(200);
 
     const p2 = await uploadPhoto("sampul2.png");
-    await api.put("/invitation/cover", { greeting: "Halo", photoMediaId: p2.id });
+    await api.put("/invitation/cover", { photoMediaId: p2.id });
     expect(onDisk(p1)).toBe(false);
     expect(onDisk(p2)).toBe(true);
 
@@ -632,53 +623,6 @@ describe("sampul dan susunan bagian", () => {
     // Foto sampul tidak bisa dipakai bagian lain.
     expect((await api.post("/invitation/gallery", { mediaId: p2.id })).status).toBe(409);
     expect((await api.delete(`/media/${p2.id}`)).status).toBe(409);
-  });
-});
-
-describe("siaran langsung", () => {
-  const save = (body: Record<string, unknown>) => api.put("/invitation/live", body);
-  const layout = async () => read<LayoutResponse>(await api.get("/invitation/layout"));
-  const publicLive = async () =>
-    (await read<InvitationResponse>(await app.request("/api/v1/public/invitation"))).live;
-
-  it("menyimpan tautan https, menampilkannya ke tamu, dan menghapusnya dengan mengosongkan", async () => {
-    expect((await layout()).live).toBeNull();
-    expect(await publicLive()).toBeNull();
-
-    const res = await save({ url: "  https://youtube.com/live/abc  ", note: " Mulai 10.00 WIB " });
-    expect(res.status).toBe(200);
-    const expected = { url: "https://youtube.com/live/abc", note: "Mulai 10.00 WIB" };
-    expect(await publicLive()).toEqual(expected);
-    expect((await layout()).live).toEqual(expected);
-
-    await save({ url: "", note: "sisa keterangan" });
-    expect(await publicLive()).toBeNull();
-    // Keterangan tanpa tautan tidak disimpan.
-    await save({ url: "https://youtu.be/x" });
-    expect((await publicLive())?.note).toBeNull();
-  });
-
-  it("menolak tautan bukan https dan memerlukan login", async () => {
-    for (const url of [
-      "http://youtube.com/x",
-      "javascript:alert(1)",
-      "youtube.com/x",
-      "ftp://x.id/y",
-    ]) {
-      expect((await save({ url })).status).toBe(400);
-    }
-    expect((await save({ url: "https://x.id", note: "n".repeat(301) })).status).toBe(400);
-    expect(
-      (await adminClient(app, "").put("/invitation/live", { url: "https://x.id" })).status,
-    ).toBe(401);
-  });
-
-  it("tidak menimpa sampul, dan menyimpan sampul tidak menghapus siaran", async () => {
-    await api.put("/invitation/cover", { greeting: "Bismillah" });
-    await save({ url: "https://youtu.be/x" });
-    expect((await layout()).cover.greeting).toBe("Bismillah");
-    await api.put("/invitation/cover", { greeting: "Halo" });
-    expect((await publicLive())?.url).toBe("https://youtu.be/x");
   });
 });
 
@@ -719,13 +663,13 @@ describe("teks dan foto tambahan undangan", () => {
   it("menyimpan teks yang diganti; kosong kembali ke bawaan", async () => {
     const res = await api.put("/invitation/texts", {
       penutupJudul: "Matur nuwun",
-      ayatSumber: "  ",
+      pembukaSalam: "  ",
       bukanKunci: "dibuang",
     });
     expect(await read(res)).toEqual({ texts: { penutupJudul: "Matur nuwun" } });
     const pub = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
     expect(pub.texts.penutupJudul).toBe("Matur nuwun");
-    expect(pub.texts.ayatSumber).toBe(INVITATION_TEXT_DEFAULTS.ayatSumber);
+    expect(pub.texts.pembukaSalam).toBe(INVITATION_TEXT_DEFAULTS.pembukaSalam);
   });
 
   it("menyimpan foto pembuka, penutup, dan Instagram, membersihkan yang diganti", async () => {

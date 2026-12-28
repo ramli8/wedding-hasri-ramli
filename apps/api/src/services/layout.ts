@@ -7,8 +7,6 @@ import {
   type InvitationResponse,
   type InvitationTexts,
   type LayoutResponse,
-  type Live,
-  type LiveData,
   resolveInvitationTexts,
   SECTION_KEYS,
   type Section,
@@ -41,7 +39,7 @@ export async function getCover(db: Db): Promise<Cover> {
     .from(invitationCover)
     .leftJoin(media, eq(media.id, invitationCover.photoMediaId))
     .limit(1);
-  return { greeting: row?.cover.greeting ?? null, photo: toRef(row?.photo ?? null) };
+  return { photo: toRef(row?.photo ?? null) };
 }
 
 export async function saveCover(db: Db, dir: string, input: CoverData): Promise<Cover> {
@@ -49,7 +47,6 @@ export async function saveCover(db: Db, dir: string, input: CoverData): Promise<
   await assertPhotoUsable(db, input.photoMediaId, existing?.photoMediaId ?? null);
 
   const values = {
-    greeting: input.greeting,
     photoMediaId: input.photoMediaId,
     updatedAt: new Date(),
   };
@@ -62,26 +59,6 @@ export async function saveCover(db: Db, dir: string, input: CoverData): Promise<
     await discardMedia(db, dir, existing.photoMediaId);
   }
   return getCover(db);
-}
-
-// --- Siaran langsung ------------------------------------------------------------------------------
-
-export async function getLive(db: Db): Promise<Live | null> {
-  const [row] = await db.select().from(invitationCover).limit(1);
-  return row?.liveUrl ? { url: row.liveUrl, note: row.liveNote } : null;
-}
-
-export async function saveLive(db: Db, input: LiveData): Promise<Live | null> {
-  const values = {
-    liveUrl: input.url,
-    liveNote: input.url ? input.note : null,
-    updatedAt: new Date(),
-  };
-  await db
-    .insert(invitationCover)
-    .values({ id: 1, ...values })
-    .onConflictDoUpdate({ target: invitationCover.id, set: values });
-  return getLive(db);
 }
 
 // --- Isian lain (Instagram cerita, alamat kirim kado) ---------------------------------------------
@@ -186,7 +163,6 @@ export async function getLayout(db: Db): Promise<LayoutResponse> {
   return {
     cover: await getCover(db),
     sections: await getSections(db),
-    live: await getLive(db),
     music: await getMusic(db),
     extras: await getExtras(db),
     texts: await getTexts(db),
@@ -226,7 +202,6 @@ export async function getInvitation(db: Db): Promise<InvitationResponse> {
     })),
     cover: await getCover(db),
     sections: await getSections(db),
-    live: await getLive(db),
     musicUrl: (await getMusic(db))?.url ?? null,
     eventDate: first?.at?.toISOString() ?? null,
   };

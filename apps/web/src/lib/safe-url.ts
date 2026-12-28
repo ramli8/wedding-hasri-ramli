@@ -1,5 +1,5 @@
 /**
- * Tautan dari data (peta, wishlist, siaran langsung) hanya dipakai bila http(s). Lapisan kedua di
+ * Tautan dari data (peta, wishlist) hanya dipakai bila http(s). Lapisan kedua di
  * samping validasi server: data lama di database bisa saja berisi `javascript:...`, yang bila
  * dijadikan href menjalankan skrip saat diklik tamu atau admin.
  */

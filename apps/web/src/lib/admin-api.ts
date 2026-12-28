@@ -59,10 +59,8 @@ import {
   importPreviewResponseSchema,
   invitationTextsResponseSchema,
   type LayarPortionsInput,
-  type LiveInput,
   layarPortionsResponseSchema,
   layoutResponseSchema,
-  liveResponseSchema,
   logResponseSchema,
   type MarkSentRequest,
   type MoodboardColorInput,
@@ -381,8 +379,6 @@ export const adminApi = {
       request(`${base}/invitation/texts`, invitationTextsResponseSchema, withBody("PUT", texts)),
     saveExtras: (input: ExtrasInput) =>
       request(`${base}/invitation/extras`, extrasResponseSchema, withBody("PUT", input)),
-    saveLive: (input: LiveInput) =>
-      request(`${base}/invitation/live`, liveResponseSchema, withBody("PUT", input)),
     /** Musik latar langsung tersimpan begitu selesai diunggah. */
     saveMusic: (file: File) => {
       const form = new FormData();

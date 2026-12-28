@@ -2,20 +2,13 @@ import { z } from "zod";
 
 /**
  * Teks tetap halaman undangan yang bisa diganti admin (tab Teks). Kosong = teks bawaan di bawah.
- * `ayat`: satu frasa per baris; baris terakhir ditulis tangan.
+ * `pembukaKalimat`: satu frasa per baris; baris terakhir ditulis tangan.
  */
 export const INVITATION_TEXT_DEFAULTS = {
   sampulLabel: "Undangan pernikahan",
   sampulKepada: "Kepada Yth.",
-  pembukaLabel: "Dengan memohon rahmat Allah SWT",
-  ayat: [
-    "Dan di antara tanda-tanda kekuasaan-Nya",
-    "ialah Dia menciptakan untukmu pasangan hidup",
-    "dari jenismu sendiri, supaya kamu merasa tenteram kepadanya,",
-    "dan dijadikan-Nya di antaramu rasa",
-    "kasih dan sayang.",
-  ].join("\n"),
-  ayatSumber: "QS. Ar-Rum : 21",
+  pembukaSalam: "Assalamu’alaikum warahmatullahi wabarakatuh",
+  pembukaKalimat: "Berawal dari pinjam catatan,\nberlanjut selamanya.",
   mempelaiJudul: "Kami yang berbahagia",
   mempelaiWanita: "Mempelai wanita",
   mempelaiPria: "Mempelai pria",
@@ -23,25 +16,22 @@ export const INVITATION_TEXT_DEFAULTS = {
   ceritaInstagram: "Kisah lengkap kami di Instagram",
   galeriJudul: "Potret kami",
   acaraJudul: "Waktu & tempat",
-  siaranJudul: "Siaran langsung",
-  siaranTombol: "Tonton siaran",
-  rsvpJudul: "Anda datang?",
+  rsvpJudul: "Konfirmasi kehadiran",
   usaiJudul: "Terima kasih atas doanya",
-  usaiTeks: "Kehadiran dan doa Anda membuat hari kami lengkap.",
+  usaiTeks: "Kehadiran dan doa Anda melengkapi kebahagiaan kami.",
   fotoJudul: "Foto dari Anda",
   fotoPengantar:
-    "Punya foto dari acara kami? Kirimkan ke sini, kualitasnya tetap asli. Hanya kami yang melihatnya.",
+    "Punya foto dari acara kami? Kirimkan di sini. Kualitasnya tetap asli dan hanya kami yang bisa melihatnya.",
   kadoJudul: "Tanda kasih",
   kadoPengantar:
-    "Doa restu Anda sudah lebih dari cukup. Bila ingin memberi tanda kasih, ada dua cara.",
+    "Doa restu Anda sudah lebih dari cukup. Bila berkenan memberi, berikut pilihannya.",
   kadoAmplop: "Amplop digital",
-  kadoWishlist: "Wishlist",
+  kadoWishlist: "Daftar kado",
   infoJudul: "Perlu diketahui",
-  infoPengantar:
-    "Ada pertanyaan lain? Hubungi keluarga kami lewat pesan yang mengantar undangan ini.",
+  infoPengantar: "Ada pertanyaan lain? Balas saja pesan yang mengantar undangan ini.",
   ucapanJudul: "Ucapan & doa",
   penutupJudul: "Terima kasih",
-  penutupTeks: "Merupakan kehormatan bagi kami bila Anda berkenan hadir dan memberikan doa restu.",
+  penutupTeks: "Suatu kehormatan bagi kami bila Anda berkenan hadir dan memberikan doa restu.",
   penutupUsai: "Kami memulai perjalanan ini dengan doa dari Anda semua.",
   penutupSalam: "Wassalamu’alaikum warahmatullahi wabarakatuh",
 } as const;
@@ -52,7 +42,7 @@ export const INVITATION_TEXT_KEYS = Object.keys(INVITATION_TEXT_DEFAULTS) as Inv
 
 /** Teks panjang (beberapa baris) di form admin. */
 export const INVITATION_TEXT_LONG: InvitationTextKey[] = [
-  "ayat",
+  "pembukaKalimat",
   "usaiTeks",
   "fotoPengantar",
   "kadoPengantar",
@@ -71,14 +61,8 @@ export const INVITATION_TEXT_GROUPS: {
     fields: [
       { key: "sampulLabel", label: "Label sampul" },
       { key: "sampulKepada", label: "Sapaan tamu" },
-      { key: "pembukaLabel", label: "Kalimat di atas nama" },
-    ],
-  },
-  {
-    title: "Pengantar",
-    fields: [
-      { key: "ayat", label: "Ayat" },
-      { key: "ayatSumber", label: "Sumber ayat" },
+      { key: "pembukaSalam", label: "Salam pembuka" },
+      { key: "pembukaKalimat", label: "Kalimat pembuka" },
     ],
   },
   {
@@ -98,12 +82,8 @@ export const INVITATION_TEXT_GROUPS: {
     ],
   },
   {
-    title: "Acara dan siaran",
-    fields: [
-      { key: "acaraJudul", label: "Judul acara" },
-      { key: "siaranJudul", label: "Judul siaran" },
-      { key: "siaranTombol", label: "Tombol siaran" },
-    ],
+    title: "Acara",
+    fields: [{ key: "acaraJudul", label: "Judul" }],
   },
   {
     title: "Konfirmasi kehadiran",
@@ -130,7 +110,7 @@ export const INVITATION_TEXT_GROUPS: {
       { key: "kadoJudul", label: "Judul" },
       { key: "kadoPengantar", label: "Pengantar" },
       { key: "kadoAmplop", label: "Tombol amplop" },
-      { key: "kadoWishlist", label: "Tombol wishlist" },
+      { key: "kadoWishlist", label: "Tombol daftar kado" },
     ],
   },
   {

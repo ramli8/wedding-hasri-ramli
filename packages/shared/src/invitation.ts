@@ -36,7 +36,6 @@ export const coupleProfileInputSchema = z.object({
     .max(120, "Nama maksimal 120 karakter"),
   nickname: optionalText(60, "Nama panggilan"),
   parents: optionalText(200, "Keterangan orang tua"),
-  bio: optionalText(600, "Perkenalan"),
   instagram: z
     .string()
     .trim()
@@ -60,7 +59,6 @@ export const coupleProfileSchema = z.object({
   fullName: z.string(),
   nickname: z.string().nullable(),
   parents: z.string().nullable(),
-  bio: z.string().nullable(),
   instagram: z.string().nullable(),
   photo: mediaRefSchema.nullable(),
 });
@@ -285,7 +283,7 @@ export const wishOrderSchema = z.object({ ids: z.array(z.uuid()) });
 
 // --- Sampul dan susunan bagian --------------------------------------------------------------------
 
-/** Urutan bawaan = urutan desain. Pembuka, pengantar, dan penutup selalu di awal/akhir. */
+/** Urutan bawaan = urutan desain. Pembuka dan penutup selalu di awal/akhir. */
 export const SECTION_KEYS = [
   "mempelai",
   "cerita",
@@ -330,43 +328,15 @@ export const sectionsInputSchema = z.object({
 });
 
 export const coverInputSchema = z.object({
-  /** Kalimat pembuka di bawah nama mempelai, mis. basmalah atau ajakan singkat. */
-  greeting: optionalText(400, "Kalimat pembuka"),
   photoMediaId: photoId,
 });
 export type CoverInput = z.input<typeof coverInputSchema>;
 export type CoverData = z.output<typeof coverInputSchema>;
 
 export const coverSchema = z.object({
-  greeting: z.string().nullable(),
   photo: mediaRefSchema.nullable(),
 });
 export type Cover = z.infer<typeof coverSchema>;
-
-/** Tautan siaran langsung (YouTube, Instagram Live, Zoom, dst.) untuk tamu yang tidak bisa hadir. */
-export const liveInputSchema = z.object({
-  url: z
-    .string()
-    .trim()
-    .max(500, "Tautan maksimal 500 karakter")
-    .nullish()
-    .transform((value, ctx) => {
-      if (!value) return null;
-      if (!z.url({ protocol: /^https$/ }).safeParse(value).success) {
-        ctx.addIssue({ code: "custom", message: "Tautan harus diawali https://" });
-        return z.NEVER;
-      }
-      return value;
-    }),
-  /** Keterangan singkat, mis. jam mulai siaran. */
-  note: optionalText(300, "Keterangan"),
-});
-export type LiveInput = z.input<typeof liveInputSchema>;
-export type LiveData = z.output<typeof liveInputSchema>;
-
-export const liveSchema = z.object({ url: z.string(), note: z.string().nullable() });
-export type Live = z.infer<typeof liveSchema>;
-export const liveResponseSchema = z.object({ live: liveSchema.nullable() });
 
 /** Isian kecil lain: tautan Instagram kisah lengkap dan alamat pengiriman kado. */
 export const extrasInputSchema = z.object({
@@ -414,7 +384,6 @@ export const musicResponseSchema = z.object({ music: musicSchema.nullable() });
 export const layoutResponseSchema = z.object({
   cover: coverSchema,
   sections: z.array(sectionSchema),
-  live: liveSchema.nullable(),
   music: musicSchema.nullable(),
   extras: extrasSchema,
   /** Teks yang diganti admin saja; sisanya bawaan (INVITATION_TEXT_DEFAULTS). */
@@ -458,7 +427,6 @@ export const invitationResponseSchema = z.object({
   events: z.array(invitationEventSchema),
   cover: coverSchema,
   sections: z.array(sectionSchema),
-  live: liveSchema.nullable(),
   /** Alamat berkas musik latar; null = tanpa musik. */
   musicUrl: z.string().nullable(),
   /** Waktu mulai acara paling awal, untuk sampul. */

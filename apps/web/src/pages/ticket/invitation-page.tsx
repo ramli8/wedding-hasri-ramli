@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useParams } from "@tanstack/react-router";
-import type { SectionKey } from "@wedding/shared";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import type { GiftsResponse, SectionKey } from "@wedding/shared";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api.js";
 import { publicApi } from "../../lib/public-api.js";
 import { Sampul } from "./kanvas/sampul.js";
@@ -13,13 +13,14 @@ import {
   Kado,
   Mempelai,
   Pembuka,
-  Pengantar,
   Penutup,
   Usai,
 } from "./undangan/bagian.js";
 import {
   DataCtx,
+  giftsQuery,
   invitationQuery,
+  isiKado,
   toUndangan,
   type Undangan,
   useUndangan,
@@ -33,8 +34,7 @@ import { useWarnaBilah } from "./undangan/warna-bilah.js";
 import "./undangan/undangan.css";
 
 /**
- * Halaman undangan final, satu opsi katalog per bagian (dipilih Ramli, 1 Des 2026), di belakang
- * sampul. Dua pintu: `/u/KODE` untuk tamu (sapaan nama, RSVP, tiket QR, pesan suara) dan
+ * Halaman undangan di belakang sampul (desain 28 Des 2026, docs/rancangan.md §14 "Undangan dua nada"). Dua pintu: `/u/KODE` untuk tamu (sapaan nama, RSVP, tiket QR, pesan suara) dan
  * `/` untuk pengunjung umum tanpa undangan (tanpa RSVP dan tiket, tetapi tetap bisa menulis ucapan
  * dengan nama sendiri; Tanda kasih juga disembunyikan). Kode yang salah dialihkan ke `/`. Isi dari database lewat
  * `GET /public/invitation` (diisi di menu admin Undangan); bagian yang kosong atau disembunyikan
@@ -74,6 +74,7 @@ function Isi({ mempelai }: { mempelai: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   useReveal(root, gate);
   const ticket = useQuery(ticketQuery(upper));
+  const gifts = useQuery(giftsQuery(upper)).data;
 
   useEffect(() => {
     document.title = mempelai ? "Mode mempelai · Undangan" : `${d.names} · Undangan`;
@@ -106,7 +107,10 @@ function Isi({ mempelai }: { mempelai: boolean }) {
   }
 
   // Tamu berkode disapa namanya; pengunjung umum tanpa baris "Kepada Yth.".
-  const guest = upper ? (ticket.data?.guest.displayName ?? "Tamu undangan") : null;
+  // Selama nama tamu dimuat barisnya kosong (spasi), bukan sapaan umum yang lalu berganti.
+  const guest = upper
+    ? (ticket.data?.guest.displayName ?? (ticket.isPending ? "\u00a0" : "Tamu undangan"))
+    : null;
 
   return (
     <CodeCtx.Provider value={upper}>
@@ -132,17 +136,22 @@ function Isi({ mempelai }: { mempelai: boolean }) {
         <section aria-label="Pembuka">
           <Pembuka />
         </section>
-        <section aria-label="Pengantar">
-          <Pengantar />
-        </section>
-        {/* Urutan dan tampil/sembunyi sesuai admin (Susunan); amplop + wishlist = satu bagian. */}
+        {/* Urutan dan tampil/sembunyi sesuai admin (Susunan). Latar bergantian putih hangat dan cokelat
+            menurut bagian yang benar-benar tampil, jadi tetap berselang-seling untuk pengunjung umum yang
+            tidak melihat kehadiran dan tanda kasih. */}
         {/* Mode mempelai selalu memuat ucapan (alat balas/sembunyikan), walau disembunyikan. */}
-        {(mempelai && !d.order.includes("ucapan") ? [...d.order, "ucapan" as const] : d.order).map(
-          (key) => {
-            const el = bagian(key, d, upper, mempelai, d.order);
-            return el && <Fragment key={key}>{el}</Fragment>;
-          },
-        )}
+        {(mempelai && !d.order.includes("ucapan") ? [...d.order, "ucapan" as const] : d.order)
+          .flatMap((key) => bagian(key, d, upper, mempelai, gifts) ?? [])
+          .map((b, i) => (
+            <section
+              key={b.key}
+              id={b.key}
+              aria-label={b.nama}
+              className={i % 2 === 0 ? "u-terang" : `u-gelap u-orn u-${ORNAMEN[b.key] ?? "janur"}`}
+            >
+              {b.isi}
+            </section>
+          ))}
         <section aria-label="Penutup">
           <Penutup />
         </section>
@@ -152,98 +161,54 @@ function Isi({ mempelai }: { mempelai: boolean }) {
   );
 }
 
+/** Ornamen di latar bagian cokelat, dipilih menurut artinya; yang tidak disebut memakai janur. */
+const ORNAMEN: Partial<Record<SectionKey, "wayang" | "padi" | "mayang">> = {
+  cerita: "wayang",
+  amplop: "padi",
+  wishlist: "padi",
+  ucapan: "mayang",
+};
+
+type Bagian = { key: SectionKey; nama: string; isi: ReactNode };
+
 /** Satu bagian menurut kunci Susunan; null bila kosong atau tidak berlaku untuk pengunjung ini. */
 function bagian(
   key: SectionKey,
   d: Undangan,
   code: string,
   mempelai: boolean,
-  order: SectionKey[],
-): ReactNode {
+  gifts: GiftsResponse | undefined,
+): Bagian | null {
+  const jadi = (tampil: unknown, nama: string, isi: ReactNode) =>
+    tampil ? { key, nama, isi } : null;
   switch (key) {
     case "mempelai":
-      return (
-        d.hasCouple && (
-          <section aria-label="Mempelai">
-            <Mempelai />
-          </section>
-        )
-      );
+      return jadi(d.hasCouple, "Mempelai", <Mempelai />);
     case "cerita":
-      return (
-        d.story.length > 0 && (
-          <section aria-label="Cerita kami">
-            <Cerita />
-          </section>
-        )
-      );
+      return jadi(d.story.length, "Cerita kami", <Cerita />);
     case "galeri":
-      return (
-        d.gallery.length > 0 && (
-          <section aria-label="Galeri">
-            <Galeri />
-          </section>
-        )
-      );
+      return jadi(d.gallery.length, "Galeri", <Galeri />);
     case "acara":
-      return (
-        d.event?.startsAt && (
-          <section aria-label="Waktu dan tempat">
-            <Acara />
-          </section>
-        )
-      );
+      return jadi(d.event?.startsAt, "Waktu dan tempat", <Acara />);
     case "rsvp":
       // Besoknya setelah acara terakhir, RSVP dan tiket berganti menjadi ucapan terima kasih.
-      return (
-        code &&
-        (d.usai ? (
-          <section aria-label="Terima kasih" className="u-band">
-            <Usai />
-          </section>
-        ) : (
-          <section aria-label="Konfirmasi kehadiran" className="u-band">
-            <Rsvp />
-          </section>
-        ))
-      );
+      return d.usai
+        ? jadi(code, "Terima kasih", <Usai />)
+        : jadi(code, "Konfirmasi kehadiran", <Rsvp />);
     case "foto":
-      return (
-        code &&
-        d.mulai && (
-          <section aria-label="Foto dari tamu">
-            <FotoTamu />
-          </section>
-        )
-      );
+      return jadi(code && d.mulai, "Foto dari tamu", <FotoTamu />);
     // Rekening, wishlist, dan alamat rumah hanya untuk tamu berkode, bukan pengunjung umum. Satu
     // bagian untuk keduanya, di posisi yang lebih dulu dalam urutan.
     case "amplop":
     case "wishlist": {
-      const first = order.find((k) => k === "amplop" || k === "wishlist");
-      return (
-        code &&
-        first === key && (
-          <section aria-label="Tanda kasih">
-            <Kado />
-          </section>
-        )
-      );
+      const ada = isiKado(d, gifts);
+      const pertama = d.order.find((k) => k === "amplop" || k === "wishlist");
+      return jadi(code && pertama === key && (ada.bank || ada.wish), "Tanda kasih", <Kado />);
     }
     case "faq":
-      return (
-        d.faqs.length > 0 && (
-          <section aria-label="Informasi" className="u-band">
-            <Info />
-          </section>
-        )
-      );
+      return jadi(d.faqs.length, "Informasi", <Info />);
     case "ucapan":
-      return (
-        <section aria-label="Ucapan dan doa" id="ucapan">
-          <Ucapan admin={mempelai} />
-        </section>
-      );
+      return jadi(true, "Ucapan dan doa", <Ucapan admin={mempelai} />);
   }
 }
 

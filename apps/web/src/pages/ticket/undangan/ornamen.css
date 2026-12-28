@@ -1,0 +1,96 @@
+/*
+ * Ornamen pernikahan Jawa di latar cokelat (28 Des 2026): gambar garis emas yang samar, satu macam per
+ * bagian menurut artinya (docs/rancangan.md §14 "Ornamen pernikahan"). Asal gambar: assets/ornamen/SUMBER.md.
+ *
+ * Tiap ornamen terdiri atas gambar kiri dan kanan yang menempel di tepi layar, jadi pas di lebar berapa
+ * pun; pudarnya ke bawah sudah ada di gambar. Di HP bagian diberi ruang di atas judul untuk ornamennya.
+ * Digambar di ::before tanpa z-index supaya panel layar penuh di dalam bagian (semua ucapan, galeri)
+ * tetap berada di atas halaman; wadah dan isinya cukup diberi `position` (u-gelap, u-pt, sampul).
+ */
+.u-orn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--orn-hp);
+  background-position:
+    left top,
+    right top;
+  background-repeat: no-repeat;
+  background-size: min(50%, 270px) auto;
+  opacity: 0.42;
+  pointer-events: none;
+}
+/* Kamajaya dan Dewi Ratih, pasangan lambang cinta. Gambarnya lebih padat, jadi lebih samar. */
+.u-wayang {
+  --orn-ruang: min(32.8vw, 177px);
+  --orn-hp:
+    url("../../../assets/ornamen/wayang-hp-kiri.webp"),
+    url("../../../assets/ornamen/wayang-hp-kanan.webp");
+  --orn-laptop:
+    url("../../../assets/ornamen/wayang-laptop-kiri.webp"),
+    url("../../../assets/ornamen/wayang-laptop-kanan.webp");
+}
+.u-wayang::before {
+  opacity: 0.3;
+}
+/* Janur kuning, penanda tempat pernikahan dan sambutan untuk tamu */
+.u-janur {
+  --orn-ruang: min(28.7vw, 155px);
+  --orn-hp:
+    url("../../../assets/ornamen/janur-hp-kiri.webp"),
+    url("../../../assets/ornamen/janur-hp-kanan.webp");
+  --orn-laptop:
+    url("../../../assets/ornamen/janur-laptop-kiri.webp"),
+    url("../../../assets/ornamen/janur-laptop-kanan.webp");
+}
+/* Padi dan uang logam dari prosesi kacar-kucur; satu gambar di sisi kanan */
+.u-padi {
+  --orn-ruang: min(26.7vw, 144px);
+  --orn-hp: url("../../../assets/ornamen/padi-hp.webp");
+  --orn-laptop: url("../../../assets/ornamen/padi-laptop.webp");
+}
+.u-padi::before {
+  background-position: right top;
+  background-size: min(100%, 540px) auto;
+}
+/* Kembar mayang; tiap hiasannya berisi doa untuk pengantin */
+.u-mayang {
+  --orn-ruang: min(28.7vw, 155px);
+  --orn-hp:
+    url("../../../assets/ornamen/mayang-hp-kiri.webp"),
+    url("../../../assets/ornamen/mayang-hp-kanan.webp");
+  --orn-laptop:
+    url("../../../assets/ornamen/mayang-laptop-kiri.webp"),
+    url("../../../assets/ornamen/mayang-laptop-kanan.webp");
+}
+@media (max-width: 859.98px) {
+  .u-orn .u-sec {
+    padding-top: calc(64px + var(--orn-ruang));
+  }
+}
+@media (min-width: 860px) {
+  .u-orn::before {
+    background-image: var(--orn-laptop);
+    background-size: min(50%, 860px) auto;
+    opacity: 0.36;
+  }
+  .u-wayang::before {
+    opacity: 0.28;
+  }
+}
+
+/* Sampul dan penutup: janur hanya di susunan dua kolom, di panel polosnya. Di HP latarnya foto. */
+.u-orn-panel::before {
+  display: none;
+}
+@media (min-width: 900px) and (min-aspect-ratio: 1 / 1) {
+  .u-orn-panel::before {
+    display: block;
+    left: 50%;
+    background-image:
+      url("../../../assets/ornamen/janur-panel-kiri.webp"),
+      url("../../../assets/ornamen/janur-panel-kanan.webp");
+    background-size: 50% auto;
+    opacity: 0.34;
+  }
+}

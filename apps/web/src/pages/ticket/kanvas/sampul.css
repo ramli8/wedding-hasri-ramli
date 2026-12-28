@@ -4,6 +4,7 @@
 @import "@fontsource/marcellus/400.css";
 @import "@fontsource-variable/albert-sans/wght.css";
 @import "../undangan/warna.css";
+@import "../undangan/ornamen.css";
 
 /*
  * Sampul "Tulisan tangan": latar cokelat gelap (warna.css), foto prewedding yang memudar ke latar,
@@ -24,8 +25,8 @@
   display: grid;
   grid-template-rows: 1fr auto auto;
   gap: 16px;
-  padding: max(18px, env(safe-area-inset-top)) var(--gut, 16px)
-    max(24px, env(safe-area-inset-bottom));
+  padding: max(24px, env(safe-area-inset-top)) var(--gut, 16px)
+    max(clamp(28px, 5.7svh, 48px), env(safe-area-inset-bottom));
   background: var(--bg);
   color: var(--ink);
   font-family: var(--s-sans);
@@ -46,11 +47,10 @@
 .sampul-top {
   position: absolute;
   z-index: 2;
-  top: max(18px, env(safe-area-inset-top));
+  top: max(24px, env(safe-area-inset-top));
   left: var(--gut, 16px);
   right: var(--gut, 16px);
-  display: flex;
-  justify-content: space-between;
+  margin: 0;
   color: var(--paper);
   animation: s-fade 0.6s ease both;
 }
@@ -59,7 +59,7 @@
 .sampul-photo {
   position: relative;
   min-height: 0;
-  margin: calc(-1 * max(18px, env(safe-area-inset-top))) calc(-1 * var(--gut, 16px)) 0;
+  margin: calc(-1 * max(24px, env(safe-area-inset-top))) calc(-1 * var(--gut, 16px)) 0;
   overflow: hidden;
   background: var(--bg-2);
   /* Memudar ke latar lewat mask pada wadah ini, bukan lapisan ::after: lapisan terpisah bisa
@@ -81,7 +81,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(43 29 20 / 0.55) 0%, transparent 30%);
+  background: linear-gradient(180deg, rgb(54 38 28 / 0.7) 0%, transparent 30%);
 }
 
 /* Nama tergores */
@@ -115,6 +115,12 @@
   stroke-width: 1.4;
   stroke-dasharray: 1600;
   stroke-dashoffset: 1600;
+}
+/* Mulai setelah hurufnya siap (useHurufSiap) */
+.sampul-name:not(.siap) text {
+  visibility: hidden;
+}
+.sampul-name.siap text {
   animation:
     s-draw 2.6s cubic-bezier(0.45, 0, 0.2, 1) forwards 0.3s,
     s-fill 0.9s ease forwards 2.2s;
@@ -123,13 +129,13 @@
   animation: s-fade 0.8s ease both 0.6s;
 }
 
-/* Sapaan + penunjuk geser */
+/* Sapaan + tombol buka */
 .sampul-bottom {
   position: relative;
   z-index: 2;
   display: grid;
   justify-items: center;
-  gap: 18px;
+  gap: clamp(20px, 3.6svh, 30px);
   text-align: center;
   animation: s-fade 0.6s ease both 0.2s;
 }
@@ -156,7 +162,7 @@
   min-height: 44px;
   padding: 0 4px 2px;
   border: 0;
-  border-bottom: 1px solid var(--daun);
+  border-bottom: 1px solid var(--tepi);
   border-radius: 0;
   background: none;
   font: 400 clamp(24px, 2.4vw, 32px) / 1.15 var(--s-serif);
@@ -179,53 +185,27 @@
     font-size: 30px;
   }
 }
-/* Penunjuk geser: garis pendek dengan kilatan yang meluncur ke atas (HP, geser ke atas) atau ke
-   bawah (desktop, gulir), tanpa teks. Area ketuknya tetap 44px. */
-.sampul-cue {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 6px;
+.sampul-buka {
+  min-height: 50px;
+  padding: 0 30px;
   border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--tinta);
+  font: 500 16px / 1 var(--s-sans);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  transition: transform 0.25s var(--s-ease);
 }
-.sampul-cue:focus-visible {
+.sampul-buka:hover {
+  transform: translate3d(0, -2px, 0);
+}
+.sampul-buka:active {
+  transform: scale(0.97);
+}
+.sampul-buka:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 4px;
-  border-radius: 12px;
-}
-.sampul-cue-ico i {
-  position: relative;
-  display: block;
-  width: 1px;
-  height: 32px;
-  overflow: hidden;
-  background: var(--rule);
-}
-.sampul-cue.down .sampul-cue-ico {
-  rotate: 180deg;
-}
-.sampul-cue-ico i::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  width: 1px;
-  height: 12px;
-  background: var(--daun);
-  animation: s-line 1.8s var(--s-move) infinite;
-}
-@keyframes s-line {
-  from {
-    transform: translateY(32px);
-  }
-  to {
-    transform: translateY(-12px);
-  }
 }
 
 /* Sampul = lembaran yang diangkat: ikut jari 1:1 (--sampul-pull, px, di <html>), dilepas sebelum
@@ -236,7 +216,7 @@
   touch-action: none;
   translate: 0 calc(var(--sampul-pull, 0) * -1px);
   transition: translate 0.45s var(--s-ease);
-  box-shadow: 0 30px 80px rgb(64 43 31 / 0.35);
+  box-shadow: 0 30px 80px rgb(34 23 15 / 0.45);
   will-change: translate;
 }
 .sampul ~ .und {
@@ -267,16 +247,27 @@
   }
   .sampul {
     grid-template-rows: auto 1fr auto;
+    padding-block: 32px 64px;
   }
   .sampul-top,
   .sampul-stage,
   .sampul-bottom {
     grid-column: 2;
   }
+  /* Di antara gantungan janur dan nama; ukuran janur mengikuti lebar kolom, jadi jaraknya juga */
   .sampul-top {
     position: relative;
     inset: auto;
+    grid-row: 2;
+    place-self: start center;
+    margin-top: calc(13.4vw - 32px);
     color: var(--mute);
+  }
+  .sampul-stage {
+    grid-row: 2;
+  }
+  .sampul-bottom {
+    grid-row: 3;
   }
   .sampul-photo {
     position: absolute;
@@ -289,7 +280,7 @@
     margin-top: 0;
   }
   .sampul-photo::after {
-    background: linear-gradient(180deg, rgb(64 43 31 / 0.18) 0%, transparent 30%);
+    background: linear-gradient(180deg, rgb(54 38 28 / 0.18) 0%, transparent 30%);
   }
   .sampul-stage {
     align-content: center;

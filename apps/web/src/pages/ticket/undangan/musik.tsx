@@ -1,4 +1,3 @@
-import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -99,11 +98,14 @@ export function Musik({ url, tampil }: { url: string; tampil: boolean }) {
     <button
       ref={tombol}
       type="button"
-      className="u-kartu u-ms"
+      className={`u-kartu u-ms ${bunyi ? "bunyi" : ""}`}
       onClick={ganti}
       aria-label={bunyi ? "Matikan musik" : "Nyalakan musik"}
     >
-      {bunyi ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}
+      {/* Empat batang nada: bergerak selama musik berbunyi, rata saat diam. */}
+      {[10, 18, 12, 6].map((h, i) => (
+        <i key={h} style={{ height: h, animationDelay: `${i * -0.35}s` }} />
+      ))}
     </button>
   );
 }

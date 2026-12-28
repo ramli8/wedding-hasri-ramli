@@ -15,7 +15,6 @@ import { Field } from "@/components/kit/field";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { adminApi } from "../../lib/admin-api.js";
 import { coupleQuery, useRefresh } from "../../lib/queries.js";
 
@@ -39,7 +38,6 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
   const [fullName, setFullName] = useState(initial?.fullName ?? "");
   const [nickname, setNickname] = useState(initial?.nickname ?? "");
   const [parents, setParents] = useState(initial?.parents ?? "");
-  const [bio, setBio] = useState(initial?.bio ?? "");
   const [instagram, setInstagram] = useState(initial?.instagram ?? "");
   const [photo, setPhoto] = useState<MediaRef | null>(initial?.photo ?? null);
 
@@ -49,7 +47,6 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
         fullName,
         nickname,
         parents,
-        bio,
         instagram,
         photoMediaId: photo?.id ?? null,
       }),
@@ -59,7 +56,6 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
       setFullName(profile.fullName);
       setNickname(profile.nickname ?? "");
       setParents(profile.parents ?? "");
-      setBio(profile.bio ?? "");
       setInstagram(profile.instagram ?? "");
       setPhoto(profile.photo);
       await refresh("invitation");
@@ -76,7 +72,6 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
     fullName !== (initial?.fullName ?? "") ||
     nickname !== (initial?.nickname ?? "") ||
     parents !== (initial?.parents ?? "") ||
-    bio !== (initial?.bio ?? "") ||
     instagram !== (initial?.instagram ?? "") ||
     (photo?.id ?? null) !== (initial?.photo?.id ?? null);
 
@@ -124,17 +119,6 @@ function ProfileCard({ role, initial }: { role: CoupleRole; initial: CoupleProfi
               id={id}
               value={parents}
               onChange={(e) => setParents(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Perkenalan singkat">
-          {(id) => (
-            <Textarea
-              id={id}
-              className="min-h-32"
-              maxLength={600}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
             />
           )}
         </Field>

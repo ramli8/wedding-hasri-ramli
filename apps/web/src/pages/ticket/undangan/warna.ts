@@ -1,13 +1,12 @@
 /**
- * Warna halaman tamu yang digambar di canvas (QR, gambar tiket, bingkai photobooth), karena canvas
- * tidak membaca token CSS. Nilainya harus sama dengan warna.css (dijaga warna.test.ts). `ink`, `mute`,
- * dan `daun` = di atas kartu putih; `diBg` = di atas latar cokelat.
+ * Warna halaman tamu yang digambar di canvas (QR, gambar tiket) atau dipasang lewat JavaScript, karena
+ * keduanya tidak membaca token CSS. Nilainya harus sama dengan warna.css (dijaga warna.test.ts). `ink`,
+ * `mute`, dan `daun` = di atas kartu putih.
  */
 export const WARNA = {
-  bg: "#512f22",
+  bg: "#36261c",
   paper: "#ffffff",
-  ink: "#402b1f",
-  mute: "#6b5244",
-  daun: "#5f6f52",
-  diBg: { ink: "#ffffff", ink2: "#f0e4db", mute: "#dccabc", daun: "#a9b388" },
+  ink: "#2e2018",
+  mute: "#6a5b4f",
+  daun: "#4f6b3d",
 } as const;

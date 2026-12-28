@@ -9,7 +9,14 @@ import {
   type TicketEvent,
   type TicketResponse,
 } from "@wedding/shared";
-import { Check, Download, LoaderCircle } from "lucide-react";
+import {
+  CircleCheck,
+  CircleQuestionMark,
+  CircleX,
+  Download,
+  LoaderCircle,
+  type LucideIcon,
+} from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../../lib/api.js";
@@ -19,7 +26,7 @@ import { Kepala, Lbl, Qr, useCode } from "./kit.js";
 import { WARNA } from "./warna.js";
 
 /**
- * RSVP opsi 1 (tiga pilihan + tiket) tersambung ke server. Tanpa tombol kirim: pilihan langsung
+ * Konfirmasi kehadiran: tiga pilihan sebaris, lalu tiket. Tanpa tombol kirim: pilihan langsung
  * tersimpan. Tiket QR selalu tampil beserta cara menyimpannya (unduh gambar atau tangkapan layar).
  * Jawaban bisa diubah sampai sehari sebelum acara; setelah itu yang tampil jawaban terakhir (baca saja).
  */
@@ -27,7 +34,13 @@ import { WARNA } from "./warna.js";
 const NOTE: Record<RsvpStatus, string> = {
   hadir: "Sampai jumpa di hari bahagia kami.",
   tidak_hadir: "Terima kasih atas doanya.",
-  ragu: "Kabari kami bila sudah pasti, ya.",
+  ragu: "Kabari kami bila sudah pasti.",
+};
+
+const IKON: Record<RsvpStatus, LucideIcon> = {
+  hadir: CircleCheck,
+  tidak_hadir: CircleX,
+  ragu: CircleQuestionMark,
 };
 
 export const ticketQuery = (code: string) => ({
@@ -45,7 +58,7 @@ const tenggat = (startsAt: string | null) =>
 function Head({ batas }: { batas?: string }) {
   const { texts } = useUndangan();
   return (
-    <Kepala judul={texts.rsvpJudul} kiri>
+    <Kepala judul={texts.rsvpJudul}>
       {batas && (
         <p className="u-p">
           Mohon dijawab paling{"\u00a0"}lambat {batas}.
@@ -63,7 +76,7 @@ export function Rsvp() {
 
   if (q.isError) {
     return (
-      <div className="u-rv1 u-sec u-wrap">
+      <div className="u-sec u-wrap">
         <Head />
         <p className="u-p u-rv-closed" role="alert">
           {q.error.message}
@@ -73,9 +86,9 @@ export function Rsvp() {
   }
 
   return (
-    <div className="u-rv1 u-sec u-wrap">
+    <div className="u-sec u-wrap">
       <Head batas={event && !isRsvpClosed(event.startsAt) ? tenggat(event.startsAt) : undefined} />
-      <div className="u-rv1-grid">
+      <div className="u-rv">
         {t && event ? (
           // `key`: jawaban tersimpan dari server menjadi nilai awal pilihan.
           <Answer key={event.id} code={code} event={event} rombongan={t.guest.isRombongan} />
@@ -137,14 +150,14 @@ function Answer({
 
   if (isRsvpClosed(event.startsAt)) {
     return (
-      <div className="u-rv1-form">
+      <div className="u-rv-form">
         {saved && (
-          <p className="u-kartu u-rv1-final">
+          <p className="u-kartu u-rv-final">
             <Lbl>Jawaban Anda</Lbl>
-            <span>
+            <b>
               {RSVP_LABEL[saved.status]}
               {orang(saved)}
-            </span>
+            </b>
           </p>
         )}
         <p className="u-p">Konfirmasi kehadiran sudah ditutup {deadline}.</p>
@@ -153,28 +166,34 @@ function Answer({
   }
 
   return (
-    <div className="u-rv1-form">
-      <div className="u-rv1-opts" role="radiogroup" aria-label={`Kehadiran di ${event.name}`}>
-        {RSVP_STATUSES.map((s) => (
-          // biome-ignore lint/a11y/useSemanticElements: tombol besar bergaya kartu, perilaku radio
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            className={`u-kartu u-rv1-opt ${v === s ? "on" : ""}`}
-            aria-checked={v === s}
-            disabled={save.isPending && v !== s}
-            onClick={() => pick(s)}
-          >
-            <span>{RSVP_LABEL[s]}</span>
-            <i aria-hidden="true" />
-          </button>
-        ))}
+    <div className="u-rv-form">
+      <div
+        className="u-kartu u-rv-opts"
+        role="radiogroup"
+        aria-label={`Kehadiran di ${event.name}`}
+      >
+        {RSVP_STATUSES.map((s) => {
+          const Ikon = IKON[s];
+          return (
+            // biome-ignore lint/a11y/useSemanticElements: tombol besar berikon, perilaku radio
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={v === s}
+              disabled={save.isPending && v !== s}
+              onClick={() => pick(s)}
+            >
+              <Ikon aria-hidden strokeWidth={1.8} />
+              {RSVP_LABEL[s]}
+            </button>
+          );
+        })}
       </div>
 
       {rombongan && v === "hadir" && (
         <div className="u-rv-pax">
-          <Lbl>Jumlah orang</Lbl>
+          <span>Jumlah orang</span>
           <div className="u-kartu u-rv-step">
             <button
               type="button"
@@ -197,28 +216,33 @@ function Answer({
         </div>
       )}
 
-      <p className={`u-rv-state ${save.isError ? "err" : ""}`} role="status" aria-live="polite">
+      <div className="u-rv-state" role="status" aria-live="polite">
         {save.isPending ? (
-          <>
+          <b>
             <LoaderCircle className="u-spin" aria-hidden /> Menyimpan…
-          </>
+          </b>
         ) : save.isError ? (
-          // 409 = sudah ditutup (jam HP tamu tertinggal); mengetuk lagi tidak menolong.
-          save.error instanceof ApiError && save.error.status === 409 ? (
-            `${save.error.message}.`
-          ) : (
-            `Belum tersimpan: ${save.error.message}. Coba ketuk lagi.`
-          )
+          <p className="err">
+            {/* 409 = sudah ditutup (jam HP tamu tertinggal); mengetuk lagi tidak menolong. */}
+            {save.error instanceof ApiError && save.error.status === 409
+              ? `${save.error.message}.`
+              : `Belum tersimpan: ${save.error.message}. Coba ketuk lagi.`}
+          </p>
         ) : saved && v === saved.status ? (
           <>
-            <Check aria-hidden /> Tersimpan: {RSVP_LABEL[saved.status]}
-            {orang(saved)}. {NOTE[saved.status]}
-            {deadline && ` Bisa diubah sampai ${deadline}.`}
+            <b>
+              <CircleCheck aria-hidden /> Tersimpan
+            </b>
+            <p>
+              {rombongan && saved.status === "hadir" ? `${RSVP_LABEL.hadir}${orang(saved)}. ` : ""}
+              {NOTE[saved.status]}
+              {deadline && <span>Bisa diubah sampai {deadline}.</span>}
+            </p>
           </>
         ) : (
-          "Pilih salah satu. Jawaban langsung tersimpan dan bisa diubah."
+          <p>Pilih salah satu. Jawaban langsung tersimpan dan bisa diubah.</p>
         )}
-      </p>
+      </div>
     </div>
   );
 }
@@ -263,7 +287,7 @@ async function ticketImage(code: string, guest: string, names: string, date: str
   g.font = `500 34px ${sans}`;
   g.fillText(`Kode ${code}`, W / 2, 1190);
   g.font = `400 30px ${sans}`;
-  g.fillText("Tunjukkan di pintu masuk", W / 2, 1260);
+  g.fillText("Tunjukkan tiket ini di pintu masuk", W / 2, 1260);
   return c.toDataURL("image/png");
 }
 
@@ -293,23 +317,24 @@ function Ticket({ ticket }: { ticket: TicketResponse | undefined }) {
     }
   };
   return (
-    <div className="u-kartu u-rv-ticket">
-      <div className="u-rv-tt">
-        <Lbl>E-tiket</Lbl>
-        <b className="u-rv-kode">{guest?.code ?? code}</b>
-      </div>
-      <div className="u-rv-qr">
+    <div className="u-kartu u-tk">
+      <Lbl className="u-tk-lbl">E-tiket</Lbl>
+      {/* Kode dibacakan ke penerima tamu bila QR tidak terbaca. */}
+      <b className="u-tk-kode">{guest?.code ?? code}</b>
+      <div className="u-tk-qr">
         <Qr code={guest?.code ?? code} />
       </div>
-      <b className="u-rv-guest">{guest?.displayName ?? " "}</b>
-      <span className="u-rv-pintu">Tunjukkan di pintu masuk</span>
-      <div className="u-rv-save">
-        <p>Simpan tiket ini: unduh gambarnya atau tangkap layar (screenshot) bagian ini.</p>
+      <p className="u-tk-tamu">
+        <b>{guest?.displayName ?? " "}</b>
+        <span>Tunjukkan tiket ini di pintu masuk</span>
+      </p>
+      <div className="u-tk-simpan">
+        <p>Unduh tiket ini, atau simpan dengan tangkapan layar (screenshot).</p>
         <button type="button" className="u-btn" onClick={download} disabled={!guest || busy}>
           <Download aria-hidden /> {busy ? "Menyiapkan…" : "Unduh tiket"}
         </button>
         {err && (
-          <p className="u-rv-state err" role="alert">
+          <p className="err" role="alert">
             {err}
           </p>
         )}

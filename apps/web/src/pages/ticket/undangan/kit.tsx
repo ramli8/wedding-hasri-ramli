@@ -1,5 +1,5 @@
 import type { MediaRef } from "@wedding/shared";
-import { Check, Copy } from "lucide-react";
+import { Check, ChevronDown, Copy, type LucideIcon } from "lucide-react";
 import QRCode from "qrcode";
 import {
   type CSSProperties,
@@ -114,24 +114,25 @@ export function Kepala({
   );
 }
 
-/** Label kecil berhuruf kapital berspasi. */
+/** Label kecil. */
 export function Lbl({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <span className={`u-lbl ${className}`}>{children}</span>;
 }
 
-/** Nama mempelai bertulisan tangan (Corinthia). */
+/** Tulisan tangan (Corinthia): nama dan aksen. */
 export function Script({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <span className={`u-script ${className}`}>{children}</span>;
 }
 
-/** Nama tulisan tangan yang tergores sendiri saat masuk layar (pola sampul). */
-export function DrawName({ text, className = "" }: { text: string; className?: string }) {
+/** Panah di kanan baris yang bisa dibuka; berputar saat tombolnya `aria-expanded`. */
+export const Panah = () => <ChevronDown className="u-panah" aria-hidden strokeWidth={1.8} />;
+
+/** Ikon di petak kecil, di awal satu baris. */
+export function Petak({ ikon: Ikon }: { ikon: LucideIcon }) {
   return (
-    <svg className={`u-draw ${className}`} viewBox="0 0 1000 240" aria-hidden="true" data-rv>
-      <text x="500" y="170" textAnchor="middle">
-        {text}
-      </text>
-    </svg>
+    <span className="u-petak" aria-hidden="true">
+      <Ikon strokeWidth={1.7} />
+    </span>
   );
 }
 
@@ -172,7 +173,7 @@ export function CopyBtn({
   return (
     <button
       type="button"
-      className={className}
+      className={`${className} ${done ? "sudah" : ""}`}
       aria-label={done ? "Tersalin" : label}
       onClick={() => {
         navigator.clipboard

@@ -1,12 +1,12 @@
 /*
- * Warna halaman tamu (25 Des 2026), mengikuti dekor pelaminan: kayu gebyok gelap, bunga putih, daun
- * hijau. Latar cokelat gelap, isi di kartu putih, hijau hanya aksen kecil (tombol, pilihan aktif,
- * tanda); jangan dipakai sebagai latar satu bagian penuh, itu sudah dicoba dan ditolak pemilik. Asal
- * nilainya ada di docs/rancangan.md §14 "Warna undangan dari dekor".
+ * Warna halaman tamu (28 Des 2026): cokelat gelap dari kayu dekor pelaminan, putih hangat, dan hijau
+ * daun. Bagian undangan bergantian putih hangat (`u-terang`) dan cokelat; isi ada di kartu putih; hijau
+ * hanya aksen kecil (tombol, pilihan aktif, tanda), jangan dipakai sebagai latar satu bagian penuh.
+ * Keputusannya ada di docs/rancangan.md §14 "Undangan dua nada".
  *
- * Satu sumber untuk sampul, seluruh undangan, dan halaman foto photobooth (`.guest-photo`). QR, gambar
- * tiket, dan bingkai photobooth digambar di canvas yang tidak membaca token CSS, jadi nilainya disalin
- * di warna.ts dan harus sama (dijaga warna.test.ts).
+ * Satu sumber untuk sampul, seluruh undangan, dan halaman foto photobooth (`.guest-photo`). QR dan
+ * gambar tiket digambar di canvas yang tidak membaca token CSS, jadi nilainya disalin di warna.ts dan
+ * harus sama (dijaga warna.test.ts).
  */
 
 /* Di atas latar cokelat. `body` ikut supaya tepi yang tertarik di HP sewarna dengan halaman. */
@@ -14,36 +14,53 @@ body:has(:is(.und, .guest-photo)),
 .sampul,
 .und,
 .guest-photo {
-  /* Latar halaman, latar bagian berselang */
-  --bg: #512f22;
-  --bg-2: #46271c;
-  /* Tulisan: judul, isi, keterangan; garis */
+  /* Latar halaman, alas foto yang belum termuat */
+  --bg: #36261c;
+  --bg-2: #463629;
+  /* Tulisan: judul, isi, keterangan; garis pemisah */
   --ink: #ffffff;
-  --ink-2: #f0e4db;
-  --mute: #dccabc;
-  --rule: rgb(255 255 255 / 0.2);
+  --ink-2: #efe8e1;
+  --mute: #cfc3b8;
+  --rule: rgb(255 255 255 / 0.18);
   /* Kartu dan tulisan di atas foto; --tinta = tulisan di atas putih */
   --paper: #ffffff;
-  --tinta: #402b1f;
+  --tinta: #2e2018;
+  --kartu-tepi: transparent;
   /* Hijau: --daun tombol dan tanda, --daun-2 tulisan, --sage panel kecil; --di-daun = tulisan di atas --daun */
-  --daun: #a9b388;
-  --daun-2: #c6cfa9;
-  --sage: #c3caac;
-  --di-daun: #2c1910;
+  --daun: #a5bd8c;
+  --daun-2: #c3d3b0;
+  --sage: #e3ead9;
+  --di-daun: #22170f;
+  /* Tombol bergaris, dan tombol yang belum aktif beserta tulisannya */
+  --tepi: rgb(255 255 255 / 0.35);
+  --mati: #4a3b31;
+  --di-mati: #b5a79b;
   --galat: #ffb8a6;
 }
 
-/* Kartu putih: token yang sama dengan nilai untuk di atas putih, jadi isinya tidak perlu aturan warna sendiri */
+/* Bagian putih hangat dan kartu putih: token yang sama dengan nilai untuk di atas latar terang, jadi
+   isinya tidak perlu aturan warna sendiri */
+.und .u-terang,
 :is(.und, .guest-photo) .u-kartu {
-  --bg-2: #f2eae3;
+  --bg-2: #f3f0eb;
   --ink: var(--tinta);
-  --ink-2: #4e372a;
-  --mute: #6b5244;
-  --rule: rgb(64 43 31 / 0.16);
-  --daun: #5f6f52;
-  --daun-2: #415034;
+  --ink-2: #463629;
+  --mute: #6a5b4f;
+  --rule: #e3ddd6;
+  --daun: #4f6b3d;
+  --daun-2: #3c5330;
   --di-daun: #ffffff;
-  --galat: #8a2216;
-  background: var(--paper);
+  --tepi: #cfc6bd;
+  --mati: #efebe6;
+  --di-mati: #6a5b4f;
+  --galat: #a3321f;
   color: var(--ink);
+}
+.und .u-terang {
+  --bg: #f8f5f1;
+  --kartu-tepi: #e2d9cf;
+}
+:is(.und, .guest-photo) .u-kartu {
+  background: var(--paper);
+  border: 1px solid var(--kartu-tepi);
 }

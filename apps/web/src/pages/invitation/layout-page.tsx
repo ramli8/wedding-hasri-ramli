@@ -1,7 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   type Extras,
-  type Live,
   type MediaRef,
   MUSIC_MAX_BYTES,
   MUSIC_MAX_MB,
@@ -32,8 +31,7 @@ export function LayoutPage() {
       {layout.data && (
         <>
           <div className="grid items-start gap-4 lg:grid-cols-2">
-            <CoverForm greeting={layout.data.cover.greeting} photo={layout.data.cover.photo} />
-            <LiveForm live={layout.data.live} />
+            <CoverForm photo={layout.data.cover.photo} />
             <MusicForm music={layout.data.music} />
             <ExtrasForm extras={layout.data.extras} />
           </div>
@@ -44,19 +42,12 @@ export function LayoutPage() {
   );
 }
 
-function CoverForm({
-  greeting: initial,
-  photo: initialPhoto,
-}: {
-  greeting: string | null;
-  photo: MediaRef | null;
-}) {
+function CoverForm({ photo: initialPhoto }: { photo: MediaRef | null }) {
   const refresh = useRefresh();
-  const [greeting, setGreeting] = useState(initial ?? "");
   const [photo, setPhoto] = useState<MediaRef | null>(initialPhoto);
 
   const save = useMutation({
-    mutationFn: () => adminApi.invitation.saveCover({ greeting, photoMediaId: photo?.id ?? null }),
+    mutationFn: () => adminApi.invitation.saveCover({ photoMediaId: photo?.id ?? null }),
     meta: { toast: "Sampul disimpan" },
     onSuccess: () => refresh("invitation"),
   });
@@ -78,18 +69,6 @@ function CoverForm({
           onChange={setPhoto}
           recommendation="potret 4:5, 1600 × 2000 px"
         />
-        <Field label="Kalimat pembuka">
-          {(id) => (
-            <Textarea
-              placeholder="Bismillahirrahmanirrahim"
-              id={id}
-              className="min-h-24"
-              maxLength={400}
-              value={greeting}
-              onChange={(e) => setGreeting(e.target.value)}
-            />
-          )}
-        </Field>
         {save.error && <Alert tone="error">{save.error.message}</Alert>}
         <div className="flex justify-end">
           <Button type="submit" disabled={save.isPending}>
@@ -159,62 +138,6 @@ function SectionList({ sections }: { sections: Section[] }) {
           ))}
         </ol>
       </CardContent>
-    </Card>
-  );
-}
-
-function LiveForm({ live }: { live: Live | null }) {
-  const refresh = useRefresh();
-  const [url, setUrl] = useState(live?.url ?? "");
-  const [note, setNote] = useState(live?.note ?? "");
-
-  const save = useMutation({
-    mutationFn: () => adminApi.invitation.saveLive({ url, note }),
-    meta: { toast: "Siaran disimpan" },
-    onSuccess: () => refresh("invitation"),
-  });
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    save.mutate();
-  }
-
-  return (
-    <Card className="gap-4">
-      <CardHeader>
-        <CardTitle>Siaran langsung</CardTitle>
-      </CardHeader>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4 px-6">
-        <Field label="Tautan siaran">
-          {(id) => (
-            <Input
-              placeholder="https://"
-              id={id}
-              type="url"
-              inputMode="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Keterangan">
-          {(id) => (
-            <Input
-              placeholder="Mulai pukul 09.00 WIB"
-              id={id}
-              maxLength={300}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          )}
-        </Field>
-        {save.error && <Alert tone="error">{save.error.message}</Alert>}
-        <div className="flex justify-end">
-          <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? "Menyimpan…" : "Simpan siaran"}
-          </Button>
-        </div>
-      </form>
     </Card>
   );
 }

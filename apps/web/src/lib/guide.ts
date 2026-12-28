@@ -103,7 +103,7 @@ export function useGuideSteps() {
         "Mempelai: foto dan nama (wajib), bagian lain boleh menyusul",
         "Cerita dan Galeri: foto beresolusi tinggi, tidak dikompres",
         "Amplop: rekening atau e-wallet untuk hadiah",
-        "Susunan: urutan dan tampil/sembunyi tiap bagian, siaran langsung, dan musik latar",
+        "Susunan: urutan dan tampil/sembunyi tiap bagian, dan musik latar",
       ],
       to: "/admin/undangan/mempelai",
       cta: "Isi undangan",

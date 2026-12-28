@@ -1,23 +1,43 @@
 import { useEffect, useRef, useState } from "react";
 import { photo, photoFocus } from "../issue/photos.js";
-import { dotDate, longDate, useUndangan } from "../undangan/data.js";
+import { longDate, useUndangan } from "../undangan/data.js";
 import { setNamaTamu, useNamaTamu } from "../undangan/kit.js";
 import "./sampul.css";
 
 /**
  * Sampul undangan (layar pertama tamu), versi "Tulisan tangan" pilihan pemilik dari empat versi
- * (30 Nov 2026): foto prewedding penuh lebar di atas yang memudar ke krem, nama mempelai tergores
+ * (30 Nov 2026): foto prewedding penuh lebar di atas yang memudar ke latar, nama mempelai tergores
  * sendiri dengan huruf sambung (pola 21st.dev "Apple Hello Effect", di sini garis tepi teks SVG
- * yang lalu diisi), tanggal, sapaan tamu, dan penunjuk geser (garis dengan kilatan meluncur).
- * Dibuka dengan geser ke atas (HP), gulir (desktop) atau ketuk penunjuk. Buka = sampul diangkat
- * seperti lembaran: ikut jari 1:1, lalu meluncur ke atas, sementara halaman di bawahnya ikut naik
- * sedikit (paralaks). Hanya `translate`, supaya mulus di HP. Warna foto hanya mengikuti tone foto fotografer, bukan tata letaknya.
+ * yang lalu diisi), tanggal, sapaan tamu, dan tombol "Buka undangan" (28 Des 2026; penunjuk geser tanpa
+ * teks tidak dimengerti semua tamu). Dibuka dengan tombolnya, geser ke atas (HP), gulir atau tombol panah
+ * (desktop). Buka = sampul diangkat seperti lembaran: ikut jari 1:1, lalu meluncur ke atas, sementara
+ * halaman di bawahnya ikut naik sedikit (paralaks). Hanya `translate`, supaya mulus di HP. Warna foto
+ * hanya mengikuti tone foto fotografer, bukan tata letaknya.
  */
 const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Jarak geser (px) yang membuka sampul; di bawahnya sampul kembali ke tempat. */
 const SWIPE = 70;
 /** Lama sampul meluncur ke atas saat dibuka (ms); sama dengan transisi di sampul.css. */
 const LIFT = 750;
+
+/** Batas menunggu huruf tulisan tangan (ms); lewat dari ini nama tetap ditulis dengan huruf cadangan. */
+const TUNGGU_HURUF = 5000;
+
+/**
+ * True setelah huruf Corinthia siap. Nama mempelai baru tergores saat itu, supaya di sinyal lambat ia
+ * tidak sempat tampil dengan huruf cadangan yang lebih lebar dari layar HP.
+ */
+function useHurufSiap() {
+  const [siap, setSiap] = useState(() => !document.fonts?.load);
+  useEffect(() => {
+    if (siap) return;
+    const selesai = () => setSiap(true);
+    document.fonts.load("400 64px Corinthia").then(selesai, selesai);
+    const t = setTimeout(selesai, TUNGGU_HURUF);
+    return () => clearTimeout(t);
+  }, [siap]);
+  return siap;
+}
 
 /**
  * `guest` null = pengunjung umum di halaman `/`: ditanya sekali ingin disapa siapa (boleh dikosongkan),
@@ -43,8 +63,7 @@ export function Sampul({
   const pic = 4;
 
   const root = useRef<HTMLDivElement>(null);
-  // HP/tablet: geser ke atas. Desktop: gulir roda tetikus ke bawah, seret ke atas, atau tombol panah.
-  const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
+  const hurufSiap = useHurufSiap();
 
   const open = () => {
     if (opening) return;
@@ -119,15 +138,12 @@ export function Sampul({
   return (
     <div
       ref={root}
-      className={`sampul ${opening ? "out" : ""}`}
+      className={`sampul u-orn u-orn-panel ${opening ? "out" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={`Undangan pernikahan ${bride} dan ${groom}`}
     >
-      <header className="sampul-top sampul-label">
-        <span>{d.texts.sampulLabel}</span>
-        {d.date && <span>{dotDate(d.date)}</span>}
-      </header>
+      <p className="sampul-top sampul-label">{d.texts.sampulLabel}</p>
 
       <div className="sampul-photo">
         <img
@@ -140,7 +156,10 @@ export function Sampul({
       </div>
 
       <div className="sampul-stage">
-        <h1 className="sampul-name" aria-label={`${bride} dan ${groom}`}>
+        <h1
+          className={`sampul-name ${hurufSiap ? "siap" : ""}`}
+          aria-label={`${bride} dan ${groom}`}
+        >
           <svg viewBox="0 0 1000 240" aria-hidden="true">
             <text x="500" y="170" textAnchor="middle">
               {bride} &amp; {groom}
@@ -178,17 +197,8 @@ export function Sampul({
             />
           </form>
         )}
-        {/* Penunjuk geser: garis pendek dengan kilatan meluncur, tanpa teks (pilihan pemilik).
-            Bisa diketuk sebagai alternatif gestur. */}
-        <button
-          type="button"
-          className={`sampul-cue ${touch ? "up" : "down"}`}
-          aria-label="Buka undangan"
-          onClick={open}
-        >
-          <span className="sampul-cue-ico" aria-hidden="true">
-            <i />
-          </span>
+        <button type="button" className="sampul-buka" onClick={open}>
+          Buka undangan
         </button>
       </footer>
     </div>

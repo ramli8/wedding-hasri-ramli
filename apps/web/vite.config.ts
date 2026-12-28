@@ -3,14 +3,15 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type ProxyOptions } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { INVITATION_PATH } from "./src/lib/invitation-path";
 
 // Server API untuk proxy; uji e2e memakai port lain agar tidak bentrok dengan server pengembangan.
 const apiTarget = process.env.API_TARGET ?? "http://localhost:3000";
 
 // Lewat Cloudflare Quick Tunnel browser mengirim Origin https://xxx.trycloudflare.com (kadang
 // bertingkat: xxx.z1.trycloudflare.com), yang ditolak pemeriksaan Origin di API (403 "Origin tidak
-// diizinkan"). Khusus server pengembangan, Origin itu ditulis ulang menjadi origin lokal; API dan
-// produksi tetap memeriksa Origin apa adanya.
+// diizinkan"). Khusus server pengembangan dan pratinjau di laptop, Origin itu ditulis ulang menjadi
+// origin lokal; API dan produksi tetap memeriksa Origin apa adanya.
 const devProxy: ProxyOptions = {
   target: apiTarget,
   configure: (proxy) => {
@@ -50,7 +51,10 @@ export default defineConfig({
         globIgnores: ["**/*vietnamese*", "**/*latin-ext*"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/media\//, /^\/site-icon\//],
+        // Undangan tamu selalu diambil dari server (alasannya di invitation-path.ts). directoryIndex
+        // dimatikan karena tanpa itu "/" tetap dijawab dengan index.html dari cache.
+        navigateFallbackDenylist: [/^\/api\//, /^\/media\//, /^\/site-icon\//, INVITATION_PATH],
+        directoryIndex: null,
         cleanupOutdatedCaches: true,
       },
     }),
@@ -76,7 +80,7 @@ export default defineConfig({
     // bahwa aplikasi tetap jalan di bawah kebijakan itu. Ubah keduanya bersamaan.
     headers: { "Content-Security-Policy": CSP },
     proxy: {
-      "/api": apiTarget,
+      "/api": devProxy,
       "/media": apiTarget,
       "/site-icon": apiTarget,
       "/manifest.webmanifest": apiTarget,

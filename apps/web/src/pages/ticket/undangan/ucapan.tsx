@@ -5,13 +5,20 @@ import {
   type GuestbookEntry,
   type GuestbookThread,
 } from "@wedding/shared";
-import { ArrowUp } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { ArrowUp, Reply } from "lucide-react";
+import {
+  type FormEvent,
+  type KeyboardEvent as KetikEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { adminApi } from "../../../lib/admin-api.js";
 import { publicApi } from "../../../lib/public-api.js";
-import { PesanSuara } from "../issue/pesan-suara.js";
 import { useUndangan } from "./data.js";
 import { Kepala, Lbl, setNamaTamu, useCode, useNamaTamu } from "./kit.js";
+import { RekamSuara } from "./rekam-suara.js";
 import { ticketQuery } from "./rsvp.js";
 
 /**
@@ -46,16 +53,18 @@ function useGuestName() {
 }
 
 /**
- * Formulir ucapan atau balasan, bergaya secarik kertas: tulisan dulu, lalu nama dan tombol kirim
- * kecil di satu baris. Tamu berkode memakai nama undangannya; pengunjung umum mengisi nama.
+ * Formulir ucapan atau balasan: tulisan dulu, lalu nama dan tombol kirim di satu baris. Tamu berkode
+ * memakai nama undangannya; pengunjung umum mengisi nama. `polos` = sudah berada di dalam kartu.
  */
 function Form({
   parentId,
   compact = false,
+  polos = false,
   onDone,
 }: {
   parentId?: string;
   compact?: boolean;
+  polos?: boolean;
   onDone?: () => void;
 }) {
   const code = useCode();
@@ -94,7 +103,10 @@ function Form({
     if (ready) send.mutate();
   };
   return (
-    <form className={`u-kartu u-uc-form ${compact ? "c" : ""}`} onSubmit={submit}>
+    <form
+      className={polos ? "u-uc-isi" : `u-kartu u-uc-form ${compact ? "c" : ""}`}
+      onSubmit={submit}
+    >
       <label className="u-sr" htmlFor={`${id}-m`}>
         {parentId ? "Balasan" : "Ucapan"}
       </label>
@@ -147,12 +159,80 @@ function Form({
             Batal
           </button>
         )}
-        <button type="submit" className="u-uc-send" disabled={!ready}>
-          {send.isPending ? "Mengirim…" : "Kirim"}
+        <button type="submit" className="u-btn kecil" disabled={!ready}>
           <ArrowUp aria-hidden />
+          {send.isPending ? "Mengirim…" : "Kirim"}
         </button>
       </div>
     </form>
+  );
+}
+
+const CARA = ["tulis", "suara"] as const;
+const LABEL_CARA = { tulis: "Tulis", suara: "Rekam suara" };
+
+/**
+ * Kotak ucapan: satu kartu dengan dua cara, menulis atau merekam suara. Pesan suara butuh kode tamu,
+ * jadi pengunjung umum hanya melihat formulir tulisnya. Kedua panel tetap terpasang supaya tulisan atau
+ * rekaman yang belum dikirim tidak hilang saat berpindah.
+ */
+function KotakUcapan() {
+  const code = useCode();
+  const nama = useGuestName() ?? "…";
+  const id = useId();
+  const [cara, setCara] = useState<(typeof CARA)[number]>("tulis");
+  const [merekam, setMerekam] = useState(false);
+  if (!code) {
+    return (
+      <div className="u-kartu u-uc-kotak">
+        <Form polos />
+      </div>
+    );
+  }
+  const pindah = (e: KetikEvent) => {
+    if (merekam || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    const lain = cara === "tulis" ? "suara" : "tulis";
+    setCara(lain);
+    document.getElementById(`${id}-${lain}`)?.focus();
+  };
+  return (
+    <div className="u-kartu u-uc-kotak">
+      <div className="u-uc-tab" role="tablist" aria-label="Cara mengirim ucapan">
+        {CARA.map((c) => (
+          <button
+            key={c}
+            id={`${id}-${c}`}
+            type="button"
+            role="tab"
+            aria-selected={cara === c}
+            aria-controls={`${id}-p-${c}`}
+            tabIndex={cara === c ? 0 : -1}
+            disabled={merekam && c !== cara}
+            onClick={() => setCara(c)}
+            onKeyDown={pindah}
+          >
+            {LABEL_CARA[c]}
+          </button>
+        ))}
+      </div>
+      <div
+        id={`${id}-p-tulis`}
+        role="tabpanel"
+        aria-labelledby={`${id}-tulis`}
+        hidden={cara !== "tulis"}
+      >
+        <Form polos />
+      </div>
+      <div
+        id={`${id}-p-suara`}
+        role="tabpanel"
+        aria-labelledby={`${id}-suara`}
+        className="u-uc-isi"
+        hidden={cara !== "suara"}
+      >
+        <RekamSuara code={code} nama={nama} onRekam={setMerekam} />
+      </div>
+    </div>
   );
 }
 
@@ -203,7 +283,7 @@ function CoupleForm({ entry, onDone }: { entry: GuestbookEntry; onDone: () => vo
         <button type="button" className="u-uc-link" onClick={onDone}>
           Batal
         </button>
-        <button type="submit" className="u-uc-send" disabled={save.isPending}>
+        <button type="submit" className="u-btn kecil" disabled={save.isPending}>
           {save.isPending ? "Menyimpan…" : "Simpan"}
         </button>
       </div>
@@ -212,8 +292,8 @@ function CoupleForm({ entry, onDone }: { entry: GuestbookEntry; onDone: () => vo
 }
 
 /**
- * Satu ucapan: isi ucapan serif sebagai fokus, lalu baris kecil "Nama · waktu · Balas" di bawahnya.
- * Balasan mempelai bergaris clay di kiri. Tampilan bergantung varian (`?uc=a|b|c`, sementara).
+ * Satu ucapan: isinya sebagai fokus, lalu baris kecil "Nama · waktu" dengan tombol Balas di kanan.
+ * Balasan bergaris hijau di kiri.
  */
 function Entry({
   e,
@@ -244,15 +324,13 @@ function Entry({
           </span>
           {/* Di mode mempelai "Balas" selalu berarti membalas sebagai mempelai. */}
           {!admin ? (
-            <button type="button" className="u-uc-link" onClick={onReply}>
+            <button type="button" className="u-uc-balas" onClick={onReply}>
+              <Reply aria-hidden />
               Balas
             </button>
           ) : (
             !couple && (
               <>
-                <button type="button" className="u-uc-link" onClick={() => setCouple(true)}>
-                  {e.reply ? "Ubah balasan" : "Balas"}
-                </button>
                 <button
                   type="button"
                   className="u-uc-link"
@@ -261,18 +339,18 @@ function Entry({
                 >
                   Sembunyikan
                 </button>
+                <button type="button" className="u-uc-balas" onClick={() => setCouple(true)}>
+                  <Reply aria-hidden />
+                  {e.reply ? "Ubah balasan" : "Balas"}
+                </button>
               </>
             )
           )}
         </div>
         {e.reply && !couple && (
           <div className="u-uc-entry r u-uc-couple">
-            <div className="u-uc-body">
-              <p className="u-uc-msg">{e.reply}</p>
-              <span className="u-uc-by">
-                <b>{COUPLE}</b> <span>mempelai</span>
-              </span>
-            </div>
+            <p className="u-uc-msg">{e.reply}</p>
+            <span className="u-uc-by">{COUPLE} · mempelai</span>
           </div>
         )}
         {couple && <CoupleForm entry={e} onDone={() => setCouple(false)} />}
@@ -282,12 +360,12 @@ function Entry({
 }
 
 /**
- * Tinggi kartu dalam baris kisi 2px (+10px jarak), dipakai saat dinding ucapan dua kolom: kartu
+ * Tinggi kartu dalam baris kisi 2px (+12px jarak), dipakai saat dinding ucapan dua kolom: kartu
  * berselang-seling kiri dan kanan sesuai urutan waktu, dan tidak berpindah kolom saat balasan dibuka.
  */
 function rowSpan(li: HTMLLIElement) {
   const ro = new ResizeObserver(() => {
-    li.style.setProperty("--rows", String(Math.ceil((li.offsetHeight + 10) / 2)));
+    li.style.setProperty("--rows", String(Math.ceil((li.offsetHeight + 12) / 2)));
   });
   ro.observe(li);
   return () => ro.disconnect();
@@ -373,7 +451,7 @@ function SemuaUcapan({
     <div className="u-uc-all" role="dialog" aria-modal="true" aria-label="Semua ucapan">
       <header className="u-uc-all-head">
         <Lbl>{total} ucapan</Lbl>
-        <button type="button" className="u-uc-send ghost" onClick={onClose}>
+        <button type="button" className="u-btn kecil garis" onClick={onClose}>
           Tutup
         </button>
       </header>
@@ -393,7 +471,6 @@ function SemuaUcapan({
 
 /** `admin` hanya di mode mempelai (`/admin/lihat-undangan`), tidak pernah di tautan tamu. */
 export function Ucapan({ admin = false }: { admin?: boolean }) {
-  const code = useCode();
   const q = useInfiniteQuery({
     queryKey: KEY,
     queryFn: ({ pageParam }) => publicApi.guestbook(pageParam, PAGE),
@@ -429,12 +506,7 @@ export function Ucapan({ admin = false }: { admin?: boolean }) {
           {admin ? (
             <p className="u-uc-admin">Mode mempelai: balas atau sembunyikan ucapan dari sini.</p>
           ) : (
-            <Form />
-          )}
-          {code && (
-            <div className="u-uc-voice">
-              <PesanSuara code={code} />
-            </div>
+            <KotakUcapan />
           )}
         </div>
         <div>
@@ -455,7 +527,7 @@ export function Ucapan({ admin = false }: { admin?: boolean }) {
           )}
           {total > first.length && (
             <div className="u-uc-more">
-              <button type="button" className="u-uc-send ghost" onClick={() => setAll(true)}>
+              <button type="button" className="u-btn garis" onClick={() => setAll(true)}>
                 Lihat semua ucapan ({total})
               </button>
             </div>

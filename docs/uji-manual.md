@@ -259,7 +259,7 @@ printer Epson L3110 untuk photobooth, beberapa foto JPG, dan satu lagu MP3.
 Menu **Isi undangan** punya beberapa halaman. Untuk foto, siapkan 3–5 foto dari HP/kamera (JPG).
 
 - [ ] **6.1** **Mempelai**: untuk pria dan wanita isi **Nama lengkap**, **Nama panggilan**
-  (`Ramli`, `Hasri`), **Orang tua** (`Putra dari Bpk. ... & Ibu ...`), **Perkenalan singkat**,
+  (`Ramli`, `Hasri`), **Orang tua** (`Putra dari Bpk. ... & Ibu ...`),
   **Instagram**, dan **Foto**. Simpan.
   **Harusnya**: foto tampil tajam, tidak buram.
 - [ ] **6.2** Coba unggah file yang bukan gambar (mis. PDF yang namanya diganti `.jpg`) sebagai foto.
@@ -275,9 +275,7 @@ Menu **Isi undangan** punya beberapa halaman. Untuk foto, siapkan 3–5 foto dar
 - [ ] **6.7** **Wishlist**: **Nama hadiah** `Rice cooker`, **Jumlah dibutuhkan** `2`, **Tautan toko**
   `javascript:alert(1)`.
   **Harusnya**: tautan ditolak. Ganti dengan tautan `https://` sungguhan, simpan.
-- [ ] **6.8** **Susunan**: unggah **Foto sampul**, isi **Kalimat pembuka**, klik **Simpan sampul**.
-  Di kartu **Siaran langsung** isi **Tautan siaran** `https://youtube.com/live/contoh`, klik
-  **Simpan siaran**. Di kartu **Lainnya** unggah **Foto pembuka**, isi **Alamat pengiriman kado**,
+- [ ] **6.8** **Susunan**: unggah **Foto sampul**, klik **Simpan sampul**. Di kartu **Lainnya** unggah **Foto pembuka**, isi **Alamat pengiriman kado**,
   **Simpan**.
 - [ ] **6.9** **Susunan**, kartu **Musik latar**: klik **Pilih musik**, pilih file MP3 atau M4A
   (maksimal 20 MB).
@@ -302,33 +300,35 @@ Buka lewat ALAMAT-HP supaya terasa seperti tamu sungguhan. Sebaiknya coba di **i
 - [ ] **7.1** Buka `ALAMAT-HP/u/KODE-A`.
   **Harusnya**: tampil sampul dengan nama mempelai, tanggal, dan "Kepada Yth. Bpk. Budi Santoso".
   Halaman belum bisa digulir.
-- [ ] **7.2** **(alat)** Geser sampul ke atas (di laptop: gulir atau klik **Buka undangan**).
-  **Harusnya**: sampul terangkat mengikuti jari, musik mulai terdengar, dan ada tombol bulat kecil
-  bergambar pengeras suara di kanan bawah. Di laptop, bila sampul dibuka dengan roda tetikus, musik
-  baru mulai pada klik pertama setelahnya (aturan peramban).
+- [ ] **7.2** **(alat)** Ketuk **Buka undangan** atau geser sampul ke atas (di laptop: klik atau gulir).
+  **Harusnya**: sampul terangkat (mengikuti jari bila digeser), musik mulai terdengar, dan ada tombol bulat
+  putih bergambar batang nada yang bergerak di kanan bawah. Di laptop, bila sampul dibuka dengan
+  roda tetikus, musik baru mulai pada klik pertama setelahnya (aturan peramban).
 - [ ] **7.3** **(alat)** Ketuk tombol musik.
   **Harusnya**: musik berhenti. Muat ulang halaman dan buka sampul lagi: tetap diam, karena pilihan
   Anda diingat. Ketuk lagi: musik berbunyi. Pindah ke aplikasi lain: musik berhenti; kembali: lanjut.
 - [ ] **7.4** Gulir sampai bawah.
-  **Harusnya**: tampil berurutan pembuka, ayat, mempelai, cerita, galeri, waktu dan tempat (tombol siaran
-  langsung di bawah daftar acara), konfirmasi kehadiran beserta tiket, tanda kasih, informasi, ucapan, dan penutup. Belum
-  ada bagian "Foto dari Anda" karena belum hari acara.
+  **Harusnya**: tampil berurutan pembuka, mempelai, cerita, galeri, waktu dan tempat, konfirmasi
+  kehadiran beserta tiket, tanda kasih, informasi, ucapan, dan penutup. Latar bagiannya bergantian
+  putih dan cokelat; ulangi di `ALAMAT-HP/` (tanpa kode) dan latarnya tetap bergantian. Belum ada
+  bagian "Foto dari Anda" karena belum hari acara.
 - [ ] **7.5** Ketuk satu foto galeri.
   **Harusnya**: foto terbuka layar penuh, berpindah foto dengan digeser (di laptop juga
-  dengan tombol panah), dan ditutup dengan tombol **Tutup**.
-- [ ] **7.6** **(alat)** Di Waktu dan tempat, ketuk tanggal yang dilingkari.
+  dengan tombol panah), deretan foto kecil di bawahnya ikut berpindah, dan foto ditutup
+  dengan tombol silang.
+- [ ] **7.6** **(alat)** Di Waktu dan tempat, ketuk **Simpan tanggal**.
   **Harusnya**: Android membuka Google Calendar, iPhone menawarkan menyimpan ke Kalender, dengan
   nama acara, tempat, dan jam datang kelompok tamu itu. Bila ada acara yang jamnya bebas, tersimpan
   sebagai acara sehari penuh. Jam di rincian acara juga mengikuti kelompok (mis. "11.00 WIB –
   sampai selesai" atau "Bebas, datang kapan saja"), tidak pernah "00.00". Ketuk **Lihat peta**:
   Google Maps terbuka.
 - [ ] **7.7** Ketuk **Hadir**.
-  **Harusnya**: tertulis "Tersimpan: Hadir" tanpa tombol kirim. Muat ulang halaman: pilihannya tetap.
-  Buka `/u/KODE-C`, ketuk **Hadir**: muncul **Jumlah orang**; ubah ke 4, tunggu sebentar: "Tersimpan:
-  Hadir, 4 orang".
+  **Harusnya**: tertulis "Tersimpan" tanpa tombol kirim. Muat ulang halaman: pilihannya tetap.
+  Buka `/u/KODE-C`, ketuk **Hadir**: muncul **Jumlah orang**; ubah ke 4, tunggu sebentar: "Tersimpan"
+  dan "Hadir, 4 orang".
 - [ ] **7.8** Klik **Unduh tiket**.
   **Harusnya**: gambar tiket tersimpan, berisi nama mempelai, nama tamu, QR, dan kodenya.
-- [ ] **7.9** Di Tanda kasih buka **Amplop digital**, lalu salin nomor rekening. Buka **Wishlist**,
+- [ ] **7.9** Di Tanda kasih buka **Amplop digital**, lalu salin nomor rekening. Buka **Daftar kado**,
   pada Rice cooker ketuk **Saya beri**, lalu **Ya, saya beri**.
   **Harusnya**: nomor tersalin; hadiah bertanda dipilih. Di admin (**Wishlist**), nama Budi muncul.
   Di undangan ketuk **Batalkan**: tanda di admin hilang.
@@ -395,7 +395,7 @@ Langkah ini mengubah tanggal acara sebentar. Kembalikan setelah selesai.
   "Konfirmasi kehadiran sudah ditutup"; tiket QR tetap ada.
 - [ ] **8.9** Ubah tanggal Akad Nikah dan Resepsi menjadi **kemarin**. Buka undangan Budi.
   **Harusnya**: konfirmasi kehadiran dan tiket berganti menjadi ucapan **Terima kasih atas doanya**
-  dengan tombol **Tulis ucapan**. Tanggal di kalender tidak bisa disimpan lagi, dan kalimat penutup
+  dengan tombol **Tulis ucapan**. Tombol **Simpan tanggal** hilang, dan kalimat penutup
   ikut berganti. **Foto dari Anda** masih bisa dipakai. Semua teksnya bisa diganti di **Isi undangan
   → Teks**, kartu **Setelah acara** dan **Foto dari tamu**.
 - [ ] **8.10** Kembalikan tanggal kedua acara ke **21 Mei 2027**.

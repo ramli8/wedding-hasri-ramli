@@ -76,7 +76,6 @@ const toProfile = (row: ProfileRow, photo: typeof media.$inferSelect | null): Co
   fullName: row.fullName,
   nickname: row.nickname,
   parents: row.parents,
-  bio: row.bio,
   instagram: row.instagram,
   photo: toRef(photo),
 });
@@ -107,7 +106,6 @@ export async function saveCoupleProfile(
     fullName: input.fullName,
     nickname: input.nickname,
     parents: input.parents,
-    bio: input.bio,
     instagram: input.instagram,
     photoMediaId: input.photoMediaId,
     updatedAt: new Date(),

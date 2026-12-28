@@ -8,7 +8,7 @@ import {
 import QRCode from "qrcode";
 import melatiAtas from "../../assets/booth/melati-atas.webp";
 import melatiBawah from "../../assets/booth/melati-bawah.webp";
-import { WARNA } from "../../pages/ticket/undangan/warna.js";
+import { WARNA } from "./warna.js";
 
 /**
  * Bingkai photobooth bertema undangan tamu (25 Des 2026: cokelat gelap, kartu putih, melati ronce

@@ -339,6 +339,9 @@ Hasil muncul dalam <100 ms karena hanya baca IndexedDB. Jaringan tidak ada di ja
 ### 6.5 Ketahanan PWA
 
 - Service worker mem-precache seluruh aplikasi; aplikasi terbuka tanpa internet.
+  Undangan tamu (`/` dan `/u/KODE`) dikecualikan sejak 28 Des 2026: tidak mendaftarkan service worker dan
+  selalu diambil dari server, supaya tamu tidak melihat versi lama dengan gambar yang sudah hilang
+  (`lib/invitation-path.ts`).
 - `navigator.storage.persist()` diminta saat pairing. Aplikasi dipasang ke layar utama.
 - **Pembaruan aplikasi hanya manual** (`registerType: 'prompt'`): tidak pernah ganti versi otomatis saat acara. Versi tampil di footer.
 - Layar **Uji Kesiapan Perangkat**: daftar tamu ter-cache (jumlah + rev), kamera berfungsi, penyimpanan persisten aktif, jam sinkron, outbox kosong, versi sama dengan server. Dijalankan di H-1.
@@ -910,6 +913,28 @@ Palet krem dan espresso diganti cokelat gelap, putih, dan hijau, mengikuti foto 
 - **Gambar:** dua gambar tembus pandang seukuran cetak di `apps/web/src/assets/booth/`: `melati-atas.webp` menjuntai dari sudut kanan atas, `melati-bawah.webp` memeluk sudut kiri bawah. Keduanya dirender dari model 3D buatan sendiri, tanpa aset orang lain. Namanya didaftarkan di `globPatterns` (`vite.config.ts`) supaya ikut tersimpan di laptop booth dan bingkainya utuh saat offline.
 - **Warna dan huruf:** latar cokelat `#512f22`, tulisan putih, kalender dan QR di kartu putih, lingkaran dan garis hijau, semuanya dari `undangan/warna.ts`. Nama memakai Corinthia, sisanya Albert Sans. EB Garamond tidak dipakai lagi di mana pun dan paketnya dihapus.
 - **Cetak:** tulisan paling dekat 48 px (4 mm) dari tepi, karena printer tanpa tepi memotong 2–3 mm. Latar gelap memakai lebih banyak tinta dan biasanya tercetak lebih tua daripada di layar, jadi warnanya perlu dicek dengan satu cetakan di Epson L3110.
+
+### Undangan dua nada (28 Des 2026)
+
+Undangan digambar ulang di FigCraft bagian demi bagian, disetujui pemilik di sana, baru dipindah ke kode. Susunan bagian, garis waktu cerita, dan galeri bento tetap. Entri ini menggantikan warna, sudut kartu, dan kalender di dua entri 25 Des 2026.
+
+- **Dua nada:** bagian bergantian putih hangat (`u-terang`, `#f8f5f1`) dan cokelat (`u-gelap`, `#36261c`) supaya halaman tidak cokelat terus. Gilirannya dihitung dari bagian yang benar-benar tampil, jadi tetap berselang-seling untuk pengunjung umum dan saat admin menyembunyikan bagian. Karena itu `bagian()` di `invitation-page.tsx` mengembalikan null untuk bagian kosong, termasuk tanda kasih (`isiKado`).
+- **Token:** `u-terang` dan `u-kartu` memakai nilai token yang sama (di atas latar terang). Hijau tombol `#4f6b3d` di atas putih dan `#a5bd8c` di atas cokelat.
+- **Ornamen** hanya di bagian cokelat; lihat "Ornamen pernikahan" di bawah.
+- **Dihapus atas permintaan pemilik:** ayat, perkenalan (pekerjaan) mempelai, dan siaran langsung. Pembuka kini salam dan satu kalimat, "Berawal dari pinjam catatan, berlanjut selamanya.", yang bisa diganti di admin **Teks** (satu frasa per baris, baris terakhir ditulis tangan). Kolom `couple_profiles.bio`, `invitation_cover.greeting`, `live_url`, dan `live_note` dibiarkan di database dan tidak dipakai lagi.
+- **Komponen:** sampul punya tombol "Buka undangan" (geser dan gulir tetap jalan); acara satu kartu per tanggal dengan tombol "Simpan tanggal", menggantikan kalender yang tanggalnya diketuk; kehadiran tiga pilihan berikon; tiket seperti karcis sobek; ucapan satu kotak dengan tab Tulis dan Rekam suara; galeri layar penuh punya deretan foto kecil.
+- **Logo bank** (BNI, BRI, Mandiri, GoPay) dari [idn-finlogos](https://github.com/hafidznoor/idn-finlogos), lisensi CC BY-NC 4.0; sumbernya dicatat di `assets/bank/SUMBER.md`. Logo dipilih dari nama bank yang diketik admin (`bank.ts`); bank lain tampil sebagai nama.
+- **Jarak:** HP tepi 16, judul 64 dari atas, judul ke isi 32, bawah 80, isi kartu 20. Laptop 140, 56, 140, dan 24. Antarkartu 12.
+- **Bingkai photobooth** tidak ikut berubah: warnanya disalin ke `lib/booth/warna.ts` selama photobooth ditahan.
+
+### Ornamen pernikahan (28 Des 2026)
+
+Bunga garis, cahaya jendela, lipatan kain, lalu motif batik masing-masing hanya bertahan beberapa jam. Pemilik ingin ornamen yang bercerita tentang pernikahan Jawa, boleh samar dan tidak harus utuh.
+
+- **Satu ornamen per bagian cokelat, dipilih menurut artinya** (`ORNAMEN` di `invitation-page.tsx`): wayang Kamajaya dan Dewi Ratih, pasangan lambang cinta, di cerita; padi dan uang logam dari prosesi kacar-kucur, lambang nafkah, di tanda kasih; kembar mayang, yang tiap hiasannya berisi doa, di ucapan. Bagian lain memakai janur kuning, penanda tempat pernikahan: waktu dan tempat, bagian yang kebetulan cokelat, serta panel sampul dan penutup pada layar lebar.
+- **Bukan Rama dan Shinta**, karena kisahnya memuat penculikan dan kesetiaan yang diragukan. Parang, gunungan, melati, dan ukiran gebyok tetap tidak dipakai.
+- **Garis emas yang samar** (kepekatan 0,28 sampai 0,42) di belakang judul dan kartu. Di HP judul diturunkan supaya ornamennya punya tempat. Bagian bawah Ucapan polos, supaya sambungannya ke foto penutup bersih.
+- **Kode:** `undangan/ornamen.css` dan WebP satu warna di `assets/ornamen/` (asalnya di `SUMBER.md`). Gambar kiri dan kanan terpisah dan menempel di tepi layar, jadi pas di lebar berapa pun. Totalnya sekitar 240 KB di HP.
 
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 

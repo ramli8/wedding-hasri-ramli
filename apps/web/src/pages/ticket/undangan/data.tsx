@@ -3,10 +3,10 @@ import type {
   CoupleProfile,
   Faq,
   GalleryItem,
+  GiftsResponse,
   InvitationEvent,
   InvitationResponse,
   InvitationTexts,
-  Live,
   MediaRef,
   SectionKey,
   StoryItem,
@@ -46,11 +46,21 @@ export const claimsQuery = (code: string) =>
     enabled: !!code,
   });
 
+/**
+ * Isi Tanda kasih yang boleh tampil: tidak kosong dan tidak disembunyikan admin. Dipakai bagiannya
+ * sendiri dan susunan halaman, supaya bagian kosong tidak ikut mengambil giliran warna latar.
+ */
+export function isiKado(d: Undangan, gifts: GiftsResponse | undefined) {
+  return {
+    bank: d.visible("amplop") && !!gifts?.gifts.length,
+    wish: d.visible("wishlist") && !!gifts?.wishes.length,
+  };
+}
+
 export type Orang = {
   short: string;
   full: string;
   parents: string | null;
-  bio: string | null;
   instagram: string | null;
   photo: MediaRef | null;
 };
@@ -62,7 +72,6 @@ export type Undangan = {
   names: string;
   /** Profil mempelai sudah diisi (minimal satu). */
   hasCouple: boolean;
-  greeting: string | null;
   cover: MediaRef | null;
   /** Foto pembuka pilihan admin; bila kosong foto galeri pertama (bukan foto sampul lagi), atau foto sampul. */
   opening: MediaRef | null;
@@ -73,14 +82,13 @@ export type Undangan = {
   /** Foto profil di tautan Instagram cerita; bila kosong foto sampul. */
   storyIgPhoto: MediaRef | null;
   texts: InvitationTexts;
-  live: Live | null;
   /** Semua acara, urut waktu. */
   events: InvitationEvent[];
   /** Bagian yang tampil, sesuai urutan di admin (Susunan). */
   order: SectionKey[];
   gallery: GalleryItem[];
   faqs: Faq[];
-  /** Acara utama (dilingkari di kalender): resepsi, atau acara terakhir. */
+  /** Acara utama: resepsi, atau acara terakhir. */
   event: InvitationEvent | null;
   /** Hari acara pertama sudah tiba (WIB): tamu bisa mengirim foto. */
   mulai: boolean;
@@ -99,7 +107,6 @@ function orang(p: CoupleProfile | null, fallback: string | undefined, label: str
     short,
     full: p?.fullName ?? fallback ?? label,
     parents: p?.parents ?? null,
-    bio: p?.bio ?? null,
     instagram: p?.instagram ?? null,
     photo: p?.photo ?? null,
   };
@@ -115,7 +122,6 @@ export function toUndangan(r: InvitationResponse): Undangan {
     groom,
     names: `${bride.short} & ${groom.short}`,
     hasCouple: !!(r.couple.bride || r.couple.groom),
-    greeting: r.cover.greeting,
     cover: r.cover.photo,
     opening: r.openingPhoto ?? r.gallery[0]?.photo ?? r.cover.photo,
     closing: r.closingPhoto ?? r.gallery[r.gallery.length - 1]?.photo ?? r.cover.photo,
@@ -123,7 +129,6 @@ export function toUndangan(r: InvitationResponse): Undangan {
     storyInstagram: r.storyInstagram,
     storyIgPhoto: r.storyIgPhoto ?? r.cover.photo,
     texts: resolveInvitationTexts(r.texts),
-    live: r.live,
     events: r.events,
     order: r.sections.filter((s) => s.visible).map((s) => s.key),
     gallery: r.gallery,
@@ -168,11 +173,4 @@ export function wib(iso: string) {
 export function longDate(iso: string) {
   const w = wib(iso);
   return `${w.weekday}, ${w.day} ${w.monthName} ${w.year}`;
-}
-
-/** "21.05.2027". */
-export function dotDate(iso: string) {
-  const w = wib(iso);
-  const [dd, mm] = [w.day, w.month].map((n) => String(n).padStart(2, "0"));
-  return `${dd}.${mm}.${w.year}`;
 }

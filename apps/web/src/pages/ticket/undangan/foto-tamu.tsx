@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GUEST_UPLOAD_MAX, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@wedding/shared";
-import { Check, ImagePlus, LoaderCircle } from "lucide-react";
+import { CircleCheck, ImagePlus, LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { ApiError } from "../../../lib/api.js";
 import { publicApi } from "../../../lib/public-api.js";
@@ -102,30 +102,28 @@ export function FotoTamu() {
           <ImagePlus aria-hidden /> {items.length > 0 ? "Tambah foto" : "Pilih foto"}
         </button>
       )}
-      <div className="u-ft-state" role="status" aria-live="polite">
+      <div className="u-rv-state" role="status" aria-live="polite">
         {proses ? (
-          <p className="u-rv-state">
+          <p>
             <LoaderCircle className="u-spin" aria-hidden /> Mengirim {proses.ke} dari {proses.dari}.
             Biarkan halaman ini terbuka.
           </p>
         ) : (
           <>
             {hasil && hasil.terkirim > 0 && (
-              <p className="u-rv-state">
-                <Check aria-hidden /> {hasil.terkirim} foto terkirim. Terima kasih!
+              <p>
+                <CircleCheck aria-hidden /> {hasil.terkirim} foto terkirim. Terima kasih!
               </p>
             )}
-            {hasil?.pesan && <p className="u-rv-state err">{hasil.pesan}</p>}
+            {hasil?.pesan && <p className="err">{hasil.pesan}</p>}
             {penuh && !hasil && (
-              <p className="u-rv-state">
-                Anda sudah mengirim {GUEST_UPLOAD_MAX} foto. Terima kasih banyak!
-              </p>
+              <p>Anda sudah mengirim {GUEST_UPLOAD_MAX} foto. Terima kasih banyak!</p>
             )}
           </>
         )}
       </div>
       {!proses && hasil && hasil.ulang.length > 0 && (
-        <button type="button" className="u-btn ghost" onClick={() => void kirim(hasil.ulang)}>
+        <button type="button" className="u-btn garis" onClick={() => void kirim(hasil.ulang)}>
           Kirim ulang {hasil.ulang.length} foto
         </button>
       )}

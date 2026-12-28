@@ -354,6 +354,7 @@ export const coupleProfiles = pgTable(
     fullName: text().notNull(),
     nickname: text(),
     parents: text(),
+    // Tidak dipakai lagi (perkenalan mempelai dihapus dari undangan, 28 Des 2026).
     bio: text(),
     instagram: text(),
     photoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
@@ -440,16 +441,16 @@ export const wishlistClaims = pgTable(
   ],
 );
 
-// Sampul undangan (satu baris): foto dan kalimat pembuka di atas halaman tamu.
+// Sampul dan isian tunggal undangan (satu baris).
 export const invitationCover = pgTable(
   "invitation_cover",
   {
     id: smallint().primaryKey().default(1),
+    // Tidak dipakai lagi sejak 28 Des 2026: kalimat pembuka pindah ke `texts`, siaran langsung dihapus.
     greeting: text(),
-    photoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
-    // Siaran langsung ikut disimpan di baris tunggal ini.
     liveUrl: text(),
     liveNote: text(),
+    photoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
     // Username Instagram kisah lengkap (di bawah Cerita) dan alamat pengiriman kado wishlist.
     storyInstagram: text(),
     giftAddressName: text(),

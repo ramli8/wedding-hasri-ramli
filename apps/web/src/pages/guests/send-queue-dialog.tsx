@@ -1,23 +1,28 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   type Event,
+  GROUP_SIDES,
   type Group,
   type Guest,
   instagramDmUrl,
+  QUEUE_KINDS,
+  type QueueKind,
   type Settings,
   whatsappUrl,
 } from "@wedding/shared";
-import { MessageCircle, Send } from "lucide-react";
-import { useEffect, useState } from "react";
+import { MessageCircle, Pencil, Send } from "lucide-react";
+import { useState } from "react";
 import { Alert } from "@/components/kit/alert";
-import { Button } from "@/components/kit/button";
+import { Button, buttonVariants } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { Select } from "@/components/kit/select";
+import { SendQuotaNotice, useSendQuota } from "@/components/send-quota";
 import { Badge } from "@/components/ui/badge";
 import { adminApi } from "../../lib/admin-api.js";
-import { buildMessage } from "../../lib/message.js";
-import { guestsQuery, useRefresh } from "../../lib/queries.js";
+import { buildMessage, MESSAGE_KINDS } from "../../lib/message.js";
+import { guestsQuery, useRefresh, useSideLabels } from "../../lib/queries.js";
 
 type Props = {
   open: boolean;
@@ -27,44 +32,74 @@ type Props = {
   settings: Settings | null | undefined;
   /** Acara yang dipilih lebih dulu (mis. filter Acara yang sedang aktif). */
   initialEventId?: string;
+  /** Jenis pesan yang dipilih lebih dulu (dari tugas di Beranda). */
+  initialKind?: QueueKind;
 };
 
+/** Sisa kalimat "12 tamu …" tiap jenis pesan. */
+const PENDING_TEXT: Record<QueueKind, string> = {
+  tanggal: "belum dikabari tanggal",
+  undangan: "belum dikirimi undangan",
+  jelang: "belum diingatkan untuk",
+};
+
+/** Pihak terakhir diingat di HP ini: tiap mempelai mengirim ke tamunya dari nomornya sendiri. */
+const SIDE_KEY = "kirim-beruntun-pihak";
+
 /**
- * Kirim undangan beruntun: daftar tamu yang belum dikirimi undangan untuk satu acara, masing-masing
+ * Kirim beruntun: daftar tamu yang belum dikirimi satu jenis pesan untuk satu acara, masing-masing
  * dengan tombol yang membuka WhatsApp (atau DM Instagram) dan langsung menandai terkirim. Admin
  * cukup menekan kirim di WhatsApp, kembali, lalu lanjut ke tamu berikutnya di baris paling atas.
  */
 export function SendQueueDialog({ open, onClose, ...rest }: Props) {
   return (
-    <Dialog open={open} onClose={onClose} wide title="Kirim undangan beruntun">
+    <Dialog open={open} onClose={onClose} wide title="Kirim beruntun">
       {open && <QueueBody {...rest} />}
     </Dialog>
   );
 }
 
-function QueueBody({ events, groups, settings, initialEventId }: Omit<Props, "open" | "onClose">) {
+function QueueBody({
+  events,
+  groups,
+  settings,
+  initialEventId,
+  initialKind = "undangan",
+}: Omit<Props, "open" | "onClose">) {
   const refresh = useRefresh();
-  const [eventId, setEventId] = useState(
-    events.find((e) => e.id === initialEventId)?.id ?? events[0]?.id ?? "",
-  );
+  const sideLabels = useSideLabels();
+  const quota = useSendQuota();
+  const [kind, setKind] = useState<QueueKind>(initialKind);
+  const [savedSide, setSavedSide] = useState(() => localStorage.getItem(SIDE_KEY) ?? "");
+  const sides = GROUP_SIDES.filter((s) => groups.some((g) => g.side === s));
+  // Pihak yang kelompoknya sudah tidak ada diabaikan, supaya antrean tidak kosong tanpa sebab.
+  const side = sides.find((s) => s === savedSide) ?? "";
+  // Acara awal: yang diminta, atau yang pertama punya tamu. Baru dikunci setelah admin memilih,
+  // karena daftar acara bisa datang belakangan dari server.
+  const [chosenEventId, setEventId] = useState("");
+  const event =
+    events.find((e) => e.id === (chosenEventId || initialEventId)) ??
+    events.find((e) => e.invitedCount > 0) ??
+    events[0];
+  const eventId = event?.id ?? "";
   // Tamu yang sudah dibuka di sesi ini tetap tampil di bawah, agar bisa dikirim ulang atau dibatalkan.
   const [opened, setOpened] = useState<Guest[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Daftar acara bisa datang belakangan dari server.
-  useEffect(() => {
-    if (!eventId && events[0]) setEventId(events[0].id);
-  }, [eventId, events]);
-
   const list = useQuery({
-    ...guestsQuery({ eventId, sent: "unsent", page: 1, pageSize: 200 }),
+    ...guestsQuery({
+      eventId,
+      queue: kind,
+      side: side || undefined,
+      page: 1,
+      pageSize: 200,
+    }),
     enabled: eventId !== "",
   });
-  const event = events.find((e) => e.id === eventId);
 
   const mark = useMutation({
     mutationFn: (v: { guest: Guest; sent: boolean; via?: "whatsapp" | "instagram" }) =>
-      adminApi.guests.markSent(v.guest.id, { eventId, sent: v.sent, via: v.via }),
+      adminApi.guests.markSent(v.guest.id, { eventId, kind, sent: v.sent, via: v.via }),
     meta: { toast: false },
     onSuccess: () => refresh("guests"),
   });
@@ -78,6 +113,7 @@ function QueueBody({ events, groups, settings, initialEventId }: Omit<Props, "op
   const textFor = (guest: Guest) =>
     event
       ? buildMessage({
+          kind,
           guest,
           event,
           group: groups.find((g) => g.id === guest.groupId),
@@ -118,31 +154,76 @@ function QueueBody({ events, groups, settings, initialEventId }: Omit<Props, "op
     mark.mutate({ guest, sent: false });
   }
 
+  /** Ganti saringan = antrean baru; catatan sesi ini milik antrean sebelumnya. */
+  function restart(change: () => void) {
+    change();
+    setOpened([]);
+    setNotice(null);
+  }
+
+  const example = reachable[0];
+
   if (events.length === 0) {
     return <Alert>Belum ada acara. Buat acara dulu di menu Acara.</Alert>;
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <Field label="Acara">
-        {(id) => (
-          <Select
-            id={id}
-            value={eventId}
-            onChange={(e) => {
-              setEventId(e.target.value);
-              setOpened([]);
-              setNotice(null);
-            }}
-          >
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="col-span-2 sm:col-span-1">
+          <Field label="Pesan">
+            {(id) => (
+              <Select
+                id={id}
+                value={kind}
+                onChange={(e) => restart(() => setKind(e.target.value as QueueKind))}
+              >
+                {QUEUE_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {MESSAGE_KINDS[k].label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+        <Field label="Acara">
+          {(id) => (
+            <Select
+              id={id}
+              value={eventId}
+              onChange={(e) => restart(() => setEventId(e.target.value))}
+            >
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Tamu dari">
+          {(id) => (
+            <Select
+              id={id}
+              value={side}
+              onChange={(e) =>
+                restart(() => {
+                  setSavedSide(e.target.value);
+                  localStorage.setItem(SIDE_KEY, e.target.value);
+                })
+              }
+            >
+              <option value="">Semua pihak</option>
+              {sides.map((s) => (
+                <option key={s} value={s}>
+                  {sideLabels[s]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      </div>
 
       {!settings?.publicBaseUrl && (
         <Alert tone="error">
@@ -153,18 +234,40 @@ function QueueBody({ events, groups, settings, initialEventId }: Omit<Props, "op
       {mark.error && <Alert tone="error">{mark.error.message}</Alert>}
       {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
 
-      <p className="text-sm text-muted-foreground">
-        {list.isPending
-          ? "Memuat…"
-          : `${reachable.length}${more > 0 ? "+" : ""} tamu belum dikirimi undangan ${event?.name ?? ""}.`}
-        {opened.length > 0 && ` ${opened.length} baru saja dibuka.`}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="text-sm text-muted-foreground">
+          {list.isPending
+            ? "Memuat…"
+            : `${reachable.length}${more > 0 ? "+" : ""} tamu ${PENDING_TEXT[kind]} ${event?.name ?? ""}.`}
+          {opened.length > 0 && ` ${opened.length} baru saja dibuka.`}
+        </p>
+        {!quota.reached && <SendQuotaNotice quota={quota} />}
+      </div>
+      {quota.reached && <SendQuotaNotice quota={quota} />}
+      {example && event && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">
+            Isi pesan (contoh untuk {example.displayName})
+          </summary>
+          <pre className="mt-2 rounded-lg border bg-muted/40 p-3 font-sans break-words whitespace-pre-wrap">
+            {textFor(example)}
+          </pre>
+          <Link
+            to="/admin/pengaturan/pesan"
+            search={{ acara: eventId, jenis: kind === "undangan" ? undefined : kind }}
+            className={buttonVariants({ variant: "outline", size: "sm", className: "mt-2" })}
+          >
+            <Pencil aria-hidden />
+            Ubah isi pesan
+          </Link>
+        </details>
+      )}
 
       {!list.isPending && reachable.length === 0 ? (
         <p className="rounded-lg border p-4 text-sm text-muted-foreground">
           {opened.length > 0
             ? "Selesai. Semua tamu di daftar ini sudah dibuka."
-            : "Semua tamu acara ini sudah dikirimi undangan."}
+            : `Tidak ada tamu yang ${PENDING_TEXT[kind]} ${event?.name ?? ""}.`}
         </p>
       ) : (
         <ul className="flex max-h-[50dvh] flex-col overflow-y-auto rounded-lg border">
@@ -184,6 +287,7 @@ function QueueBody({ events, groups, settings, initialEventId }: Omit<Props, "op
                   <Button
                     size="sm"
                     variant={index === 0 ? "default" : "outline"}
+                    disabled={quota.blocked}
                     onClick={() => sendWhatsApp(guest)}
                   >
                     <MessageCircle aria-hidden />
@@ -235,6 +339,7 @@ function QueueBody({ events, groups, settings, initialEventId }: Omit<Props, "op
                   <Button
                     size="sm"
                     variant="outline"
+                    disabled={quota.blocked && !!guest.phone}
                     onClick={() => (guest.phone ? sendWhatsApp(guest) : sendInstagram(guest))}
                   >
                     Kirim lagi

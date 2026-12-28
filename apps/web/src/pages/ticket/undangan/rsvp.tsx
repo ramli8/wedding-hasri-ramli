@@ -5,6 +5,7 @@ import {
   RSVP_LABEL,
   RSVP_STATUSES,
   type RsvpStatus,
+  rsvpLastDay,
   type TicketEvent,
   type TicketResponse,
 } from "@wedding/shared";
@@ -13,13 +14,14 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../../lib/api.js";
 import { publicApi } from "../../../lib/public-api.js";
-import { Judul, useUndangan } from "./data.js";
-import { Lbl, Qr, useCode } from "./kit.js";
+import { useUndangan } from "./data.js";
+import { Kepala, Lbl, Qr, useCode } from "./kit.js";
+import { WARNA } from "./warna.js";
 
 /**
  * RSVP opsi 1 (tiga pilihan + tiket) tersambung ke server. Tanpa tombol kirim: pilihan langsung
  * tersimpan. Tiket QR selalu tampil beserta cara menyimpannya (unduh gambar atau tangkapan layar).
- * Jawaban bisa diubah sampai hari acara; besoknya pilihan diganti jawaban terakhir (baca saja).
+ * Jawaban bisa diubah sampai sehari sebelum acara; setelah itu yang tampil jawaban terakhir (baca saja).
  */
 
 const NOTE: Record<RsvpStatus, string> = {
@@ -36,14 +38,20 @@ export const ticketQuery = (code: string) => ({
   staleTime: 60_000,
 });
 
-function Head() {
+/** Hari terakhir RSVP. Spasi tak terputus: tanggal tidak terbelah dua baris di HP. */
+const tenggat = (startsAt: string | null) =>
+  formatEventDate(rsvpLastDay(startsAt)).replaceAll(" ", "\u00a0");
+
+function Head({ batas }: { batas?: string }) {
   const { texts } = useUndangan();
   return (
-    <header className="u-rv-head">
-      <h2 className="u-h2">
-        <Judul text={texts.rsvpJudul} />
-      </h2>
-    </header>
+    <Kepala judul={texts.rsvpJudul} kiri>
+      {batas && (
+        <p className="u-p">
+          Mohon dijawab paling{"\u00a0"}lambat {batas}.
+        </p>
+      )}
+    </Kepala>
   );
 }
 
@@ -54,14 +62,11 @@ export function Rsvp() {
   const event = t?.events.find((e) => e.hasRsvp);
 
   if (q.isError) {
-    const missing = q.error instanceof ApiError && q.error.status === 404;
     return (
       <div className="u-rv1 u-sec u-wrap">
         <Head />
         <p className="u-p u-rv-closed" role="alert">
-          {missing
-            ? "Kode undangan ini tidak dikenali. Periksa lagi tautan yang Anda terima."
-            : q.error.message}
+          {q.error.message}
         </p>
       </div>
     );
@@ -69,7 +74,7 @@ export function Rsvp() {
 
   return (
     <div className="u-rv1 u-sec u-wrap">
-      <Head />
+      <Head batas={event && !isRsvpClosed(event.startsAt) ? tenggat(event.startsAt) : undefined} />
       <div className="u-rv1-grid">
         {t && event ? (
           // `key`: jawaban tersimpan dari server menjadi nilai awal pilihan.
@@ -128,14 +133,13 @@ function Answer({
   }, [v, pax, savedPax, mutate]);
 
   const orang = (x: Saved) => (rombongan && x.status === "hadir" ? `, ${x.pax} orang` : "");
-  // Spasi tak terputus: tanggal tidak terbelah dua baris di HP.
-  const deadline = formatEventDate(event.startsAt).replaceAll(" ", "\u00a0");
+  const deadline = tenggat(event.startsAt);
 
   if (isRsvpClosed(event.startsAt)) {
     return (
       <div className="u-rv1-form">
         {saved && (
-          <p className="u-rv1-final">
+          <p className="u-kartu u-rv1-final">
             <Lbl>Jawaban Anda</Lbl>
             <span>
               {RSVP_LABEL[saved.status]}
@@ -150,7 +154,6 @@ function Answer({
 
   return (
     <div className="u-rv1-form">
-      {deadline && <p className="u-p">Mohon dijawab paling lambat {deadline}.</p>}
       <div className="u-rv1-opts" role="radiogroup" aria-label={`Kehadiran di ${event.name}`}>
         {RSVP_STATUSES.map((s) => (
           // biome-ignore lint/a11y/useSemanticElements: tombol besar bergaya kartu, perilaku radio
@@ -158,7 +161,7 @@ function Answer({
             key={s}
             type="button"
             role="radio"
-            className={`u-rv1-opt ${v === s ? "on" : ""}`}
+            className={`u-kartu u-rv1-opt ${v === s ? "on" : ""}`}
             aria-checked={v === s}
             disabled={save.isPending && v !== s}
             onClick={() => pick(s)}
@@ -172,7 +175,7 @@ function Answer({
       {rombongan && v === "hadir" && (
         <div className="u-rv-pax">
           <Lbl>Jumlah orang</Lbl>
-          <div className="u-rv-step">
+          <div className="u-kartu u-rv-step">
             <button
               type="button"
               aria-label="Kurangi"
@@ -210,17 +213,17 @@ function Answer({
           <>
             <Check aria-hidden /> Tersimpan: {RSVP_LABEL[saved.status]}
             {orang(saved)}. {NOTE[saved.status]}
-            {deadline && " Bisa diubah sampai hari acara."}
+            {deadline && ` Bisa diubah sampai ${deadline}.`}
           </>
         ) : (
-          `Pilih salah satu, jawaban langsung tersimpan dan bisa diubah ${deadline ? "sampai hari acara" : "kapan saja"}.`
+          "Pilih salah satu. Jawaban langsung tersimpan dan bisa diubah."
         )}
       </p>
     </div>
   );
 }
 
-/** Gambar tiket untuk diunduh: krem, tanggal acara, nama mempelai, nama tamu, QR besar, kode. */
+/** Gambar tiket untuk diunduh: kartu putih di latar cokelat, tanggal acara, nama mempelai, nama tamu, QR besar, kode. */
 async function ticketImage(code: string, guest: string, names: string, date: string) {
   const W = 1080;
   const H = 1440;
@@ -230,19 +233,19 @@ async function ticketImage(code: string, guest: string, names: string, date: str
   const g = c.getContext("2d");
   if (!g) throw new Error("Peramban tidak bisa membuat gambar");
   await document.fonts?.ready;
-  const serif = '"EB Garamond Variable", "Times New Roman", serif';
+  const serif = '"Marcellus", "Times New Roman", serif';
   const sans = '"Albert Sans Variable", system-ui, sans-serif';
-  g.fillStyle = "#f3ede3";
+  g.fillStyle = WARNA.bg;
   g.fillRect(0, 0, W, H);
-  g.fillStyle = "#faf6ef";
+  g.fillStyle = WARNA.paper;
   g.beginPath();
   g.roundRect(90, 90, W - 180, H - 180, 48);
   g.fill();
   g.textAlign = "center";
-  g.fillStyle = "#6a5d4f";
+  g.fillStyle = WARNA.mute;
   g.font = `500 30px ${sans}`;
-  g.fillText(["E-TIKET", date.toUpperCase()].filter(Boolean).join(" · "), W / 2, 200);
-  g.fillStyle = "#2b2520";
+  g.fillText(["E-tiket", date].filter(Boolean).join(" · "), W / 2, 200);
+  g.fillStyle = WARNA.ink;
   g.font = `400 84px ${serif}`;
   g.fillText(names, W / 2, 310);
   const qr = new Image();
@@ -250,15 +253,15 @@ async function ticketImage(code: string, guest: string, names: string, date: str
     width: 640,
     margin: 2,
     errorCorrectionLevel: "M",
-    color: { dark: "#2b2520", light: "#ffffff" },
+    color: { dark: WARNA.ink, light: WARNA.paper },
   });
   await qr.decode();
   g.drawImage(qr, (W - 640) / 2, 390, 640, 640);
   g.font = `400 56px ${serif}`;
   g.fillText(guest, W / 2, 1120, W - 240);
-  g.fillStyle = "#6a5d4f";
+  g.fillStyle = WARNA.mute;
   g.font = `500 34px ${sans}`;
-  g.fillText(`KODE ${code}`, W / 2, 1190);
+  g.fillText(`Kode ${code}`, W / 2, 1190);
   g.font = `400 30px ${sans}`;
   g.fillText("Tunjukkan di pintu masuk", W / 2, 1260);
   return c.toDataURL("image/png");
@@ -290,16 +293,16 @@ function Ticket({ ticket }: { ticket: TicketResponse | undefined }) {
     }
   };
   return (
-    <div className="u-rv-ticket">
+    <div className="u-kartu u-rv-ticket">
       <div className="u-rv-tt">
         <Lbl>E-tiket</Lbl>
-        <Lbl>{guest?.code ?? code}</Lbl>
+        <b className="u-rv-kode">{guest?.code ?? code}</b>
       </div>
       <div className="u-rv-qr">
         <Qr code={guest?.code ?? code} />
       </div>
       <b className="u-rv-guest">{guest?.displayName ?? " "}</b>
-      <Lbl>Tunjukkan di pintu masuk</Lbl>
+      <span className="u-rv-pintu">Tunjukkan di pintu masuk</span>
       <div className="u-rv-save">
         <p>Simpan tiket ini: unduh gambarnya atau tangkap layar (screenshot) bagian ini.</p>
         <button type="button" className="u-btn" onClick={download} disabled={!guest || busy}>

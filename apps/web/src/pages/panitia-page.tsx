@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   KeyRound,
+  ListPlus,
   MessageCircle,
   Plus,
   SquarePen,
@@ -27,18 +28,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "../lib/admin-api.js";
-import { formatPhone } from "../lib/format.js";
+import { formatDue, formatPhone } from "../lib/format.js";
 import { coupleNames } from "../lib/message.js";
 import { panitiaQuery, settingsQuery, useRefresh } from "../lib/queries.js";
+import { SuggestionsDialog, useSuggestedTasks } from "./panitia-suggestions.js";
 
 const WIB_OFFSET_MS = 7 * 3600_000;
 const todayWib = () => new Date(Date.now() + WIB_OFFSET_MS).toISOString().slice(0, 10);
-const dateFmt = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-const formatDue = (date: string) => dateFmt.format(new Date(`${date}T00:00:00Z`));
 
 type TaskEditing = { kind: "new" } | { kind: "edit"; task: PanitiaTask };
 type MemberEditing = { kind: "new" } | { kind: "edit"; member: PanitiaMember };
@@ -59,6 +55,8 @@ export function PanitiaPage() {
   const [deletingTask, setDeletingTask] = useState<PanitiaTask | null>(null);
   const [deletingMember, setDeletingMember] = useState<PanitiaMember | null>(null);
   const today = todayWib();
+  const suggestions = useSuggestedTasks(tasks);
+  const [suggesting, setSuggesting] = useState(false);
 
   const done = useMutation({
     mutationFn: (v: { id: string; done: boolean }) => adminApi.panitia.setDone(v.id, v.done),
@@ -203,6 +201,12 @@ export function PanitiaPage() {
         }
         actions={
           <>
+            {query.isSuccess && suggestions.length > 0 && (
+              <Button variant="outline" onClick={() => setSuggesting(true)}>
+                <ListPlus aria-hidden />
+                Daftar siap pakai
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setMemberEditing({ kind: "new" })}>
               <UserPlus aria-hidden />
               Tambah anggota
@@ -307,7 +311,7 @@ export function PanitiaPage() {
         emptyText={
           query.isPending
             ? "Memuat…"
-            : "Belum ada tugas. Tambahkan anggota panitia, lalu klik “Tambah tugas”."
+            : "Belum ada tugas. Mulai dari “Daftar siap pakai” atau “Tambah tugas”."
         }
         filters={[
           {
@@ -321,6 +325,11 @@ export function PanitiaPage() {
         ]}
       />
 
+      <SuggestionsDialog
+        open={suggesting}
+        onClose={() => setSuggesting(false)}
+        suggestions={suggestions}
+      />
       <Dialog
         open={taskEditing !== null}
         onClose={() => setTaskEditing(null)}

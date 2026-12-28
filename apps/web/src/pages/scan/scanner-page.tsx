@@ -24,6 +24,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import { SiteLogo } from "@/components/site-logo";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -150,9 +151,7 @@ function Scanner() {
       {/* Bilah atas sepola Header admin: identitas acara di kiri, status dan aksi di kanan. */}
       <header className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-2 px-4 sm:gap-3">
-          <div className="flex aspect-square size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-            H&amp;R
-          </div>
+          <SiteLogo className="size-9 rounded-lg text-xs" />
           <div className="grid min-w-0 flex-1 text-sm leading-tight">
             <span className="truncate font-semibold">{event?.name ?? "Memuat acara…"}</span>
             <span className="truncate text-xs text-muted-foreground">

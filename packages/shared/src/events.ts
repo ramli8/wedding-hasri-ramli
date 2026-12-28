@@ -39,6 +39,8 @@ export const DEFAULT_MESSAGE_TEMPLATE = [
   "",
   "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.",
   "",
+  "Mohon balas pesan ini bila undangannya sudah diterima.",
+  "",
   "Wassalamu'alaikum Warahmatullahi Wabarakatuh",
   "",
   "Kami yang berbahagia,",
@@ -53,6 +55,40 @@ export const DEFAULT_REMINDER_TEMPLATE = [
   "Mohon isi konfirmasi lewat undangan Anda: {link}",
   "",
   "Terima kasih.",
+].join("\n");
+
+/**
+ * Bawaan kabar tanggal, dikirim sebelum undangan. Tanpa tautan, dan meminta balasan: nomor yang
+ * pernah dibalas tamunya lebih aman dari penanda spam WhatsApp.
+ */
+export const DEFAULT_DATE_TEMPLATE = [
+  "Assalamu'alaikum *{panggilan}*,",
+  "",
+  "Insyaallah kami, *{mempelai}*, akan mengadakan *{acara}* pernikahan pada:",
+  "",
+  "🗓 {tanggal}",
+  "📍 {tempat}",
+  "",
+  "Mohon simpan tanggalnya. Undangan resmi menyusul dari kami berupa tautan, bukan berkas aplikasi (APK).",
+  "",
+  "Mohon balas pesan ini supaya kami tahu pesannya sudah sampai. Terima kasih.",
+].join("\n");
+
+/** Bawaan pesan jelang acara untuk tamu yang akan hadir. */
+export const DEFAULT_UPCOMING_TEMPLATE = [
+  "Assalamu'alaikum *{panggilan}*,",
+  "",
+  "Tinggal beberapa hari lagi. Kami menantikan kehadiran Bapak/Ibu/Saudara/i di *{acara}* pernikahan kami:",
+  "",
+  "🗓 {tanggal}",
+  "🕙 {jam_sesi}",
+  "📍 {tempat}",
+  "",
+  "Peta lokasi dan tiket QR untuk masuk:",
+  "{link}",
+  "",
+  "Sampai jumpa,",
+  "*{mempelai}*",
 ].join("\n");
 
 export const eventInputSchema = z
@@ -104,6 +140,10 @@ export const eventSchema = z.object({
   messageTemplate: z.string(),
   /** Pesan pengingat RSVP; "" = memakai DEFAULT_REMINDER_TEMPLATE. */
   reminderTemplate: z.string(),
+  /** Pesan kabar tanggal; "" = memakai DEFAULT_DATE_TEMPLATE. */
+  dateTemplate: z.string(),
+  /** Pesan jelang acara; "" = memakai DEFAULT_UPCOMING_TEMPLATE. */
+  upcomingTemplate: z.string(),
   /** Jumlah tamu (belum dihapus) yang diundang ke acara ini. */
   invitedCount: z.number(),
 });
@@ -123,3 +163,10 @@ export const eventReminderSchema = z.object({
   reminderTemplate: z.string().trim().max(4000, "Pesan maksimal 4.000 karakter"),
 });
 export type EventReminderInput = z.input<typeof eventReminderSchema>;
+
+/** Mengubah pesan kabar tanggal atau jelang acara. Kosong atau sama dengan bawaan = bawaan. */
+export const eventTemplateSchema = z.object({
+  kind: z.enum(["tanggal", "jelang"]),
+  body: z.string().trim().max(4000, "Pesan maksimal 4.000 karakter"),
+});
+export type EventTemplateInput = z.input<typeof eventTemplateSchema>;

@@ -5,9 +5,10 @@ import {
   drawFrame,
   FRAME_SPECS,
   frameText,
-  loadFrameFonts,
+  loadFrameAssets,
   PHOTO_SIZE,
 } from "../../lib/booth/frames.js";
+import { WARNA } from "../ticket/undangan/warna.js";
 
 /** Contoh id foto untuk QR pratinjau; QR asli berbeda di setiap foto. */
 export const SAMPLE_PHOTO_ID = "0190f4c2-6b1e-7a3c-9d2e-1f2a3b4c5d6e";
@@ -16,7 +17,7 @@ const SAMPLE_PHOTO_LINK = `https://hasriramli.com/foto/${SAMPLE_PHOTO_ID}`;
 const THUMB = { width: PHOTO_SIZE.width / 3, height: PHOTO_SIZE.height / 3 };
 
 /**
- * Pratinjau bingkai: jendela foto diisi abu-abu bertuliskan "Foto tamu". Dipakai di layar booth
+ * Pratinjau bingkai: jendela foto diisi warna polos bertuliskan "Foto tamu". Dipakai di layar booth
  * (pilihan bingkai) dan di admin.
  */
 export function FrameThumb({
@@ -33,7 +34,7 @@ export function FrameThumb({
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let cancelled = false;
-    void loadFrameFonts().then(() => {
+    void loadFrameAssets().then(() => {
       const thumb = ref.current?.getContext("2d");
       const full = document.createElement("canvas");
       full.width = PHOTO_SIZE.width;
@@ -41,14 +42,14 @@ export function FrameThumb({
       const ctx = full.getContext("2d");
       if (cancelled || !thumb || !ctx) return;
       const { x, y, w, h } = FRAME_SPECS[frame].window;
-      ctx.fillStyle = "#d9c7ae";
+      ctx.fillStyle = WARNA.diBg.mute;
       ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "#6a5d4f";
-      ctx.font = '400 56px "EB Garamond Variable", serif';
+      ctx.fillStyle = WARNA.mute;
+      ctx.font = '400 52px "Albert Sans Variable", system-ui, sans-serif';
       ctx.textAlign = "center";
       ctx.fillText("Foto tamu", x + w / 2, y + h / 2);
       // Bingkai digambar di canvas lain lalu ditumpuk, agar jendela transparannya tidak menghapus
-      // kotak abu-abu di bawahnya.
+      // kotak polos di bawahnya.
       const overlay = document.createElement("canvas");
       overlay.width = PHOTO_SIZE.width;
       overlay.height = PHOTO_SIZE.height;
@@ -69,7 +70,7 @@ export function FrameThumb({
       ref={ref}
       width={THUMB.width}
       height={THUMB.height}
-      className={cn("aspect-[3/2] w-full rounded-md border bg-[#f3ede3]", className)}
+      className={cn("aspect-[3/2] w-full rounded-md border bg-[#512f22]", className)}
       role="img"
       aria-label={`Pratinjau bingkai ${BOOTH_FRAME_LABELS[frame]}`}
     />

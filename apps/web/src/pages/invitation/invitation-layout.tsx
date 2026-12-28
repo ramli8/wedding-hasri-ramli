@@ -34,7 +34,7 @@ const SECTIONS: Record<string, { title: string; shown: string; note?: string }> 
   teks: {
     title: "Teks",
     shown: "Seluruh halaman",
-    note: "Kosong = teks bawaan. *kata* di judul dicetak miring.",
+    note: "Kosong = teks bawaan.",
   },
   ucapan: {
     title: "Ucapan",

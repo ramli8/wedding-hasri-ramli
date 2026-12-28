@@ -300,6 +300,7 @@ function ExtrasForm({ extras }: { extras: Extras }) {
   const [storyInstagram, setStoryInstagram] = useState(extras.storyInstagram ?? "");
   const [giftAddressName, setGiftAddressName] = useState(extras.giftAddressName ?? "");
   const [giftAddress, setGiftAddress] = useState(extras.giftAddress ?? "");
+  const [opening, setOpening] = useState<MediaRef | null>(extras.openingPhoto);
   const [closing, setClosing] = useState<MediaRef | null>(extras.closingPhoto);
   const [igPhoto, setIgPhoto] = useState<MediaRef | null>(extras.storyIgPhoto);
 
@@ -309,6 +310,7 @@ function ExtrasForm({ extras }: { extras: Extras }) {
         storyInstagram,
         giftAddressName,
         giftAddress,
+        openingPhotoMediaId: opening?.id ?? null,
         closingPhotoMediaId: closing?.id ?? null,
         storyIgPhotoMediaId: igPhoto?.id ?? null,
       }),
@@ -326,6 +328,7 @@ function ExtrasForm({ extras }: { extras: Extras }) {
         <CardTitle>Lainnya</CardTitle>
       </CardHeader>
       <form onSubmit={onSubmit} className="flex flex-col gap-4 px-6">
+        <ImageField label="Foto pembuka" value={opening} onChange={setOpening} />
         <ImageField label="Foto penutup" value={closing} onChange={setClosing} />
         <ImageField label="Foto profil Instagram" value={igPhoto} onChange={setIgPhoto} />
         <Field label="Instagram kisah lengkap">

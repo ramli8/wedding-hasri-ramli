@@ -4,6 +4,7 @@ import {
   guestbookHideRequestSchema,
   guestbookReplyRequestSchema,
   markRemindedRequestSchema,
+  portionConfigSchema,
   rsvpListQuerySchema,
 } from "@wedding/shared";
 import { Hono } from "hono";
@@ -18,6 +19,7 @@ import {
   markReminded,
   recordRsvp,
   replyGuestbook,
+  savePortionConfig,
 } from "../services/engage.js";
 import { withUndo } from "../services/undo.js";
 
@@ -31,13 +33,16 @@ export function rsvpAdminRoutes({ db }: AppDeps) {
     .put("/", validate("json", adminRsvpRequestSchema), async (c) => {
       return c.json({ rsvp: await recordRsvp(db, c.req.valid("json")) });
     })
+    .put("/portions", validate("json", portionConfigSchema), async (c) => {
+      return c.json({ portions: await savePortionConfig(db, c.req.valid("json")) });
+    })
     .post(
       "/:id/reminded",
       validate("param", idParam),
       validate("json", markRemindedRequestSchema),
       async (c) => {
         const { eventId, reminded } = c.req.valid("json");
-        await markReminded(db, c.req.valid("param").id, eventId, reminded);
+        await markReminded(db, c.get("admin").id, c.req.valid("param").id, eventId, reminded);
         return c.json({ ok: true });
       },
     );

@@ -31,6 +31,7 @@ import { guestEvents, guestGroups, guests, invitationOpens } from "../db/schema.
 import { generateCode } from "../domain/guest-code.js";
 import { AppError } from "../http/errors.js";
 import { type Executor, lockGuestRev } from "./checkin-log.js";
+import { logMessage, queued } from "./guest-messages.js";
 import { unopened } from "./invitation-opens.js";
 
 type GuestRow = typeof guests.$inferSelect;
@@ -90,6 +91,7 @@ export async function listGuests(db: Db, params: GuestListParams): Promise<Guest
         )
       : undefined,
     params.unopened ? unopened(params.unopened) : undefined,
+    params.queue && params.eventId ? queued(params.eventId, params.queue) : undefined,
     params.onlyInstagram ? and(isNull(guests.phone), isNotNull(guests.instagram)) : undefined,
     params.rombongan ? eq(guests.isRombongan, true) : undefined,
     params.noContact ? and(isNull(guests.phone), isNull(guests.instagram)) : undefined,
@@ -281,15 +283,30 @@ export async function restoreGuest(db: Db, id: string): Promise<Guest> {
   return getGuest(db, id);
 }
 
-export async function markSent(db: Db, id: string, req: Required<MarkSentRequest>): Promise<Guest> {
-  const updated = await db
-    .update(guestEvents)
-    .set(req.sent ? { sentAt: new Date(), sentVia: req.via } : { sentAt: null, sentVia: null })
-    .where(and(eq(guestEvents.guestId, id), eq(guestEvents.eventId, req.eventId)))
-    .returning({ guestId: guestEvents.guestId });
-  if (updated.length === 0) {
-    throw new AppError(400, "VALIDATION_ERROR", "Tamu tidak diundang ke acara ini");
-  }
+/** Menandai (atau membatalkan) satu jenis pesan terkirim ke tamu untuk satu acara. */
+export async function markSent(
+  db: Db,
+  adminId: string,
+  id: string,
+  req: Required<MarkSentRequest>,
+): Promise<Guest> {
+  const { eventId, kind, sent, via } = req;
+  await db.transaction(async (tx) => {
+    const invitation = and(eq(guestEvents.guestId, id), eq(guestEvents.eventId, eventId));
+    const columns = { guestId: guestEvents.guestId };
+    const found =
+      kind === "undangan"
+        ? await tx
+            .update(guestEvents)
+            .set(sent ? { sentAt: new Date(), sentVia: via } : { sentAt: null, sentVia: null })
+            .where(invitation)
+            .returning(columns)
+        : await tx.select(columns).from(guestEvents).where(invitation);
+    if (found.length === 0) {
+      throw new AppError(400, "VALIDATION_ERROR", "Tamu tidak diundang ke acara ini");
+    }
+    await logMessage(tx, { guestId: id, eventId, kind, adminId, sent, via });
+  });
   return getGuest(db, id);
 }
 

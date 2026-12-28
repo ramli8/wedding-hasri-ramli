@@ -26,7 +26,7 @@ describe("kalender", () => {
     expect(baris).toContain("DTSTART:20270521T040000Z");
     expect(baris).toContain("DTEND:20270521T070000Z");
     expect(baris).toContain("DTSTAMP:20261202T000000Z");
-    expect(baris).toContain("LOCATION:Gedung Graha Bunga\\, Jl. Mawar No. 12; Jakarta");
+    expect(baris).toContain("LOCATION:Gedung Graha Bunga\\, Jl. Mawar No. 12\\; Jakarta");
     expect(baris).toContain("DESCRIPTION:Baris satu\\nbaris dua");
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
   });

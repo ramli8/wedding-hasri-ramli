@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Navigate, useParams } from "@tanstack/react-router";
 import type { SectionKey } from "@wedding/shared";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { ApiError } from "../../lib/api.js";
 import { publicApi } from "../../lib/public-api.js";
 import { Sampul } from "./kanvas/sampul.js";
 import {
@@ -28,13 +29,14 @@ import { CodeCtx, useReveal } from "./undangan/kit.js";
 import { Musik, mulaiMusik } from "./undangan/musik.js";
 import { Rsvp, ticketQuery } from "./undangan/rsvp.js";
 import { Ucapan } from "./undangan/ucapan.js";
+import { useWarnaBilah } from "./undangan/warna-bilah.js";
 import "./undangan/undangan.css";
 
 /**
  * Halaman undangan final, satu opsi katalog per bagian (dipilih Ramli, 1 Des 2026), di belakang
- * sampul. Dua pintu: `/u/KODE/undangan` untuk tamu (sapaan nama, RSVP, tiket QR, pesan suara) dan
+ * sampul. Dua pintu: `/u/KODE` untuk tamu (sapaan nama, RSVP, tiket QR, pesan suara) dan
  * `/` untuk pengunjung umum tanpa undangan (tanpa RSVP dan tiket, tetapi tetap bisa menulis ucapan
- * dengan nama sendiri; Tanda kasih juga disembunyikan). Isi dari database lewat
+ * dengan nama sendiri; Tanda kasih juga disembunyikan). Kode yang salah dialihkan ke `/`. Isi dari database lewat
  * `GET /public/invitation` (diisi di menu admin Undangan); bagian yang kosong atau disembunyikan
  * admin tidak tampil. Mulai hari acara tamu bisa mengirim foto, dan besoknya setelah acara terakhir
  * RSVP dan tiket berganti menjadi ucapan terima kasih. Rekening, wishlist, dan alamat kado diambil terpisah dengan kode tamu.
@@ -45,6 +47,7 @@ import "./undangan/undangan.css";
  */
 export function InvitationPage({ mempelai = false }: { mempelai?: boolean }) {
   const inv = useQuery(invitationQuery);
+  useWarnaBilah();
   if (inv.isError) {
     return (
       <main className="und u-fail">
@@ -94,6 +97,13 @@ function Isi({ mempelai }: { mempelai: boolean }) {
       el.style.overflow = "";
     };
   }, [gate]);
+
+  // Kode salah (atau tamunya sudah dihapus): lanjut sebagai pengunjung umum yang mengisi nama
+  // sendiri. Gangguan jaringan dan server tidak ikut dialihkan supaya tamu asli tidak kehilangan
+  // RSVP dan tiketnya.
+  if (ticket.error instanceof ApiError && [400, 404].includes(ticket.error.status)) {
+    return <Navigate to="/" replace />;
+  }
 
   // Tamu berkode disapa namanya; pengunjung umum tanpa baris "Kepada Yth.".
   const guest = upper ? (ticket.data?.guest.displayName ?? "Tamu undangan") : null;

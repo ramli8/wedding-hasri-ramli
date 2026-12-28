@@ -90,7 +90,7 @@ export function GuestsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   // Parameter URL (divalidasi di router.tsx): ?acara=<id> (dari kartu Acara), ?kelompok=<id>
-  // (dari halaman Kelompok), ?kirim=antre (dari Beranda: buka antrean kirim undangan),
+  // (dari halaman Kelompok), ?kirim=antre|tanggal|jelang (dari Beranda: buka Kirim beruntun),
   // ?saring=<pilihan Lainnya> (dari Beranda: undangan yang belum dibuka).
   const { acara, kelompok, kirim, saring } = useSearch({ from: "/app/admin/tamu" });
   const urlGroup = kelompok ?? "";
@@ -99,9 +99,9 @@ export function GuestsPage() {
   // Tautan dari kartu Acara/Kelompok mengganti parameter URL tanpa memuat ulang halaman.
   useEffect(() => setEventId(acara ?? ""), [acara]);
   useEffect(() => setGroupId(urlGroup), [urlGroup]);
-  const [queueOpen, setQueueOpen] = useState(kirim === "antre");
+  const [queueOpen, setQueueOpen] = useState(kirim !== undefined);
   useEffect(() => {
-    if (kirim === "antre") setQueueOpen(true);
+    if (kirim) setQueueOpen(true);
   }, [kirim]);
   const closeQueue = () => {
     setQueueOpen(false);
@@ -576,6 +576,7 @@ export function GuestsPage() {
         groups={groups.data ?? []}
         settings={settings.data}
         initialEventId={eventId || undefined}
+        initialKind={kirim === "antre" ? "undangan" : kirim}
       />
     </>
   );

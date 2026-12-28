@@ -1,0 +1,2 @@
+ALTER TABLE "invitation_cover" ADD COLUMN "opening_photo_media_id" uuid;--> statement-breakpoint
+ALTER TABLE "invitation_cover" ADD CONSTRAINT "invitation_cover_opening_photo_media_id_media_id_fk" FOREIGN KEY ("opening_photo_media_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;

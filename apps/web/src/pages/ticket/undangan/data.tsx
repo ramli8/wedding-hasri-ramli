@@ -18,7 +18,7 @@ import {
   mainEvent,
   resolveInvitationTexts,
 } from "@wedding/shared";
-import { createContext, Fragment, type ReactNode, useContext } from "react";
+import { createContext, useContext } from "react";
 import { publicApi } from "../../../lib/public-api.js";
 
 /**
@@ -64,6 +64,8 @@ export type Undangan = {
   hasCouple: boolean;
   greeting: string | null;
   cover: MediaRef | null;
+  /** Foto pembuka pilihan admin; bila kosong foto galeri pertama (bukan foto sampul lagi), atau foto sampul. */
+  opening: MediaRef | null;
   /** Foto penutup pilihan admin; bila kosong foto galeri terakhir, atau foto sampul. */
   closing: MediaRef | null;
   story: StoryItem[];
@@ -115,6 +117,7 @@ export function toUndangan(r: InvitationResponse): Undangan {
     hasCouple: !!(r.couple.bride || r.couple.groom),
     greeting: r.cover.greeting,
     cover: r.cover.photo,
+    opening: r.openingPhoto ?? r.gallery[0]?.photo ?? r.cover.photo,
     closing: r.closingPhoto ?? r.gallery[r.gallery.length - 1]?.photo ?? r.cover.photo,
     story: r.story,
     storyInstagram: r.storyInstagram,
@@ -172,12 +175,4 @@ export function dotDate(iso: string) {
   const w = wib(iso);
   const [dd, mm] = [w.day, w.month].map((n) => String(n).padStart(2, "0"));
   return `${dd}.${mm}.${w.year}`;
-}
-
-/** Judul dengan kata miring: "Cerita *kami*" menjadi Cerita <em>kami</em>. */
-export function Judul({ text }: { text: string }): ReactNode {
-  return text.split(/\*([^*]+)\*/).map((part, i) =>
-    // biome-ignore lint/suspicious/noArrayIndexKey: potongan teks tetap urutannya
-    i % 2 ? <em key={i}>{part}</em> : <Fragment key={i}>{part}</Fragment>,
-  );
 }

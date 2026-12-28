@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import { SiteLogo } from "@/components/site-logo";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ThemeProvider } from "@/context/theme-provider";
@@ -30,7 +31,7 @@ import {
   FRAME_SPECS,
   formatPhotoNumber,
   frameText,
-  loadFrameFonts,
+  loadFrameAssets,
   PHOTO_SIZE,
 } from "../../lib/booth/frames.js";
 import { startBoothSync } from "../../lib/booth/uploader.js";
@@ -147,7 +148,7 @@ function Booth() {
   // Lapisan bingkai pratinjau digambar ulang saat bingkai berganti (setelah font siap).
   useEffect(() => {
     let cancelled = false;
-    void loadFrameFonts().then(() => {
+    void loadFrameAssets().then(() => {
       const canvas = overlayRef.current;
       const ctx = canvas?.getContext("2d");
       if (cancelled || !canvas || !ctx) return;
@@ -167,7 +168,7 @@ function Booth() {
       stream.getVideoTracks().some((track) => track.readyState === "live");
     // Tanpa gambar kamera jangan sampai menyimpan foto hitam; pemanggil kembali ke siaga.
     if (!video || video.videoWidth === 0 || !live) throw new Error("Kamera tidak mengirim gambar");
-    await loadFrameFonts();
+    await loadFrameAssets();
     const source = document.createElement("canvas");
     source.width = video.videoWidth;
     source.height = video.videoHeight;
@@ -371,9 +372,7 @@ function Booth() {
       {/* Bilah atas sepola scanner: identitas di kiri, status unggah dan tombol petugas di kanan. */}
       <header className="border-b bg-background/95">
         <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-3 px-6">
-          <div className="flex aspect-square size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-            H&amp;R
-          </div>
+          <SiteLogo className="size-9 rounded-lg text-xs" />
           <div className="grid min-w-0 flex-1 text-sm leading-tight">
             <span className="truncate font-semibold">Photobooth</span>
             <span className="truncate text-xs text-muted-foreground">

@@ -97,8 +97,8 @@ printer Epson L3110 untuk photobooth, beberapa foto JPG, dan satu lagu MP3.
   **Harusnya**: muncul "Terlalu banyak percobaan. Coba lagi nanti." (kunci 15 menit). Untuk lanjut
   segera, matikan dan nyalakan lagi terminal kedua (`Ctrl+C`, lalu `pnpm dev:api`).
 - [ ] **1.4** Masuk dengan sandi benar `RahasiaNikah2027`.
-  **Harusnya**: masuk ke **Beranda**. Menu di kiri terbagi menjadi Persiapan, Tamu, Undangan,
-  Hari-H, Keuangan, dan Lainnya.
+  **Harusnya**: masuk ke **Beranda**: hitung mundur, **Kerjakan berikutnya**, lalu tiga angka. Menu
+  di kiri terbagi menjadi Tamu & undangan, Persiapan, Hari-H, dan Lainnya.
 - [ ] **1.5** Klik **Panduan** di menu kiri.
   **Harusnya**: halaman panduan memakai aplikasi terbuka.
 
@@ -137,11 +137,11 @@ printer Epson L3110 untuk photobooth, beberapa foto JPG, dan satu lagu MP3.
   **Check-in QR mati** (sudah dipakai Resepsi; scanner hanya melayani satu acara). Kosongkan link
   petanya, lalu **Simpan**.
 - [ ] **3.6** Di kartu Resepsi klik **Pesan** (atau **Pengaturan → Pesan WhatsApp**).
-  **Harusnya**: halaman Pesan WhatsApp dengan tab **Undangan**, **Pengingat RSVP**, dan **Terima
-  kasih**, serta tombol pilihan acara. Isi pesan undangan sudah lengkap (salam, nama tamu tebal,
-  acara, 🗓 tanggal, 🕙 jam datang sesuai kelompok tamu, 📍 tempat, link, penutup, nama mempelai). Di
-  bawahnya pratinjau tab **WhatsApp** (kartu link + teks tebal) dan **Instagram** (tanda `*` tampil
-  apa adanya).
+  **Harusnya**: halaman Pesan WhatsApp dengan tab **Simpan tanggal**, **Undangan**, **Pengingat
+  RSVP**, **Jelang acara**, dan **Terima kasih**, serta tombol pilihan acara. Isi pesan undangan
+  sudah lengkap (salam, nama tamu tebal, acara, 🗓 tanggal, 🕙 jam datang sesuai kelompok tamu, 📍
+  tempat, link, penutup, nama mempelai). Di bawahnya pratinjau tab **WhatsApp** (kartu link + teks
+  tebal) dan **Instagram** (tanda `*` tampil apa adanya).
 - [ ] **3.7** Ubah satu kalimat, **Simpan**, pindah ke Akad Nikah lalu kembali ke Resepsi.
   **Harusnya**: perubahan tersimpan; Akad Nikah tetap memakai pesan bawaan. **Kembalikan ke contoh
   bawaan** mengembalikan isi semula.
@@ -205,10 +205,15 @@ printer Epson L3110 untuk photobooth, beberapa foto JPG, dan satu lagu MP3.
   **Harusnya**: WhatsApp Web/aplikasi terbuka dengan pesan berisi link `.../u/KODE-A`. Kembali ke
   admin: sakelar **Sudah terkirim** menyala sendiri, dan di daftar tamu A tertulis terkirim. Coba
   juga **Salin pesan**. Pada tamu B (Instagram) tombolnya **Salin & buka DM Instagram**.
-- [ ] **5.10** Klik **Kirim beruntun** di kanan atas, pilih acara **Resepsi**.
+- [ ] **5.10** Klik **Kirim beruntun** di kanan atas, pilih pesan **Undangan** dan acara **Resepsi**.
   **Harusnya**: daftar tamu yang belum dikirimi. **Buka WhatsApp** pada satu tamu menandainya
   terkirim dan memindahkannya ke **Baru dibuka di sesi ini**. Buka bagian itu: **Batalkan tanda**
-  mengembalikannya ke daftar.
+  mengembalikannya ke daftar. Angka **WhatsApp hari ini** naik satu tiap pesan dibuka dan turun
+  lagi saat tandanya dibatalkan.
+- [ ] **5.10a** Masih di Kirim beruntun, ganti pesan ke **Simpan tanggal**, lalu **Tamu dari** ke
+  salah satu mempelai.
+  **Harusnya**: hanya tamu pihak itu yang belum dikabari dan belum menerima undangan. **Isi pesan**
+  berisi tanggal tanpa tautan. Tutup lalu buka lagi: pilihan **Tamu dari** diingat.
 - [ ] **5.11** Centang tamu B dan D, klik **Pindah kelompok**, **Kelompok tujuan** `Keluarga`, lalu
   pindahkan.
   **Harusnya**: keduanya kini diundang Akad + Resepsi. Kembalikan: B ke `Teman Kuliah`, D ke
@@ -272,7 +277,8 @@ Menu **Isi undangan** punya beberapa halaman. Untuk foto, siapkan 3–5 foto dar
   **Harusnya**: tautan ditolak. Ganti dengan tautan `https://` sungguhan, simpan.
 - [ ] **6.8** **Susunan**: unggah **Foto sampul**, isi **Kalimat pembuka**, klik **Simpan sampul**.
   Di kartu **Siaran langsung** isi **Tautan siaran** `https://youtube.com/live/contoh`, klik
-  **Simpan siaran**. Di kartu **Lainnya** isi **Alamat pengiriman kado**, **Simpan**.
+  **Simpan siaran**. Di kartu **Lainnya** unggah **Foto pembuka**, isi **Alamat pengiriman kado**,
+  **Simpan**.
 - [ ] **6.9** **Susunan**, kartu **Musik latar**: klik **Pilih musik**, pilih file MP3 atau M4A
   (maksimal 20 MB).
   **Harusnya**: langsung tersimpan, nama lagunya tampil, dan bisa diputar di situ. Coba **Ganti
@@ -282,10 +288,9 @@ Menu **Isi undangan** punya beberapa halaman. Untuk foto, siapkan 3–5 foto dar
   buka `localhost:5173/` di tab baru.
   **Harusnya**: urutannya berubah sesuai, dan bagian yang disembunyikan tidak tampil. Kembalikan
   semuanya ke **Tampil**.
-- [ ] **6.11** **Teks**: ganti **Judul** cerita menjadi `Kisah *kita*`, klik **Simpan teks**, lalu
+- [ ] **6.11** **Teks**: ganti **Judul** cerita menjadi `Kisah kita`, klik **Simpan teks**, lalu
   muat ulang undangan.
-  **Harusnya**: judul berganti dan kata "kita" miring. Kosongkan isiannya dan simpan: kembali ke
-  judul bawaan.
+  **Harusnya**: judul berganti. Kosongkan isiannya dan simpan: kembali ke judul bawaan.
 
 ## Bagian 7. Undangan yang dilihat tamu
 
@@ -295,8 +300,8 @@ Buka lewat ALAMAT-HP supaya terasa seperti tamu sungguhan. Sebaiknya coba di **i
 **Android (Chrome)**.
 
 - [ ] **7.1** Buka `ALAMAT-HP/u/KODE-A`.
-  **Harusnya**: pindah ke `/u/KODE-A/undangan`, tampil sampul dengan nama mempelai, tanggal, dan
-  "Kepada Yth. Bpk. Budi Santoso". Halaman belum bisa digulir.
+  **Harusnya**: tampil sampul dengan nama mempelai, tanggal, dan "Kepada Yth. Bpk. Budi Santoso".
+  Halaman belum bisa digulir.
 - [ ] **7.2** **(alat)** Geser sampul ke atas (di laptop: gulir atau klik **Buka undangan**).
   **Harusnya**: sampul terangkat mengikuti jari, musik mulai terdengar, dan ada tombol bulat kecil
   bergambar pengeras suara di kanan bawah. Di laptop, bila sampul dibuka dengan roda tetikus, musik
@@ -310,12 +315,13 @@ Buka lewat ALAMAT-HP supaya terasa seperti tamu sungguhan. Sebaiknya coba di **i
   ada bagian "Foto dari Anda" karena belum hari acara.
 - [ ] **7.5** Ketuk satu foto galeri.
   **Harusnya**: foto terbuka layar penuh, berpindah foto dengan digeser (di laptop juga
-  dengan tombol panah), dan ditutup dengan tombol silang.
+  dengan tombol panah), dan ditutup dengan tombol **Tutup**.
 - [ ] **7.6** **(alat)** Di Waktu dan tempat, ketuk tanggal yang dilingkari.
   **Harusnya**: Android membuka Google Calendar, iPhone menawarkan menyimpan ke Kalender, dengan
   nama acara, tempat, dan jam datang kelompok tamu itu. Bila ada acara yang jamnya bebas, tersimpan
-  sebagai acara sehari penuh. Jam di bawah kalender juga mengikuti kelompok (mis. "11.00 WIB –
-  sampai selesai" atau "Bebas, datang kapan saja"), tidak pernah "00.00". Ketuk nama tempat: Google Maps terbuka.
+  sebagai acara sehari penuh. Jam di rincian acara juga mengikuti kelompok (mis. "11.00 WIB –
+  sampai selesai" atau "Bebas, datang kapan saja"), tidak pernah "00.00". Ketuk **Lihat peta**:
+  Google Maps terbuka.
 - [ ] **7.7** Ketuk **Hadir**.
   **Harusnya**: tertulis "Tersimpan: Hadir" tanpa tombol kirim. Muat ulang halaman: pilihannya tetap.
   Buka `/u/KODE-C`, ketuk **Hadir**: muncul **Jumlah orang**; ubah ke 4, tunggu sebentar: "Tersimpan:
@@ -336,8 +342,8 @@ Buka lewat ALAMAT-HP supaya terasa seperti tamu sungguhan. Sebaiknya coba di **i
 - [ ] **7.12** Buka `ALAMAT-HP/` (tanpa kode), isi nama Anda di sampul, lalu buka.
   **Harusnya**: undangan umum tanpa konfirmasi kehadiran, tiket, tanda kasih, dan pesan suara, tetapi
   tetap bisa menulis ucapan dengan nama sendiri.
-- [ ] **7.13** Buka `ALAMAT-HP/u/ZZZZZZ/undangan` (kode salah).
-  **Harusnya**: undangan terbuka, tetapi di konfirmasi kehadiran tertulis kode tidak dikenali.
+- [ ] **7.13** Buka `ALAMAT-HP/u/ZZZZZZ` (kode salah).
+  **Harusnya**: dialihkan ke `ALAMAT-HP/`, undangan umum yang meminta nama di sampulnya.
 - [ ] **7.14** Di admin menu **Ucapan → Tulisan** klik **Balas di undangan**.
   **Harusnya**: undangan terbuka tanpa sampul dengan tulisan "Mode mempelai · Kembali ke admin".
   **Balas** pada ucapan Budi tampil sebagai balasan mempelai; **Sembunyikan** menghilangkan ucapan
@@ -362,15 +368,19 @@ Buka lewat ALAMAT-HP supaya terasa seperti tamu sungguhan. Sebaiknya coba di **i
   kalimat yang tadi diubah; **Ubah isi pesan di Pengaturan** membuka tab Pengingat RSVP. Klik **Buka
   WhatsApp** pada satu tamu: tamu ditandai "Diingatkan", dan pilihan **Sembunyikan yang sudah
   diingatkan** menyembunyikannya.
+- [ ] **8.4a** Di menu **RSVP** lihat kartu **Perkiraan porsi**, klik **Ubah**, isi **Panitia dan
+  keluarga** `100`, **Simpan**.
+  **Harusnya**: jumlah porsi naik 100. Tamu biasa yang hadir dihitung 2 orang, rombongan sesuai
+  jawabannya.
 
 ### Undangan pada dan setelah hari acara
 
 Langkah ini mengubah tanggal acara sebentar. Kembalikan setelah selesai.
 
-- [ ] **8.5** Menu **Acara**: ubah **Tanggal** Akad Nikah dan Resepsi menjadi **hari ini**. Buka
-  undangan Budi.
+- [ ] **8.5** Menu **Acara**: ubah **Tanggal** Akad Nikah menjadi **hari ini** dan Resepsi
+  menjadi **besok**. Buka undangan Budi, lalu menu **RSVP**.
   **Harusnya**: muncul bagian **Foto dari Anda**. Konfirmasi kehadiran masih bisa diubah, dan tiket
-  masih ada.
+  masih ada. Di menu RSVP tertulis "hari ini terakhir".
 - [ ] **8.6** **(alat)** Di bagian itu ketuk **Pilih foto**, pilih 3 foto dari galeri HP. Ulangi di
   iPhone.
   **Harusnya**: "Mengirim 1 dari 3", lalu "3 foto terkirim". Fotonya tampil kecil di situ, dan tetap
@@ -378,12 +388,12 @@ Langkah ini mengubah tanggal acara sebentar. Kembalikan setelah selesai.
 - [ ] **8.7** Admin → **Ucapan → Foto**.
   **Harusnya**: ketiga foto tampil dengan nama Budi. Klik satu: terbuka besar dalam kualitas asli,
   bisa **Unduh** dan **Hapus**. **Unduh ZIP** berisi semua foto, dengan nama tamu di nama berkasnya.
-- [ ] **8.8** Ubah **Tanggal** Resepsi menjadi **kemarin** (Akad Nikah tetap hari ini). Buka menu
+- [ ] **8.8** Ubah **Tanggal** Resepsi menjadi **hari ini** (Akad Nikah tetap hari ini). Buka menu
   **RSVP** dan undangan Budi.
   **Harusnya**: di RSVP tertulis "Sudah ditutup …" dan tombol **Kirim pengingat** hilang, tetapi
   **Catat jawaban** tetap bisa. Di undangan, pilihan hadir hilang, yang tampil jawaban terakhir dan
   "Konfirmasi kehadiran sudah ditutup"; tiket QR tetap ada.
-- [ ] **8.9** Ubah juga tanggal Akad Nikah menjadi **kemarin**. Buka undangan Budi.
+- [ ] **8.9** Ubah tanggal Akad Nikah dan Resepsi menjadi **kemarin**. Buka undangan Budi.
   **Harusnya**: konfirmasi kehadiran dan tiket berganti menjadi ucapan **Terima kasih atas doanya**
   dengan tombol **Tulis ucapan**. Tanggal di kalender tidak bisa disimpan lagi, dan kalimat penutup
   ikut berganti. **Foto dari Anda** masih bisa dipakai. Semua teksnya bisa diganti di **Isi undangan
@@ -518,7 +528,7 @@ Semua langkah di bagian ini butuh alatnya **(alat)**. Pemasangan lengkap ada di 
   `/scan/pasang`: harus ditolak "Kode ini untuk laptop photobooth...". Lalu ketik kodenya di layar
   booth **Pasang photobooth**, tekan **Pasangkan**.
   **Harusnya**: layar booth bergaya admin: bilah atas (Photobooth, status Online, tombol
-  **Petugas**), pratinjau kamera di dalam bingkai (warna dan huruf sama dengan undangan) di kiri, dan kartu
+  **Petugas**), pratinjau kamera di dalam bingkai (cokelat gelap dengan melati dan mawar) di kiri, dan kartu
   "Siap berfoto?" dengan tiga pilihan bingkai dan tombol **Ambil foto** di kanan.
   Izinkan kamera bila ditanya.
 - [ ] **11.5** Klik **Petugas** di kanan atas.
@@ -616,6 +626,10 @@ Semua langkah di bagian ini butuh alatnya **(alat)**. Pemasangan lengkap ada di 
 
 ## Bagian 13b. Persiapan dan hari-H tambahan
 
+- [ ] **13b.0** **Persiapan → Tugas panitia** → **Daftar siap pakai**: lepas beberapa centang, lalu
+  **Tambah … tugas**.
+  **Harusnya**: tugas masuk dengan tenggat dari tanggal acara, dan tugas "Daftar nikah" menulis batas
+  10 hari kerja sebelum akad. Buka lagi: hanya yang belum ditambahkan yang ditawarkan.
 - [ ] **13b.1** **Persiapan → Tugas panitia**: tambah anggota dengan nomor WA, beri satu tugas, kirim
   tautannya. Buka tautan di HP anggota, centang tugas. **Harusnya**: di admin tugas tercentang
   (paling lama 30 detik).

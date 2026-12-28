@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_PAX } from "./checkin.js";
 import { daysUntil } from "./message.js";
+import { portionConfigSchema } from "./portions.js";
 
 /** Kode tamu 6 karakter (tanpa I, O, 0, 1); huruf kecil dari URL diterima. */
 export const guestCodeSchema = z
@@ -19,12 +20,28 @@ export const RSVP_LABEL: Record<RsvpStatus, string> = {
   ragu: "Belum pasti",
 };
 
+/** RSVP terakhir sekian hari sebelum acara: resepsi 22 Mei, jadi tamu menjawab sampai 21 Mei. */
+const RSVP_DAYS_BEFORE = 1;
+
+/** Hari terakhir RSVP (ISO), untuk ditulis sebagai tanggal. Null = acara belum bertanggal. */
+export function rsvpLastDay(eventStartsAt: string | null): string | null {
+  if (!eventStartsAt) return null;
+  return new Date(Date.parse(eventStartsAt) - RSVP_DAYS_BEFORE * 86_400_000).toISOString();
+}
+
+/** Sisa hari menurut WIB: 0 = hari ini terakhir, negatif = sudah ditutup. Null = belum bertanggal. */
+export function rsvpDaysLeft(eventStartsAt: string | null, now = Date.now()): number | null {
+  const last = rsvpLastDay(eventStartsAt);
+  return last === null ? null : daysUntil(last, now);
+}
+
 /**
- * Tamu bisa menjawab dan mengubah RSVP sampai hari acara berakhir (WIB); besoknya ditutup dan hanya
- * admin yang bisa mencatat. Acara tanpa tanggal tidak pernah ditutup.
+ * Tamu bisa menjawab dan mengubah RSVP sampai hari terakhir di atas berakhir (23.59 WIB); setelah itu
+ * hanya admin yang bisa mencatat. Acara tanpa tanggal tidak pernah ditutup.
  */
 export function isRsvpClosed(eventStartsAt: string | null, now = Date.now()): boolean {
-  return eventStartsAt !== null && daysUntil(eventStartsAt, now) < 0;
+  const left = rsvpDaysLeft(eventStartsAt, now);
+  return left !== null && left < 0;
 }
 
 type Dated = { startsAt: string | null };
@@ -139,6 +156,8 @@ export const rsvpListResponseSchema = z.object({
     ragu: z.number(),
     belum: z.number(),
   }),
+  /** Anggapan untuk perkiraan porsi katering (lihat estimatePortions). */
+  portions: portionConfigSchema,
   items: z.array(rsvpRowSchema),
 });
 export type RsvpListResponse = z.infer<typeof rsvpListResponseSchema>;

@@ -1,11 +1,19 @@
-import { GROUP_SIDES, type GroupSide, type HomeResponse } from "@wedding/shared";
-import { and, count, eq, isNull, min, sql } from "drizzle-orm";
+import {
+  DUE_SOON_DAYS,
+  daysUntil,
+  GROUP_SIDES,
+  type GroupSide,
+  type HomeResponse,
+  UPCOMING_DAYS,
+} from "@wedding/shared";
+import { and, asc, count, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { devices, events, guestbook, guestGroups, guests } from "../db/schema.js";
+import { devices, events, guestbook, guestGroups, guests, panitiaTasks } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 import { listBuwuh } from "./buwuh.js";
 import { buildDashboard } from "./checkin-admin.js";
 import { listRsvps } from "./engage.js";
+import { queued } from "./guest-messages.js";
 import { getCouple } from "./invitation.js";
 import { openSummary } from "./invitation-opens.js";
 import { receivedGiftSummary } from "./received-gifts.js";
@@ -53,8 +61,60 @@ async function sideTotals(
   }));
 }
 
+type DatedEvent = { id: string; name: string; startsAt: string };
+
+/** Acara yang punya tanggal, urut waktu. */
+async function datedEvents(db: Db): Promise<DatedEvent[]> {
+  const rows = await db
+    .select({ id: events.id, name: events.name, startsAt: events.startsAt })
+    .from(events)
+    .where(isNotNull(events.startsAt))
+    .orderBy(asc(events.startsAt), asc(events.name));
+  return rows.flatMap((e) =>
+    e.startsAt ? [{ id: e.id, name: e.name, startsAt: e.startsAt.toISOString() }] : [],
+  );
+}
+
+/** Tugas panitia yang belum selesai dan terlambat atau segera jatuh tempo. */
+async function panitiaSummary(db: Db): Promise<HomeResponse["panitia"]> {
+  const [total] = await db.select({ n: count() }).from(panitiaTasks);
+  const due = await db
+    .select({ title: panitiaTasks.title, dueOn: sql<string>`${panitiaTasks.dueOn}::text` })
+    .from(panitiaTasks)
+    .where(
+      and(
+        isNull(panitiaTasks.doneAt),
+        sql`${panitiaTasks.dueOn} <= (now() at time zone 'Asia/Jakarta')::date + ${DUE_SOON_DAYS}::int`,
+      ),
+    )
+    .orderBy(asc(panitiaTasks.dueOn), asc(panitiaTasks.createdAt));
+  return { total: total?.n ?? 0, due };
+}
+
+/** Acara dekat yang tamunya belum semua dikirimi pesan jelang acara. */
+async function upcomingMessages(db: Db, dated: DatedEvent[]): Promise<HomeResponse["upcoming"]> {
+  const upcoming: HomeResponse["upcoming"] = [];
+  for (const event of dated) {
+    const { startsAt } = event;
+    const days = daysUntil(startsAt);
+    if (days < 0 || days > UPCOMING_DAYS) continue;
+    const [row] = await db
+      .select({ n: count() })
+      .from(guests)
+      .where(
+        and(
+          isNull(guests.deletedAt),
+          or(isNotNull(guests.phone), isNotNull(guests.instagram)),
+          queued(event.id, "jelang"),
+        ),
+      );
+    if (row?.n) upcoming.push({ eventId: event.id, eventName: event.name, startsAt, count: row.n });
+  }
+  return upcoming;
+}
+
 export async function getHome(db: Db): Promise<HomeResponse> {
-  const [first] = await db.select({ at: min(events.startsAt) }).from(events);
+  const dated = await datedEvents(db);
 
   const [total] = await db.select({ n: count() }).from(guests).where(isNull(guests.deletedAt));
   // Diundang ke setidaknya satu acara, tetapi tidak ada satu pun undangan yang ditandai terkirim.
@@ -74,6 +134,7 @@ export async function getHome(db: Db): Promise<HomeResponse> {
   const sides = await sideTotals(db, rsvp, dashboard);
   const vendors = await getOverview(db);
   const categoryName = new Map(vendors.categories.map((c) => [c.id, c.name]));
+  const booked = new Set(vendors.vendors.filter((v) => v.isSelected).map((v) => v.categoryId));
 
   const [unreplied] = await db
     .select({ n: count() })
@@ -89,9 +150,10 @@ export async function getHome(db: Db): Promise<HomeResponse> {
     .from(devices);
 
   return {
-    eventDate: first?.at?.toISOString() ?? null,
+    events: dated.map(({ name, startsAt }) => ({ name, startsAt })),
     guests: { total: total?.n ?? 0, neverSent: neverSent?.n ?? 0 },
     invitations: await openSummary(db),
+    upcoming: await upcomingMessages(db, dated),
     sides,
     rsvp: rsvp
       ? {
@@ -115,6 +177,7 @@ export async function getHome(db: Db): Promise<HomeResponse> {
       : null,
     vendors: {
       summary: vendors.summary,
+      unbooked: vendors.categories.filter((c) => !booked.has(c.id)).map((c) => c.name),
       due: vendors.vendors
         .flatMap((v) =>
           v.dueState && v.dueOn
@@ -130,9 +193,9 @@ export async function getHome(db: Db): Promise<HomeResponse> {
               ]
             : [],
         )
-        .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
-        .slice(0, 5),
+        .sort((a, b) => a.dueOn.localeCompare(b.dueOn)),
     },
+    panitia: await panitiaSummary(db),
     gifts: await receivedGiftSummary(db),
     buwuh: (await listBuwuh(db)).summary,
     devices: deviceCounts ?? { active: 0, online: 0, pending: 0 },

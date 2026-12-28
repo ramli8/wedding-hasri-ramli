@@ -47,6 +47,13 @@ export const panitiaTaskInputSchema = z.object({
 export type PanitiaTaskInput = z.input<typeof panitiaTaskInputSchema>;
 export type PanitiaTaskData = z.output<typeof panitiaTaskInputSchema>;
 
+/** Menambah banyak tugas sekaligus dari daftar siap pakai. */
+export const panitiaTaskBulkSchema = z.object({
+  tasks: z.array(panitiaTaskInputSchema).min(1, "Pilih minimal satu tugas").max(100),
+});
+export type PanitiaTaskBulkInput = z.input<typeof panitiaTaskBulkSchema>;
+export const panitiaTaskBulkResponseSchema = z.object({ count: z.number() });
+
 export const panitiaTaskSchema = z.object({
   id: z.uuid(),
   title: z.string(),

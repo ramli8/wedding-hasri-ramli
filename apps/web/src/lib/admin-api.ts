@@ -28,6 +28,7 @@ import {
   doorprizeListSchema,
   doorprizeResponseSchema,
   type EventInput,
+  type EventTemplateInput,
   type ExtrasInput,
   eventListResponseSchema,
   eventResponseSchema,
@@ -72,11 +73,16 @@ import {
   moodboardAdminResponseSchema,
   musicResponseSchema,
   type PanitiaMemberInput,
+  type PanitiaTaskBulkInput,
   type PanitiaTaskInput,
+  type PortionConfig,
   pairingCardsResponseSchema,
   panitiaMemberResponseSchema,
   panitiaResponseSchema,
+  panitiaTaskBulkResponseSchema,
   panitiaTaskResponseSchema,
+  portionConfigResponseSchema,
+  type QueueKind,
   type ReceivedGiftInput,
   type ReceivedGiftKind,
   type ResolveRequest,
@@ -95,6 +101,7 @@ import {
   type SettingsInput,
   type StoryInput,
   sectionsResponseSchema,
+  sentTodayResponseSchema,
   seoResponseSchema,
   seserahanListResponseSchema,
   seserahanResponseSchema,
@@ -131,6 +138,8 @@ export type GuestQuery = {
   side?: string;
   eventId?: string;
   sent?: "sent" | "unsent";
+  /** Dengan `eventId`: tamu yang masih perlu dikirimi pesan jenis ini. */
+  queue?: QueueKind;
   unopened?: "all" | "late";
   onlyInstagram?: boolean;
   noContact?: boolean;
@@ -191,6 +200,9 @@ export const adminApi = {
         eventResponseSchema,
         withBody("PUT", { reminderTemplate }),
       ),
+    /** Pesan kabar tanggal atau jelang acara (Pengaturan → Pesan). Kosong = bawaan. */
+    saveTemplate: (id: string, input: EventTemplateInput) =>
+      request(`${base}/events/${id}/template`, eventResponseSchema, withBody("PUT", input)),
     remove: (id: string) => request(`${base}/events/${id}`, deletedSchema, withBody("DELETE")),
   },
 
@@ -222,6 +234,8 @@ export const adminApi = {
       request(`${base}/guests/duplicates${queryString(query)}`, guestDuplicatesResponseSchema),
     markSent: (id: string, input: MarkSentRequest) =>
       request(`${base}/guests/${id}/sent`, guestResponseSchema, withBody("POST", input)),
+    /** Pesan WhatsApp yang ditandai terkirim hari ini oleh akun ini. */
+    sentToday: () => request(`${base}/guests/sent-today`, sentTodayResponseSchema),
     importPreview: (csv: string) =>
       request(
         `${base}/guests/import/preview`,
@@ -261,6 +275,9 @@ export const adminApi = {
     /** Admin mencatat jawaban atas nama tamu. */
     record: (input: AdminRsvpRequest) =>
       request(`${base}/rsvps`, rsvpResponseSchema, withBody("PUT", input)),
+    /** Anggapan perkiraan porsi katering. */
+    savePortions: (input: PortionConfig) =>
+      request(`${base}/rsvps/portions`, portionConfigResponseSchema, withBody("PUT", input)),
     markReminded: (guestId: string, eventId: string, reminded = true) =>
       request(
         `${base}/rsvps/${guestId}/reminded`,
@@ -609,6 +626,8 @@ export const adminApi = {
       request(`${base}/panitia/members/${id}`, deletedSchema, withBody("DELETE")),
     createTask: (input: PanitiaTaskInput) =>
       request(`${base}/panitia/tasks`, panitiaTaskResponseSchema, withBody("POST", input)),
+    createTasks: (input: PanitiaTaskBulkInput) =>
+      request(`${base}/panitia/tasks/bulk`, panitiaTaskBulkResponseSchema, withBody("POST", input)),
     updateTask: (id: string, input: PanitiaTaskInput) =>
       request(`${base}/panitia/tasks/${id}`, panitiaTaskResponseSchema, withBody("PUT", input)),
     setDone: (id: string, done: boolean) =>

@@ -6,6 +6,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   index,
   inet,
   integer,
@@ -101,6 +102,23 @@ export const reminderTemplates = pgTable("reminder_templates", {
     .references(() => events.id, { onDelete: "cascade" }),
   body: text().notNull(),
 });
+
+// Pesan lain per acara: kabar tanggal ("tanggal") dan jelang acara ("jelang"). Tidak ada baris =
+// memakai pesan bawaan.
+export const eventMessages = pgTable(
+  "event_messages",
+  {
+    eventId: uuid()
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    kind: text().notNull(),
+    body: text().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.kind] }),
+    check("event_messages_kind_valid", sql`${table.kind} in ('tanggal', 'jelang')`),
+  ],
+);
 
 // Pesan WhatsApp ucapan terima kasih untuk pemberi hadiah (satu baris). Tidak ada baris = memakai
 // DEFAULT_THANKS_TEMPLATE.
@@ -213,6 +231,35 @@ export const guestEvents = pgTable(
       "guest_events_sent_via_valid",
       sql`${table.sentVia} is null or ${table.sentVia} in ('whatsapp', 'instagram', 'other')`,
     ),
+  ],
+);
+
+// Catatan pesan ke tamu yang ditandai terkirim, satu baris per kiriman. Dipakai menghitung pesan
+// WhatsApp per admin per hari, dan menjadi status kirim untuk kabar tanggal dan jelang acara.
+// Status undangan dan pengingat RSVP tetap di guest_events.
+export const guestMessages = pgTable(
+  "guest_messages",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    guestId: uuid()
+      .notNull()
+      .references(() => guests.id, { onDelete: "cascade" }),
+    eventId: uuid()
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    kind: text().notNull(),
+    via: text().notNull(),
+    adminId: uuid().references(() => admins.id, { onDelete: "set null" }),
+    sentAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("guest_messages_guest_idx").on(table.guestId, table.eventId, table.kind),
+    index("guest_messages_admin_idx").on(table.adminId, table.sentAt),
+    check(
+      "guest_messages_kind_valid",
+      sql`${table.kind} in ('tanggal', 'undangan', 'pengingat', 'jelang')`,
+    ),
+    check("guest_messages_via_valid", sql`${table.via} in ('whatsapp', 'instagram', 'other')`),
   ],
 );
 
@@ -407,6 +454,7 @@ export const invitationCover = pgTable(
     storyInstagram: text(),
     giftAddressName: text(),
     giftAddress: text(),
+    openingPhotoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
     closingPhotoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
     storyIgPhotoMediaId: uuid().references(() => media.id, { onDelete: "set null" }),
     // Teks halaman yang diganti admin (kunci INVITATION_TEXT_KEYS); sisanya bawaan.
@@ -456,6 +504,19 @@ export const rsvps = pgTable(
     check("rsvps_status_valid", sql`${table.status} in ('hadir', 'tidak_hadir', 'ragu')`),
     check("rsvps_pax_valid", sql`${table.pax} >= 0`),
   ],
+);
+
+// Anggapan perkiraan porsi katering di halaman RSVP (satu baris). Tidak ada baris = bawaan
+// DEFAULT_PORTION_CONFIG.
+export const portionConfig = pgTable(
+  "portion_config",
+  {
+    id: smallint().primaryKey().default(1),
+    peoplePerGuest: doublePrecision().notNull(),
+    unansweredPercent: integer().notNull(),
+    extraPeople: integer().notNull(),
+  },
+  (table) => [check("portion_config_singleton", sql`${table.id} = 1`)],
 );
 
 // Ucapan tamu. Tamu yang dihapus tidak menghapus ucapannya (guest_id jadi NULL). `parent_id` terisi

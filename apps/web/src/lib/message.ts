@@ -1,11 +1,15 @@
 import {
+  DEFAULT_DATE_TEMPLATE,
   DEFAULT_MESSAGE_TEMPLATE,
+  DEFAULT_REMINDER_TEMPLATE,
+  DEFAULT_UPCOMING_TEMPLATE,
   type Event,
   FREE_TIME_LABEL,
   formatEventDate,
   formatSessionTime,
   type Group,
   type Guest,
+  type GuestMessageKind,
   renderTemplate,
   type Settings,
 } from "@wedding/shared";
@@ -51,11 +55,42 @@ export function renderGuestText(
   });
 }
 
+/** Isi pesan tiap jenis: yang disunting di Pengaturan → Pesan WhatsApp, atau bawaannya. */
+export const MESSAGE_KINDS: Record<
+  GuestMessageKind,
+  { label: string; defaultText: string; saved: (event: Event) => string }
+> = {
+  tanggal: {
+    label: "Simpan tanggal",
+    defaultText: DEFAULT_DATE_TEMPLATE,
+    saved: (e) => e.dateTemplate,
+  },
+  undangan: {
+    label: "Undangan",
+    defaultText: DEFAULT_MESSAGE_TEMPLATE,
+    saved: (e) => e.messageTemplate,
+  },
+  pengingat: {
+    label: "Pengingat RSVP",
+    defaultText: DEFAULT_REMINDER_TEMPLATE,
+    saved: (e) => e.reminderTemplate,
+  },
+  jelang: {
+    label: "Jelang acara",
+    defaultText: DEFAULT_UPCOMING_TEMPLATE,
+    saved: (e) => e.upcomingTemplate,
+  },
+};
+
+export const messageTemplate = (kind: GuestMessageKind, event: Event) =>
+  MESSAGE_KINDS[kind].saved(event) || MESSAGE_KINDS[kind].defaultText;
+
 export function buildMessage(input: {
+  kind?: GuestMessageKind;
   guest: Guest;
   event: Event;
   group: Group | null | undefined;
   settings: Settings | null | undefined;
 }) {
-  return renderGuestText(input.event.messageTemplate || DEFAULT_MESSAGE_TEMPLATE, input);
+  return renderGuestText(messageTemplate(input.kind ?? "undangan", input.event), input);
 }

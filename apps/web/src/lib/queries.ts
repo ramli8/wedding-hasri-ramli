@@ -65,6 +65,12 @@ export const guestsQuery = (query: GuestQuery) =>
     placeholderData: (previous) => previous,
   });
 
+/** Pesan WhatsApp hari ini. Kuncinya di bawah "guests" agar ikut segar setiap pesan ditandai. */
+export const sentTodayQuery = queryOptions({
+  queryKey: ["guests", "sent-today"],
+  queryFn: async () => (await adminApi.guests.sentToday()).count,
+});
+
 /** Menandai data sebagai usang setelah perubahan. Tamu ikut karena menampilkan kelompok/acara. */
 export function useRefresh() {
   const queryClient = useQueryClient();

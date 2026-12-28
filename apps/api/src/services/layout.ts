@@ -97,6 +97,7 @@ export async function getExtras(db: Db): Promise<Extras> {
     storyInstagram: row?.storyInstagram ?? null,
     giftAddressName: row?.giftAddressName ?? null,
     giftAddress: row?.giftAddress ?? null,
+    openingPhoto: await photo(row?.openingPhotoMediaId),
     closingPhoto: await photo(row?.closingPhotoMediaId),
     storyIgPhoto: await photo(row?.storyIgPhotoMediaId),
   };
@@ -104,9 +105,14 @@ export async function getExtras(db: Db): Promise<Extras> {
 
 export async function saveExtras(db: Db, dir: string, input: ExtrasData): Promise<Extras> {
   const [existing] = await db.select().from(invitationCover).limit(1);
-  await assertPhotoUsable(db, input.closingPhotoMediaId, existing?.closingPhotoMediaId ?? null);
-  await assertPhotoUsable(db, input.storyIgPhotoMediaId, existing?.storyIgPhotoMediaId ?? null);
-  if (input.closingPhotoMediaId && input.closingPhotoMediaId === input.storyIgPhotoMediaId) {
+  const photos = [
+    [existing?.openingPhotoMediaId ?? null, input.openingPhotoMediaId],
+    [existing?.closingPhotoMediaId ?? null, input.closingPhotoMediaId],
+    [existing?.storyIgPhotoMediaId ?? null, input.storyIgPhotoMediaId],
+  ] as const;
+  for (const [old, now] of photos) await assertPhotoUsable(db, now, old);
+  const chosen = photos.flatMap(([, now]) => now ?? []);
+  if (new Set(chosen).size < chosen.length) {
     throw new AppError(409, "CONFLICT", "Gambar ini sudah dipakai di bagian lain");
   }
   const values = { ...input, updatedAt: new Date() };
@@ -115,10 +121,7 @@ export async function saveExtras(db: Db, dir: string, input: ExtrasData): Promis
     .values({ id: 1, ...values })
     .onConflictDoUpdate({ target: invitationCover.id, set: values });
   // Foto lama yang diganti atau dilepas tidak dipakai lagi: hapus berkasnya.
-  for (const [old, now] of [
-    [existing?.closingPhotoMediaId, input.closingPhotoMediaId],
-    [existing?.storyIgPhotoMediaId, input.storyIgPhotoMediaId],
-  ] as const) {
+  for (const [old, now] of photos) {
     if (old && old !== now) await discardMedia(db, dir, old);
   }
   return getExtras(db);
@@ -207,6 +210,7 @@ export async function getInvitation(db: Db): Promise<InvitationResponse> {
     story: await listStory(db),
     storyInstagram: extras.storyInstagram,
     storyIgPhoto: extras.storyIgPhoto,
+    openingPhoto: extras.openingPhoto,
     closingPhoto: extras.closingPhoto,
     texts: resolveInvitationTexts(await getTexts(db)),
     gallery: await listGallery(db),

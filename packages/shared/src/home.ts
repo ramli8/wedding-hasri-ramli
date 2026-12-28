@@ -6,8 +6,8 @@ import { dueStateSchemaValues, vendorSummarySchema } from "./vendors.js";
 
 /** Ringkasan Beranda admin: angka penting dan bahan daftar "perlu dikerjakan". */
 export const homeResponseSchema = z.object({
-  /** Acara paling awal (waktu mulai), untuk hitung mundur. */
-  eventDate: z.string().nullable(),
+  /** Acara yang bertanggal, urut waktu: hitung mundur dan tahap (persiapan, hari-H, selesai). */
+  events: z.array(z.object({ name: z.string(), startsAt: z.string() })),
   guests: z.object({
     total: z.number(),
     /** Tamu yang belum pernah ditandai dikirimi undangan ke acara mana pun. */
@@ -20,6 +20,18 @@ export const homeResponseSchema = z.object({
     /** Belum dibuka lebih dari UNOPENED_LATE_DAYS hari sejak kiriman terakhir. */
     late: z.number(),
   }),
+  /**
+   * Acara dalam UPCOMING_DAYS hari ke depan yang tamunya masih ada yang belum dikirimi pesan jelang
+   * acara (hanya tamu yang punya kontak).
+   */
+  upcoming: z.array(
+    z.object({
+      eventId: z.uuid(),
+      eventName: z.string(),
+      startsAt: z.string(),
+      count: z.number(),
+    }),
+  ),
   /**
    * Rekap per pihak (ikut pihak kelompok): tamu aktif, RSVP hadir di acara RSVP, dan yang sudah
    * check-in di acara check-in. Hanya pihak yang punya kelompok.
@@ -55,6 +67,8 @@ export const homeResponseSchema = z.object({
     .nullable(),
   vendors: z.object({
     summary: vendorSummarySchema,
+    /** Nama kategori yang belum punya vendor dipesan. */
+    unbooked: z.array(z.string()),
     /** Vendor dipesan yang terlambat atau segera lewat batas pelunasan, paling mendesak dulu. */
     due: z.array(
       z.object({
@@ -67,6 +81,11 @@ export const homeResponseSchema = z.object({
         state: z.enum(dueStateSchemaValues),
       }),
     ),
+  }),
+  panitia: z.object({
+    total: z.number(),
+    /** Tugas belum selesai yang terlambat atau jatuh tempo dalam DUE_SOON_DAYS hari, urut tenggat. */
+    due: z.array(z.object({ title: z.string(), dueOn: z.string() })),
   }),
   gifts: receivedGiftSummarySchema,
   /** Perangkat hari-H: terpasang, terlihat aktif 2 menit terakhir, dan yang belum dipasang. */

@@ -1,519 +1,254 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { daysUntil, formatEventDate, type HomeResponse, isRsvpClosed } from "@wedding/shared";
-import {
-  AlertTriangle,
-  ArrowRight,
-  BookOpen,
-  CalendarHeart,
-  CheckCircle2,
-  type LucideIcon,
-  Users,
-  Wallet,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import type { GroupSide, HomeResponse } from "@wedding/shared";
+import { AlertTriangle, CheckCircle2, ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { Alert } from "@/components/kit/alert";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/kit/button";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { formatRupiah } from "../lib/format.js";
+import { formatDue, formatRupiah } from "../lib/format.js";
 import { useGuideSteps } from "../lib/guide.js";
+import {
+  buildTasks,
+  countdownText,
+  eventDates,
+  type HomeTask,
+  type Phase,
+  phaseOf,
+} from "../lib/home.js";
 import { homeQuery, useSideLabels } from "../lib/queries.js";
 
-/** Mulai sekian hari sebelum RSVP ditutup, Beranda menyebut sisa harinya. */
-const RSVP_CLOSING_DAYS = 14;
+/** Baris daftar kerja yang langsung tampil; sisanya dibuka lewat tombol. */
+const TASKS_SHOWN = 6;
+/** Langkah Panduan yang harus ada sebelum yang lain bisa dikerjakan. */
+const SETUP_STEPS = ["pengaturan", "acara", "kelompok"];
 
-function rsvpTaskText({ belum, startsAt }: NonNullable<HomeResponse["rsvp"]>, now: number) {
-  const days = startsAt ? daysUntil(startsAt, now) : null;
-  if (days === null || days > RSVP_CLOSING_DAYS) return `${belum} tamu belum menjawab RSVP`;
-  const closing = days === 0 ? "Hari terakhir RSVP" : `RSVP ditutup ${days} hari lagi`;
-  return `${closing}, ${belum} tamu belum menjawab`;
-}
-
-type Task = {
-  key: string;
-  text: string;
-  to: string;
-  /** Parameter URL tambahan, mis. `{ kirim: "antre" }` membuka antrean kirim undangan. */
-  search?: Record<string, string>;
-  urgent?: boolean;
-};
-
-/** Hal yang perlu dikerjakan, hanya yang jumlahnya lebih dari nol. */
-export function buildTasks(home: HomeResponse, now = Date.now()): Task[] {
-  const eventPassed = home.eventDate ? daysUntil(home.eventDate, now) < 0 : false;
-  const tasks: (Task | false)[] = [
-    home.guests.total === 0 && {
-      key: "no-guests",
-      text: "Belum ada tamu. Tambahkan atau impor dari Excel.",
-      to: "/admin/tamu",
-    },
-    home.vendors.summary.overdueCount > 0 && {
-      key: "overdue",
-      text: `${home.vendors.summary.overdueCount} pembayaran vendor terlambat`,
-      to: "/admin/vendor",
-      urgent: true,
-    },
-    (home.checkin?.needsReview ?? 0) > 0 && {
-      key: "review",
-      text: `${home.checkin?.needsReview} duplikat check-in perlu diperiksa`,
-      to: "/admin/checkin",
-      urgent: true,
-    },
-    home.guests.neverSent > 0 && {
-      key: "unsent",
-      text: `${home.guests.neverSent} tamu belum dikirimi undangan`,
-      // Daftar tamu hanya bisa menyaring "belum dikirim" per acara, sedangkan angka ini lintas
-      // acara; jadi langsung buka antrean kirim beruntun.
-      to: "/admin/tamu",
-      search: { kirim: "antre" },
-    },
-    !eventPassed &&
-      home.invitations.late > 0 && {
-        key: "unopened",
-        text: `${home.invitations.late} tamu belum membuka undangan`,
-        to: "/admin/tamu",
-        search: { saring: "belum-dibuka-lama" },
-      },
-    // Setelah ditutup tamu tidak bisa menjawab lagi, jadi tidak ada yang perlu ditagih.
-    home.rsvp !== null &&
-      home.rsvp.belum > 0 &&
-      !isRsvpClosed(home.rsvp.startsAt, now) && {
-        key: "rsvp",
-        text: rsvpTaskText(home.rsvp, now),
-        to: "/admin/rsvp",
-      },
-    home.vendors.summary.dueSoonCount > 0 && {
-      key: "due-soon",
-      text: `${home.vendors.summary.dueSoonCount} pembayaran vendor segera jatuh tempo`,
-      to: "/admin/vendor",
-    },
-    home.guestbookUnreplied > 0 && {
-      key: "guestbook",
-      text: `${home.guestbookUnreplied} ucapan belum dibalas`,
-      to: "/admin/undangan/ucapan",
-    },
-    !home.coupleFilled && {
-      key: "couple",
-      text: "Profil mempelai di undangan belum lengkap",
-      to: "/admin/undangan/mempelai",
-    },
-    eventPassed &&
-      home.gifts.notThanked > 0 && {
-        key: "thanks",
-        text: `${home.gifts.notThanked} hadiah belum dibalas ucapan terima kasih`,
-        to: "/admin/hadiah",
-      },
-  ];
-  return tasks.filter((task): task is Task => task !== false);
-}
-
-type Phase = "persiapan" | "hari-h" | "selesai";
-
-/** Tahap acara menurut tanggal WIB: menentukan urutan bagian di Beranda. */
-export function phaseOf(eventDate: string | null, now = Date.now()): Phase {
-  if (!eventDate) return "persiapan";
-  const days = daysUntil(eventDate, now);
-  return days > 0 ? "persiapan" : days === 0 ? "hari-h" : "selesai";
-}
-
-/** Satu angka di dalam kotak bagian; seluruh baris membuka halamannya. */
-function Metric({
-  label,
-  value,
-  note,
-  to,
-  search,
-  progress,
-}: {
+type Stat = {
   label: string;
   value: string;
   note?: string;
   to: string;
-  /** Parameter URL tambahan, sama seperti di daftar tugas. */
-  search?: Record<string, string>;
-  /** 0–1: bilah kemajuan di bawah angka (mis. check-in, pembayaran vendor). */
+  /** 0–1: bilah kemajuan di bawah angka. */
   progress?: number;
-}) {
+};
+
+/** Tiga angka yang berguna di tahap ini; yang belum ada datanya tidak ditampilkan. */
+function statsFor(
+  phase: Phase,
+  data: HomeResponse,
+  sideLabels: Record<GroupSide, string>,
+): (Stat | false)[] {
+  const { checkin, rsvp, buwuh, gifts, devices, vendors } = data;
+  const bySide = (count: (side: HomeResponse["sides"][number]) => number | null) => {
+    const filled = data.sides.filter((s) => (count(s) ?? 0) > 0);
+    // Satu pihak saja tidak perlu dirinci: angkanya sama dengan totalnya.
+    return filled.length > 1
+      ? filled.map((s) => `${sideLabels[s.side]} ${count(s)}`).join(" · ")
+      : undefined;
+  };
+  const goods = buwuh.goods
+    .slice(0, 2)
+    .map((g) => `${g.name} ${g.quantity.toLocaleString("id-ID")}${g.unit ? ` ${g.unit}` : ""}`);
+  const arrived: Stat | false = checkin !== null && {
+    label: phase === "selesai" ? "Tamu hadir" : "Sudah check-in",
+    value: `${checkin.arrived} dari ${checkin.invited}`,
+    note: bySide((s) => s.arrived),
+    progress: checkin.invited > 0 ? checkin.arrived / checkin.invited : 0,
+    to: "/admin/checkin",
+  };
+  const buwuhStat: Stat = {
+    label: "Buwuh",
+    value: formatRupiah(buwuh.amountTotal),
+    note: [`${buwuh.count} pemberi`, ...goods].join(" · "),
+    to: "/admin/buwuh",
+  };
+
+  if (phase === "hari-h") {
+    return [
+      arrived,
+      buwuhStat,
+      {
+        label: "Perangkat online",
+        value: `${devices.online} dari ${devices.active}`,
+        note: devices.pending > 0 ? `${devices.pending} belum dipasang` : undefined,
+        to: "/admin/perangkat",
+      },
+    ];
+  }
+  if (phase === "selesai") {
+    return [
+      arrived,
+      buwuhStat,
+      {
+        label: "Hadiah",
+        value: formatRupiah(gifts.amplopTotal + gifts.transferTotal),
+        note: gifts.barangCount > 0 ? `${gifts.barangCount} barang` : undefined,
+        to: "/admin/hadiah",
+      },
+    ];
+  }
+  const { categoryCount, remaining } = vendors.summary;
+  return [
+    {
+      label: "Tamu",
+      value: String(data.guests.total),
+      note: bySide((s) => s.guests),
+      to: "/admin/tamu",
+    },
+    rsvp !== null && {
+      label: "RSVP hadir",
+      value: String(rsvp.hadir),
+      note: [rsvp.hadirPax > rsvp.hadir && `${rsvp.hadirPax} orang`, `${rsvp.belum} belum menjawab`]
+        .filter(Boolean)
+        .join(" · "),
+      to: "/admin/rsvp",
+    },
+    categoryCount > 0 && {
+      label: "Vendor dipesan",
+      value: `${categoryCount - vendors.unbooked.length} dari ${categoryCount}`,
+      note: remaining > 0 ? `Sisa bayar ${formatRupiah(remaining)}` : undefined,
+      to: "/admin/vendor",
+    },
+  ];
+}
+
+/** Satu angka; seluruh kartu membuka halamannya. Di HP angkanya di kanan supaya tiga kartu ringkas. */
+function StatCard({ label, value, note, to, progress }: Stat) {
   return (
     <Link
-      to={to}
-      search={search}
-      className="group -mx-3 flex flex-col gap-1 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent/60"
+      to={to as "/admin"}
+      className="grid grid-cols-[1fr_auto] content-start items-center gap-x-4 gap-y-1 rounded-xl border bg-card px-4 py-3 text-card-foreground shadow-sm transition-colors hover:bg-accent/50 sm:grid-cols-1 sm:p-6"
     >
-      <span className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-        {label}
-        <ArrowRight
-          className="size-4 opacity-0 transition-opacity group-hover:opacity-100"
-          aria-hidden
-        />
+      <span className="text-sm font-medium">{label}</span>
+      <span className="text-end text-xl font-bold tabular-nums sm:text-start sm:text-2xl">
+        {value}
       </span>
-      <span className="text-2xl font-bold tracking-tight break-words tabular-nums">{value}</span>
       {progress !== undefined && (
-        <span className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <span className="col-span-full my-1 h-1.5 overflow-hidden rounded-full bg-muted">
           <span
-            className="block h-full rounded-full bg-primary transition-all"
+            className="block h-full rounded-full bg-primary transition-[width]"
             style={{ width: `${Math.min(100, Math.round(progress * 100))}%` }}
           />
         </span>
       )}
-      {note && <span className="text-xs text-muted-foreground">{note}</span>}
+      {note && <span className="col-span-full text-sm text-muted-foreground">{note}</span>}
     </Link>
   );
 }
 
-function Section({
-  title,
-  icon: Icon,
-  live,
-  children,
-  className,
-}: {
-  title: string;
-  icon: LucideIcon;
-  live?: boolean;
-  children: ReactNode;
-  className?: string;
-}) {
+function TaskRow({ task }: { task: HomeTask }) {
   return (
-    <Card className={cn("gap-2", className)}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Icon className="size-4 text-muted-foreground" aria-hidden />
-          {title}
-        </CardTitle>
-        {live && (
-          <Badge variant="secondary" className="gap-1.5">
-            <span className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden />
-            Langsung
-          </Badge>
+    <li>
+      <Link
+        to={task.to as "/admin"}
+        search={task.search as never}
+        className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50 sm:px-6"
+      >
+        {task.urgent && (
+          <AlertTriangle className="size-4 shrink-0 text-destructive" aria-label="Mendesak" />
         )}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1">{children}</CardContent>
-    </Card>
-  );
-}
-
-/** Persentase aman dari pembagian nol. */
-const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
-
-/**
- * Rekap per pihak (Hasri / Ramli / Bersama). Tidak tampil selama belum ada kelompok yang diberi
- * pihak mempelai.
- */
-function SidesBreakdown({ sides }: { sides: HomeResponse["sides"] }) {
-  const labels = useSideLabels();
-  if (!sides.some((s) => s.side !== "both")) return null;
-  return (
-    <Link
-      to="/admin/kelompok"
-      className="-mx-3 flex flex-col gap-1.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent/60"
-    >
-      <span className="text-sm text-muted-foreground">Per pihak</span>
-      <ul className="grid gap-1 text-sm">
-        {sides.map((s) => (
-          <li key={s.side} className="flex items-baseline justify-between gap-3">
-            <span className="font-medium">{labels[s.side]}</span>
-            <span className="text-end text-muted-foreground tabular-nums">
-              {[
-                `${s.guests} tamu`,
-                s.rsvpHadir !== null && `${s.rsvpHadir} RSVP hadir`,
-                s.arrived !== null && `${s.arrived} datang`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Link>
-  );
-}
-
-function GuestsSection({ data }: { data: HomeResponse }) {
-  return (
-    <Section title="Tamu & RSVP" icon={Users}>
-      <Metric
-        label="Tamu"
-        value={String(data.guests.total)}
-        note={`${data.guests.neverSent} belum dikirimi undangan`}
-        progress={ratio(data.guests.total - data.guests.neverSent, data.guests.total)}
-        to="/admin/tamu"
-      />
-      {data.invitations.sent > 0 && (
-        <Metric
-          label="Undangan dibuka"
-          value={`${data.invitations.opened} / ${data.invitations.sent}`}
-          note={`${data.invitations.sent - data.invitations.opened} belum dibuka`}
-          progress={ratio(data.invitations.opened, data.invitations.sent)}
-          to="/admin/tamu"
-          search={{ saring: "belum-dibuka" }}
-        />
-      )}
-      <SidesBreakdown sides={data.sides} />
-      {data.rsvp ? (
-        <Metric
-          label="RSVP hadir"
-          value={`${data.rsvp.hadir} / ${data.rsvp.invited}`}
-          note={`${data.rsvp.hadirPax} orang · ${data.rsvp.tidakHadir} tidak hadir · ${data.rsvp.belum} belum menjawab`}
-          to="/admin/rsvp"
-        />
-      ) : (
-        <Metric label="RSVP" value="—" note="belum ada acara dengan RSVP" to="/admin/acara" />
-      )}
-      <Metric
-        label="Ucapan belum dibalas"
-        value={String(data.guestbookUnreplied)}
-        to="/admin/undangan/ucapan"
-      />
-    </Section>
-  );
-}
-
-function DaySection({ data, live }: { data: HomeResponse; live: boolean }) {
-  const goods = data.buwuh.goods
-    .slice(0, 2)
-    .map((g) => `${g.name} ${g.quantity.toLocaleString("id-ID")}${g.unit ? ` ${g.unit}` : ""}`)
-    .join(", ");
-  return (
-    <Section title="Hari-H" icon={CalendarHeart} live={live}>
-      {data.checkin ? (
-        <Metric
-          label="Sudah check-in"
-          value={`${data.checkin.arrived} / ${data.checkin.invited}`}
-          note={
-            data.checkin.needsReview > 0
-              ? `${data.checkin.needsReview} duplikat perlu diperiksa`
-              : data.checkin.eventName
-          }
-          progress={ratio(data.checkin.arrived, data.checkin.invited)}
-          to="/admin/checkin"
-        />
-      ) : (
-        <Metric
-          label="Check-in"
-          value="—"
-          note="belum ada acara dengan check-in"
-          to="/admin/acara"
-        />
-      )}
-      <Metric
-        label="Buwuh"
-        value={formatRupiah(data.buwuh.amountTotal)}
-        note={[`${data.buwuh.count} pemberi`, goods].filter(Boolean).join(" · ")}
-        to="/admin/buwuh"
-      />
-      <Metric
-        label="Perangkat online"
-        value={`${data.devices.online} / ${data.devices.active}`}
-        note={
-          data.devices.pending > 0
-            ? `${data.devices.pending} belum dipasang`
-            : data.devices.active === 0
-              ? "belum ada perangkat"
-              : "semua sudah dipasang"
-        }
-        to="/admin/perangkat"
-      />
-    </Section>
-  );
-}
-
-function MoneySection({ data }: { data: HomeResponse }) {
-  const v = data.vendors.summary;
-  return (
-    <Section title="Keuangan" icon={Wallet}>
-      <Metric
-        label="Hadiah & buwuh masuk"
-        value={formatRupiah(
-          data.gifts.amplopTotal + data.gifts.transferTotal + data.buwuh.amountTotal,
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="text-sm font-medium">{task.text}</span>
+          {task.note && <span className="text-sm text-muted-foreground">{task.note}</span>}
+        </span>
+        {task.due && (
+          <span
+            className={cn(
+              "shrink-0 text-sm tabular-nums",
+              task.urgent ? "font-medium text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {formatDue(task.due)}
+          </span>
         )}
-        note={`Hadiah ${formatRupiah(data.gifts.amplopTotal + data.gifts.transferTotal)} · Buwuh ${formatRupiah(data.buwuh.amountTotal)}`}
-        to="/admin/hadiah"
-      />
-      <Metric
-        label="Vendor dibayar"
-        value={formatRupiah(v.paidTotal)}
-        note={`dari ${formatRupiah(v.contractTotal)} · sisa ${formatRupiah(v.remaining)} · ${v.selectedCount}/${v.categoryCount} kategori dipesan`}
-        progress={ratio(v.paidTotal, v.contractTotal)}
-        to="/admin/vendor"
-      />
-      {data.vendors.due.length > 0 && (
-        <ul className="flex flex-col gap-2 py-2.5">
-          {data.vendors.due.slice(0, 3).map((vendor) => (
-            <li key={vendor.id}>
-              <Link
-                to="/admin/vendor"
-                className="flex items-center justify-between gap-3 text-sm hover:opacity-80"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{vendor.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {vendor.categoryName} · lunas {vendor.dueOn}
-                  </span>
-                </span>
-                <Badge variant={vendor.state === "terlambat" ? "destructive" : "secondary"}>
-                  {vendor.state === "terlambat" ? "Terlambat" : "Segera"}
-                </Badge>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  );
-}
-
-function Countdown({ eventDate }: { eventDate: string | null }) {
-  if (!eventDate) {
-    return (
-      <Link to="/admin/acara" className="text-sm text-muted-foreground underline">
-        Atur tanggal acara
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
-    );
-  }
-  const days = daysUntil(eventDate);
+    </li>
+  );
+}
+
+function TaskList({ tasks }: { tasks: HomeTask[] }) {
+  const [all, setAll] = useState(false);
+  const hidden = tasks.length - TASKS_SHOWN;
   return (
-    <span className="text-sm text-muted-foreground">
-      <span className="font-semibold text-foreground">
-        {days > 0 ? `H-${days}` : days === 0 ? "Hari ini" : `${-days} hari lalu`}
-      </span>{" "}
-      · {formatEventDate(eventDate)}
-    </span>
+    <section aria-labelledby="kerjakan" className="grid gap-3">
+      <h2 id="kerjakan" className="text-lg font-semibold">
+        Kerjakan berikutnya
+      </h2>
+      <Card className="gap-0 overflow-hidden py-0">
+        {tasks.length === 0 ? (
+          <p className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm text-muted-foreground sm:px-6">
+            <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden />
+            Semua sudah beres.
+          </p>
+        ) : (
+          <ul className="divide-y">
+            {(all ? tasks : tasks.slice(0, TASKS_SHOWN)).map((task) => (
+              <TaskRow key={task.key} task={task} />
+            ))}
+          </ul>
+        )}
+        {hidden > 0 && !all && (
+          <Button
+            variant="ghost"
+            className="h-11 w-full justify-start rounded-none border-t px-4 text-muted-foreground sm:px-6"
+            onClick={() => setAll(true)}
+          >
+            Tampilkan {hidden} lainnya
+          </Button>
+        )}
+      </Card>
+    </section>
   );
 }
 
 /**
- * Beranda satu halaman tanpa tab: "Perlu dikerjakan" di atas, lalu tiga bagian (Tamu & RSVP,
- * Hari-H, Keuangan). Urutannya mengikuti tahap acara: di hari-H bagian Hari-H naik ke atas dan
- * data diperbarui tiap 10 detik; sesudah acara Keuangan didahulukan.
+ * Beranda: hitung mundur, satu daftar kerja, dan tiga angka. Isinya mengikuti tahap acara; di hari-H
+ * angkanya naik ke atas daftar dan data diperbarui tiap 10 detik.
  */
 export function HomePage() {
-  // Di hari-H angka check-in dan buwuh berubah terus: perbarui lebih sering.
   const home = useQuery({
     ...homeQuery,
     refetchInterval: (query) =>
-      phaseOf(query.state.data?.eventDate ?? null) === "hari-h" ? 10_000 : 30_000,
+      phaseOf(query.state.data?.events ?? []) === "hari-h" ? 10_000 : 30_000,
   });
-  const data = home.data;
-  const phase = phaseOf(data?.eventDate ?? null);
-  const tasks = data ? buildTasks(data) : [];
   const guide = useGuideSteps();
-
-  const sections = data
-    ? {
-        tamu: <GuestsSection key="tamu" data={data} />,
-        hari: <DaySection key="hari" data={data} live={phase === "hari-h"} />,
-        uang: <MoneySection key="uang" data={data} />,
-      }
-    : null;
-  const order =
-    phase === "hari-h"
-      ? (["hari", "tamu", "uang"] as const)
-      : phase === "selesai"
-        ? (["uang", "hari", "tamu"] as const)
-        : (["tamu", "hari", "uang"] as const);
+  const sideLabels = useSideLabels();
+  const data = home.data;
+  const setup =
+    guide.ready && guide.next && SETUP_STEPS.includes(guide.next.id) ? guide.next : null;
+  const phase = phaseOf(data?.events ?? []);
+  const countdown = data ? countdownText(data.events) : null;
+  const stats = data && (
+    <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+      {statsFor(phase, data, sideLabels).map(
+        (stat) => stat && <StatCard key={stat.label} {...stat} />,
+      )}
+    </div>
+  );
 
   return (
-    <>
-      <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Beranda</h1>
-          {data && <Countdown eventDate={data.eventDate} />}
-        </div>
-        <Link to="/admin/panduan" className={buttonVariants({ variant: "outline", size: "sm" })}>
-          <BookOpen aria-hidden />
-          Panduan
-        </Link>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{countdown ?? "Beranda"}</h1>
+        {data && data.events.length > 0 && (
+          <p className="flex flex-wrap gap-x-1.5 text-muted-foreground">
+            {eventDates(data.events).map((text, i, list) => (
+              <span key={text}>
+                {text}
+                {i < list.length - 1 && " ·"}
+              </span>
+            ))}
+          </p>
+        )}
       </div>
 
       {home.isError && <Alert tone="error">{home.error.message}</Alert>}
 
-      {data && sections && (
-        <div className="flex flex-col gap-4">
-          {guide.ready && guide.next && (
-            <Card className="gap-4">
-              <CardHeader>
-                <CardTitle>
-                  Mulai cepat · {guide.doneCount} dari {guide.total} langkah
-                </CardTitle>
-                <CardDescription>
-                  Berikutnya: {guide.next.title}. {guide.next.why}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full bg-primary transition-all"
-                    style={{ width: `${Math.round((guide.doneCount / guide.total) * 100)}%` }}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link to={guide.next.to as "/admin"} className={buttonVariants()}>
-                    {guide.next.cta}
-                    <ArrowRight aria-hidden />
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          <Card className="gap-3">
-            <CardHeader>
-              <CardTitle className="text-base">
-                Perlu dikerjakan{tasks.length > 0 ? ` (${tasks.length})` : ""}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <TaskList tasks={tasks} />
-            </CardContent>
-          </Card>
-
-          <div className="grid items-start gap-4 lg:grid-cols-3">
-            {order.map((key) => sections[key])}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Daftar tugas: ikon di kiri (segitiga merah = mendesak), teks, membuka halamannya. */
-function TaskList({ tasks }: { tasks: Task[] }) {
-  if (tasks.length === 0) {
-    return (
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-        <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden />
-        Semua sudah beres.
-      </div>
-    );
-  }
-  return (
-    <ul className="grid gap-1 sm:grid-cols-2">
-      {tasks.map((task) => (
-        <li key={task.key}>
-          <Link
-            to={task.to}
-            search={task.search as never}
-            className="flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-accent/60"
-          >
-            <span
-              className={cn(
-                "grid size-8 shrink-0 place-items-center rounded-full",
-                task.urgent ? "bg-destructive/10" : "bg-muted",
-              )}
-            >
-              {task.urgent ? (
-                <AlertTriangle className="size-4 text-destructive" aria-label="Mendesak" />
-              ) : (
-                <ArrowRight className="size-4" aria-hidden />
-              )}
-            </span>
-            <span className={cn("flex-1 text-sm", task.urgent && "font-medium")}>{task.text}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+      {phase === "hari-h" && stats}
+      {data && <TaskList tasks={buildTasks(data, Date.now(), setup)} />}
+      {phase !== "hari-h" && stats}
+    </div>
   );
 }

@@ -2,7 +2,6 @@ import { z } from "zod";
 
 /**
  * Teks tetap halaman undangan yang bisa diganti admin (tab Teks). Kosong = teks bawaan di bawah.
- * Pada judul, kata di antara *bintang* dicetak miring (huruf sambung aksen), mis. "Cerita *kami*".
  * `ayat`: satu frasa per baris; baris terakhir ditulis tangan.
  */
 export const INVITATION_TEXT_DEFAULTS = {
@@ -17,7 +16,7 @@ export const INVITATION_TEXT_DEFAULTS = {
     "kasih dan sayang.",
   ].join("\n"),
   ayatSumber: "QS. Ar-Rum : 21",
-  mempelaiJudul: "Kami yang *berbahagia*",
+  mempelaiJudul: "Kami yang berbahagia",
   mempelaiWanita: "Mempelai wanita",
   mempelaiPria: "Mempelai pria",
   ceritaJudul: "Cerita kami",
@@ -27,7 +26,7 @@ export const INVITATION_TEXT_DEFAULTS = {
   siaranJudul: "Siaran langsung",
   siaranTombol: "Tonton siaran",
   rsvpJudul: "Anda datang?",
-  usaiJudul: "Terima kasih *atas doanya*",
+  usaiJudul: "Terima kasih atas doanya",
   usaiTeks: "Kehadiran dan doa Anda membuat hari kami lengkap.",
   fotoJudul: "Foto dari Anda",
   fotoPengantar:

@@ -44,6 +44,7 @@ export const MEDIA_USERS: { table: string; column: string }[] = [
   { table: "gift_accounts", column: "qr_media_id" },
   { table: "wishlist_items", column: "photo_media_id" },
   { table: "invitation_cover", column: "photo_media_id" },
+  { table: "invitation_cover", column: "opening_photo_media_id" },
   { table: "invitation_cover", column: "closing_photo_media_id" },
   { table: "invitation_cover", column: "story_ig_photo_media_id" },
   { table: "settings", column: "seo_image_media_id" },

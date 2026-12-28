@@ -12,10 +12,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type PhotoId, photo, photoFocus } from "../issue/photos.js";
+import { WARNA } from "./warna.js";
 
 /**
- * Perkakas bersama halaman undangan final (/u/KODE/undangan dan `/`). Warna dan huruf mengikuti
- * sampul: krem, espresso, Corinthia, EB Garamond, Albert Sans. Kelas berawalan `u-`.
+ * Perkakas bersama halaman undangan final (/u/KODE dan `/`). Warna dari warna.css, huruf mengikuti
+ * sampul: Corinthia, Marcellus, Albert Sans. Kelas berawalan `u-`.
  */
 
 /** Kode tamu dari URL; kosong = pengunjung umum di halaman `/`. */
@@ -92,6 +93,27 @@ export function Foto({
   );
 }
 
+/**
+ * Kepala bagian: judul, dan `children` = satu kalimat pengantar di bawahnya. Rata tengah; `kiri` =
+ * rata kiri di layar lebar, untuk bagian yang isinya dua kolom.
+ */
+export function Kepala({
+  judul,
+  kiri = false,
+  children,
+}: {
+  judul: string;
+  kiri?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <header className={`u-kop ${kiri ? "kiri" : ""}`}>
+      <h2 className="u-h2">{judul}</h2>
+      {children}
+    </header>
+  );
+}
+
 /** Label kecil berhuruf kapital berspasi. */
 export function Lbl({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <span className={`u-lbl ${className}`}>{children}</span>;
@@ -113,7 +135,7 @@ export function DrawName({ text, className = "" }: { text: string; className?: s
   );
 }
 
-export function Qr({ code, dark = "#2b2520" }: { code: string; dark?: string }) {
+export function Qr({ code, dark = WARNA.ink }: { code: string; dark?: string }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let off = false;
@@ -170,44 +192,46 @@ export function CopyBtn({
 
 /* ---------- Gerak gulir: satu mesin untuk semua adegan ---------- */
 
-type Scene = {
-  el: HTMLElement;
-  mode: "pin" | "pass";
-  fn?: (p: number) => void;
-  top: number;
-  len: number;
-  last: number;
-};
+/** Garis baca di 62% tinggi layar: adegan maju selama garis ini melewati elemennya. */
+const GARIS = 0.62;
+
+type Scene = { el: HTMLElement; top: number; len: number; last: number };
 const scenes = new Set<Scene>();
 let raf = 0;
 let started = false;
+let vw = 0;
 let vh = 0;
 
+/**
+ * Jarak elemen dari atas halaman menurut tata letaknya. Bukan getBoundingClientRect: halaman sedang
+ * digeser (`translate`) selama sampul terangkat, dan letaknya saat itu meleset 8% tinggi layar.
+ */
+function letak(el: HTMLElement) {
+  let y = 0;
+  for (let e: Element | null = el; e instanceof HTMLElement; e = e.offsetParent) y += e.offsetTop;
+  return y;
+}
+
 function measure() {
-  vh = innerHeight;
+  // Bilah alamat HP yang menyembul dan menghilang mengubah tinggi layar sedikit; garis baca tidak
+  // ikut melompat karenanya.
+  if (innerWidth !== vw || Math.abs(innerHeight - vh) > 150) {
+    vw = innerWidth;
+    vh = innerHeight;
+  }
   for (const s of scenes) {
-    const r = s.el.getBoundingClientRect();
-    const top = r.top + scrollY;
-    if (s.mode === "pin") {
-      s.top = top;
-      s.len = Math.max(1, r.height - vh);
-    } else {
-      s.top = top - vh;
-      s.len = Math.max(1, r.height + vh);
-    }
+    s.top = letak(s.el) - vh * GARIS;
+    s.len = Math.max(1, s.el.offsetHeight);
     s.last = -1;
   }
 }
 function frame() {
   raf = 0;
-  const y = scrollY;
   for (const s of scenes) {
-    if (y < s.top - vh || y > s.top + s.len + vh) continue;
-    const p = Math.min(1, Math.max(0, (y - s.top) / s.len));
-    if (Math.abs(p - s.last) < 0.0005) continue;
+    const p = Math.min(1, Math.max(0, (scrollY - s.top) / s.len));
+    if (p === s.last) continue;
     s.last = p;
     s.el.style.setProperty("--p", p.toFixed(4));
-    s.fn?.(p);
   }
 }
 const kick = () => {
@@ -230,28 +254,22 @@ function start() {
 }
 
 /**
- * Adegan gulir. `pin`: kemajuan 0..1 selama bagian (tinggi > layar, isi sticky) ditahan.
- * `pass`: kemajuan selama elemen melintasi layar. Nilai ditulis ke `--p` pada elemen dan
- * diberikan ke `fn` bila ada; CSS memakai `var(--p)` untuk transform/opacity.
+ * Adegan gulir: `--p` pada elemen berjalan 0..1 selama garis baca melewatinya dari tepi atas ke tepi
+ * bawah. Dua elemen yang bersambungan maju bergantian tanpa jeda.
  */
-export function useScene<T extends HTMLElement>(
-  mode: "pin" | "pass" = "pin",
-  fn?: (p: number) => void,
-) {
+export function useScene<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const fnRef = useRef(fn);
-  fnRef.current = fn;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     start();
-    const s: Scene = { el, mode, fn: (p) => fnRef.current?.(p), top: 0, len: 1, last: -1 };
+    const s: Scene = { el, top: 0, len: 1, last: -1 };
     scenes.add(s);
     remeasure();
     return () => {
       scenes.delete(s);
     };
-  }, [mode]);
+  }, []);
   return ref;
 }
 

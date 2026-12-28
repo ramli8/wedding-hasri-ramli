@@ -17,7 +17,7 @@ import { layoutQuery, useRefresh } from "../../lib/queries.js";
 
 /**
  * Semua teks tetap halaman undangan (judul, label, ayat, penutup). Isian kosong memakai teks bawaan
- * yang tampil samar di dalamnya. Pada judul, *kata* dicetak miring.
+ * yang tampil samar di dalamnya.
  */
 export function TextsPage() {
   const layout = useQuery(layoutQuery);

@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Field } from "@/components/kit/field";
+import { SiteLogo } from "@/components/site-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ThemeProvider } from "@/context/theme-provider";
@@ -47,9 +48,7 @@ function LoginForm() {
     <main className="grid min-h-svh place-items-center bg-muted/40 px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <div className="flex w-full max-w-sm flex-col gap-6 py-10">
         <div className="flex flex-col items-center gap-2 text-center">
-          <span className="grid size-11 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-            H&amp;R
-          </span>
+          <SiteLogo className="size-11 rounded-xl text-sm" />
           <p className="text-lg font-semibold">Hasri &amp; Ramli</p>
         </div>
 

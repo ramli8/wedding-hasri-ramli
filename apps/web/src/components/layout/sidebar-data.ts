@@ -40,9 +40,9 @@ export type NavItem = NavLink | NavCollapsible;
 export type NavGroup = { title: string; items: NavItem[] };
 
 /**
- * Menu admin, diurutkan mengikuti alur kerja: data tamu (Acara → Kelompok → Tamu, lalu RSVP dan
- * Ucapan), isi undangan, alat hari-H (semua yang memakai perangkat terpasang), keuangan, lainnya.
- * Grup tanpa judul tampil paling atas tanpa label.
+ * Menu admin. Di tiap grup yang paling sering dibuka ada di atas; yang diatur sekali di awal
+ * (Kelompok, Acara) di bawah. Grup: tamu dan undangannya, persiapan, alat dan penerimaan di hari-H,
+ * lainnya. Grup tanpa judul tampil paling atas tanpa label.
  */
 export const navGroups: NavGroup[] = [
   {
@@ -50,27 +50,11 @@ export const navGroups: NavGroup[] = [
     items: [{ title: "Beranda", url: "/admin", icon: Home }],
   },
   {
-    title: "Persiapan",
+    title: "Tamu & undangan",
     items: [
-      { title: "Rundown", url: "/admin/rundown", icon: CalendarClock },
-      { title: "Moodboard", url: "/admin/moodboard", icon: Palette },
-      { title: "Tugas panitia", url: "/admin/panitia", icon: ListChecks },
-      { title: "Seserahan", url: "/admin/seserahan", icon: Package },
-    ],
-  },
-  {
-    title: "Tamu",
-    items: [
-      { title: "Acara", url: "/admin/acara", icon: CalendarDays },
-      { title: "Kelompok", url: "/admin/kelompok", icon: Tags },
       { title: "Tamu", url: "/admin/tamu", icon: Users },
       { title: "RSVP", url: "/admin/rsvp", icon: CalendarCheck },
       { title: "Ucapan", url: "/admin/undangan/ucapan", icon: MessageSquareHeart },
-    ],
-  },
-  {
-    title: "Undangan",
-    items: [
       {
         title: "Isi undangan",
         icon: BookHeart,
@@ -85,6 +69,18 @@ export const navGroups: NavGroup[] = [
           { title: "Teks", url: "/admin/undangan/teks" },
         ],
       },
+      { title: "Kelompok", url: "/admin/kelompok", icon: Tags },
+      { title: "Acara", url: "/admin/acara", icon: CalendarDays },
+    ],
+  },
+  {
+    title: "Persiapan",
+    items: [
+      { title: "Vendor", url: "/admin/vendor", icon: Store },
+      { title: "Tugas panitia", url: "/admin/panitia", icon: ListChecks },
+      { title: "Rundown", url: "/admin/rundown", icon: CalendarClock },
+      { title: "Seserahan", url: "/admin/seserahan", icon: Package },
+      { title: "Moodboard", url: "/admin/moodboard", icon: Palette },
     ],
   },
   {
@@ -92,6 +88,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { title: "Check-in", url: "/admin/checkin", icon: ScanLine },
       { title: "Buwuh", url: "/admin/buwuh", icon: HandCoins },
+      { title: "Hadiah", url: "/admin/hadiah", icon: Gift },
       { title: "Doorprize", url: "/admin/doorprize", icon: PartyPopper },
       {
         title: "Photobooth",
@@ -102,13 +99,6 @@ export const navGroups: NavGroup[] = [
         ],
       },
       { title: "Perangkat", url: "/admin/perangkat", icon: Smartphone },
-    ],
-  },
-  {
-    title: "Keuangan",
-    items: [
-      { title: "Hadiah", url: "/admin/hadiah", icon: Gift },
-      { title: "Vendor", url: "/admin/vendor", icon: Store },
     ],
   },
   {

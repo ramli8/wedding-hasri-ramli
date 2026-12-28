@@ -1,12 +1,13 @@
 import { daysUntil, type HomeResponse, isRsvpClosed } from "@wedding/shared";
 import { describe, expect, it } from "vitest";
-import { buildTasks, phaseOf } from "../pages/home-page.js";
 import { rsvpDeadlineText } from "../pages/rsvp-page.js";
+import { buildTasks, countdownText, eventDates, phaseOf } from "./home.js";
 
 const base: HomeResponse = {
-  eventDate: "2027-05-21T03:00:00.000Z",
+  events: [{ name: "Resepsi", startsAt: "2027-05-21T03:00:00.000Z" }],
   guests: { total: 10, neverSent: 0 },
   invitations: { sent: 0, opened: 0, late: 0 },
+  upcoming: [],
   sides: [],
   rsvp: null,
   checkin: null,
@@ -21,7 +22,9 @@ const base: HomeResponse = {
       dueSoonCount: 0,
     },
     due: [],
+    unbooked: [],
   },
+  panitia: { total: 1, due: [] },
   gifts: { count: 0, amplopTotal: 0, transferTotal: 0, barangCount: 0, notThanked: 0 },
   buwuh: { count: 0, amountTotal: 0, goods: [] },
   devices: { active: 0, online: 0, pending: 0 },
@@ -40,6 +43,15 @@ const rsvp: NonNullable<HomeResponse["rsvp"]> = {
   belum: 7,
 };
 
+const payment = (name: string, dueOn: string, state: "terlambat" | "segera") => ({
+  id: name,
+  name,
+  categoryName: "K",
+  dueOn,
+  remaining: 1,
+  state,
+});
+
 describe("daysUntil", () => {
   it("menghitung selisih hari menurut tanggal WIB", () => {
     const now = Date.parse("2027-05-20T20:00:00Z"); // 21 Mei 03.00 WIB
@@ -51,11 +63,26 @@ describe("daysUntil", () => {
 });
 
 describe("buildTasks", () => {
+  it("menagih pesan jelang acara dan membuka antreannya", () => {
+    const upcoming = [
+      { eventId: "e1", eventName: "Resepsi", startsAt: "2027-05-22T03:00:00.000Z", count: 12 },
+    ];
+    const at = (now: string) => buildTasks({ ...base, upcoming }, Date.parse(now))[0];
+    expect(at("2027-05-19T03:00:00Z")).toEqual({
+      key: "upcoming-e1",
+      text: "12 tamu Resepsi belum diingatkan, 3 hari lagi",
+      to: "/admin/tamu",
+      search: { kirim: "jelang", acara: "e1" },
+    });
+    expect(at("2027-05-21T03:00:00Z")?.text).toContain("besok");
+    expect(at("2027-05-22T01:00:00Z")?.text).toContain("hari ini");
+  });
+
   it("kosong bila tidak ada yang perlu dikerjakan", () => {
     expect(buildTasks(base)).toEqual([]);
   });
 
-  it("hanya memuat yang jumlahnya lebih dari nol, yang mendesak di depan", () => {
+  it("yang mendesak di depan, lalu tenggat terdekat, lalu sisanya", () => {
     const tasks = buildTasks(
       {
         ...base,
@@ -65,32 +92,57 @@ describe("buildTasks", () => {
         guestbookUnreplied: 1,
         vendors: {
           ...base.vendors,
-          summary: { ...base.vendors.summary, overdueCount: 1, dueSoonCount: 2 },
+          due: [
+            payment("Dapur Bunda", "2027-04-20", "terlambat"),
+            payment("Griya Rias", "2027-05-05", "segera"),
+            payment("Sound Jaya", "2027-05-09", "segera"),
+          ],
+          unbooked: ["Gedung", "Dekorasi", "Transportasi", "Souvenir", "MC", "Tenda"],
+        },
+        panitia: {
+          total: 9,
+          due: [
+            { title: "Pesan katering", dueOn: "2027-04-10" },
+            { title: "Ambil seragam", dueOn: "2027-05-03" },
+          ],
         },
       },
       Date.parse("2027-05-01T00:00:00Z"),
     );
     expect(tasks.map((t) => t.key)).toEqual([
+      "chores-late",
       "overdue",
       "review",
+      "chores-soon",
+      "due-soon",
+      "unbooked",
       "unsent",
       "rsvp",
-      "due-soon",
       "guestbook",
     ]);
-    expect(tasks.filter((t) => t.urgent).map((t) => t.key)).toEqual(["overdue", "review"]);
+    expect(tasks.filter((t) => t.urgent)).toHaveLength(3);
+    expect(tasks.find((t) => t.key === "due-soon")).toMatchObject({
+      text: "2 pembayaran vendor segera jatuh tempo",
+      note: "Griya Rias, Sound Jaya",
+      due: "2027-05-05",
+    });
+    expect(tasks.find((t) => t.key === "unbooked")).toMatchObject({
+      text: "6 vendor belum dipesan",
+      note: "Gedung, Dekorasi, Transportasi, Souvenir, +2",
+    });
   });
 
-  it("RSVP: menyebut sisa hari menjelang ditutup, lalu hilang setelah hari acara", () => {
+  it("RSVP: menyebut sisa hari menjelang ditutup, lalu hilang setelah ditutup", () => {
     const text = (now: string, startsAt: string | null = rsvp.startsAt) =>
       buildTasks({ ...base, rsvp: { ...rsvp, startsAt } }, Date.parse(now)).map((t) => t.text);
-    expect(text("2027-05-06T05:00:00Z")).toEqual(["7 tamu belum menjawab RSVP"]);
-    expect(text("2027-05-07T05:00:00Z")).toEqual([
+    // Acaranya 21 Mei, jadi hari terakhir RSVP 20 Mei.
+    expect(text("2027-05-05T05:00:00Z")).toEqual(["7 tamu belum menjawab RSVP"]);
+    expect(text("2027-05-06T05:00:00Z")).toEqual([
       "RSVP ditutup 14 hari lagi, 7 tamu belum menjawab",
     ]);
-    expect(text("2027-05-21T05:00:00Z")).toEqual(["Hari terakhir RSVP, 7 tamu belum menjawab"]);
-    expect(text("2027-05-21T17:00:00Z")).toEqual([]);
-    expect(text("2027-05-21T17:00:00Z", null)).toEqual(["7 tamu belum menjawab RSVP"]);
+    expect(text("2027-05-20T05:00:00Z")).toEqual(["Hari terakhir RSVP, 7 tamu belum menjawab"]);
+    expect(text("2027-05-20T17:00:00Z")).toEqual([]);
+    expect(text("2027-05-20T17:00:00Z", null)).toEqual(["7 tamu belum menjawab RSVP"]);
   });
 
   it("undangan lama belum dibuka: tersaring di daftar tamu, hilang setelah acara", () => {
@@ -116,6 +168,39 @@ describe("buildTasks", () => {
     ]);
   });
 
+  it("langkah awal Panduan yang belum selesai ikut masuk daftar", () => {
+    const setup = { id: "kelompok", title: "Buat kelompok tamu", to: "/admin/kelompok" };
+    expect(buildTasks(base, Date.parse("2027-01-01T00:00:00Z"), setup)).toEqual([
+      { key: "kelompok", text: "Buat kelompok tamu", to: "/admin/kelompok" },
+    ]);
+  });
+
+  it("menagih HP penjaga mulai 14 hari sebelum acara, dan berhenti setelah acara", () => {
+    const checkin = { eventName: "R", invited: 10, arrived: 0, needsReview: 0 };
+    const keys = (now: string, active = 0) =>
+      buildTasks(
+        { ...base, checkin, devices: { active, online: 0, pending: 0 } },
+        Date.parse(now),
+      ).map((t) => t.key);
+    expect(keys("2027-05-06T05:00:00Z")).toEqual([]);
+    expect(keys("2027-05-07T05:00:00Z")).toEqual(["devices"]);
+    expect(keys("2027-05-07T05:00:00Z", 1)).toEqual([]);
+    expect(keys("2027-05-23T05:00:00Z")).toEqual([]);
+  });
+
+  it("mulai hari-H, persiapan yang belum beres tidak ditagih lagi", () => {
+    const home: HomeResponse = {
+      ...base,
+      guests: { total: 10, neverSent: 4 },
+      vendors: { ...base.vendors, unbooked: ["Gedung"] },
+      panitia: { total: 0, due: [] },
+      coupleFilled: false,
+    };
+    expect(buildTasks(home, Date.parse("2027-05-20T05:00:00Z"))).toHaveLength(4);
+    expect(buildTasks(home, Date.parse("2027-05-21T05:00:00Z"))).toEqual([]);
+    expect(buildTasks(home, Date.parse("2027-05-25T00:00:00Z"))).toEqual([]);
+  });
+
   it("mengingatkan bila belum ada tamu atau profil mempelai belum lengkap", () => {
     expect(
       buildTasks({ ...base, guests: { total: 0, neverSent: 0 }, coupleFilled: false }).map(
@@ -125,24 +210,48 @@ describe("buildTasks", () => {
   });
 });
 
-describe("phaseOf", () => {
-  it("persiapan sebelum hari acara, hari-h pada tanggal WIB acara, selesai sesudahnya", () => {
-    const event = "2027-05-21T03:00:00.000Z"; // 10.00 WIB
-    expect(phaseOf(event, Date.parse("2027-05-20T16:59:00Z"))).toBe("persiapan"); // 23.59 WIB
-    expect(phaseOf(event, Date.parse("2027-05-20T17:00:00Z"))).toBe("hari-h"); // 00.00 WIB
-    expect(phaseOf(event, Date.parse("2027-05-21T16:59:00Z"))).toBe("hari-h");
-    expect(phaseOf(event, Date.parse("2027-05-21T17:00:00Z"))).toBe("selesai");
-    expect(phaseOf(null)).toBe("persiapan");
+describe("tahap dan hitung mundur", () => {
+  const events = [
+    { name: "Akad Nikah", startsAt: "2027-05-21T00:00:00.000Z" }, // Jumat 07.00 WIB
+    { name: "Resepsi", startsAt: "2027-05-22T03:00:00.000Z" }, // Sabtu 10.00 WIB
+  ];
+  const at = (now: string) => [
+    phaseOf(events, Date.parse(now)),
+    countdownText(events, Date.parse(now)),
+  ];
+
+  it("mengikuti tanggal WIB, dan baru selesai setelah acara terakhir", () => {
+    expect(at("2027-05-11T05:00:00Z")).toEqual(["persiapan", "10 hari lagi"]);
+    expect(at("2027-05-20T16:59:00Z")).toEqual(["persiapan", "Besok Akad Nikah"]); // 23.59 WIB
+    expect(at("2027-05-20T17:00:00Z")).toEqual(["hari-h", "Hari ini Akad Nikah"]); // 00.00 WIB
+    expect(at("2027-05-21T17:00:00Z")).toEqual(["hari-h", "Hari ini Resepsi"]);
+    expect(at("2027-05-22T17:00:00Z")).toEqual(["selesai", "1 hari setelah acara"]);
+  });
+
+  it("dua acara di hari yang sama, acara berselang seminggu, dan tanpa tanggal", () => {
+    const sameDay = events.map((e) => ({ ...e, startsAt: "2027-05-21T03:00:00.000Z" }));
+    expect(countdownText(sameDay, Date.parse("2027-05-21T03:00:00Z"))).toBe(
+      "Hari ini Akad Nikah dan Resepsi",
+    );
+    const apart = [{ name: "Akad", startsAt: "2027-05-15T03:00:00.000Z" }, ...events.slice(1)];
+    expect(phaseOf(apart, Date.parse("2027-05-18T03:00:00Z"))).toBe("persiapan");
+    expect(countdownText(apart, Date.parse("2027-05-18T03:00:00Z"))).toBe("4 hari lagi");
+    expect(phaseOf([])).toBe("persiapan");
+    expect(countdownText([])).toBeNull();
+  });
+
+  it("tahun hanya ditulis di acara terakhir", () => {
+    expect(eventDates(events)).toEqual(["Akad Nikah Jumat, 21 Mei", "Resepsi Sabtu, 22 Mei 2027"]);
   });
 });
 
 describe("batas RSVP", () => {
-  const event = "2027-05-20T17:00:00.000Z"; // 21 Mei 00.00 WIB
+  const event = "2027-05-21T17:00:00.000Z"; // 22 Mei 00.00 WIB
   const lastMinute = Date.parse("2027-05-21T16:59:59Z"); // 21 Mei 23.59 WIB
   const nextDay = Date.parse("2027-05-21T17:00:00Z"); // 22 Mei 00.00 WIB
 
-  it("terbuka sampai hari acara berakhir (WIB), ditutup besoknya, juga bila acaranya berjam", () => {
-    for (const startsAt of [event, "2027-05-21T11:00:00.000Z"]) {
+  it("terbuka sampai sehari sebelum acara (WIB), ditutup di hari acara, juga bila acaranya berjam", () => {
+    for (const startsAt of [event, "2027-05-22T03:00:00.000Z"]) {
       expect(isRsvpClosed(startsAt, lastMinute)).toBe(false);
       expect(isRsvpClosed(startsAt, nextDay)).toBe(true);
     }

@@ -1,6 +1,7 @@
 import {
   panitiaDoneSchema,
   panitiaMemberInputSchema,
+  panitiaTaskBulkSchema,
   panitiaTaskInputSchema,
   panitiaTokenSchema,
 } from "@wedding/shared";
@@ -14,6 +15,7 @@ import { validate } from "../http/validate.js";
 import {
   createMember,
   createTask,
+  createTasks,
   deleteMember,
   deleteTask,
   findMemberByToken,
@@ -54,6 +56,9 @@ export function panitiaAdminRoutes({ db, config }: AppDeps) {
     })
     .post("/tasks", validate("json", panitiaTaskInputSchema), async (c) =>
       c.json({ task: await createTask(db, c.req.valid("json")) }, 201),
+    )
+    .post("/tasks/bulk", validate("json", panitiaTaskBulkSchema), async (c) =>
+      c.json({ count: await createTasks(db, c.req.valid("json").tasks) }, 201),
     )
     .put(
       "/tasks/:id",

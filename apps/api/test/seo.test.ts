@@ -162,12 +162,12 @@ describe("halaman tamu dengan tag Open Graph", () => {
     expect(meta).toMatchObject({ format: "jpeg", width: 1200, height: 1500 });
   });
 
-  it("memakai teks bawaan bila belum diatur dan kode juga berlaku di /undangan", async () => {
+  it("memakai teks bawaan bila belum diatur; alamat lama /undangan menunjuk alamat baru", async () => {
     await saveSettings();
     await addGuest();
     const html = await (await app.request("/u/abc234/undangan")).text();
     expect(html).toContain("Undangan pernikahan Hasri &amp; Ramli");
-    expect(html).toContain('property="og:url" content="https://contoh.com/u/ABC234/undangan"');
+    expect(html).toContain('property="og:url" content="https://contoh.com/u/ABC234"');
     expect(html).not.toContain("og:image");
   });
 

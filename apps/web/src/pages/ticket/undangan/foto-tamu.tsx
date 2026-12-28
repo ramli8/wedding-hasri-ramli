@@ -4,8 +4,8 @@ import { Check, ImagePlus, LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { ApiError } from "../../../lib/api.js";
 import { publicApi } from "../../../lib/public-api.js";
-import { Judul, useUndangan } from "./data.js";
-import { useCode } from "./kit.js";
+import { useUndangan } from "./data.js";
+import { Kepala, useCode } from "./kit.js";
 
 /**
  * Foto dari tamu, tampil mulai hari acara pertama. Berkas dikirim satu per satu dalam ukuran asli,
@@ -68,12 +68,9 @@ export function FotoTamu() {
   const penuh = remaining === 0;
   return (
     <div className="u-ft u-sec u-wrap">
-      <header className="u-sec-head c">
-        <h2 className="u-h2">
-          <Judul text={texts.fotoJudul} />
-        </h2>
-      </header>
-      {texts.fotoPengantar && <p className="u-p u-ft-note">{texts.fotoPengantar}</p>}
+      <Kepala judul={texts.fotoJudul}>
+        {texts.fotoPengantar && <p className="u-p">{texts.fotoPengantar}</p>}
+      </Kepala>
       {items.length > 0 && (
         <ul className="u-ft-grid" aria-label="Foto yang sudah Anda kirim">
           {items.map((item, i) => (

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronsUpDown } from "lucide-react";
+import { SiteLogo } from "@/components/site-logo";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +20,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { weddingDateLabel } from "@/lib/datetime";
-import { eventsQuery } from "@/lib/queries";
+import { eventsQuery, seoQuery } from "@/lib/queries";
 import { NavGroup } from "./nav-group";
 import { NavUser } from "./nav-user";
 import { navGroups } from "./sidebar-data";
@@ -28,6 +29,7 @@ import { navGroups } from "./sidebar-data";
 function TeamSwitcher() {
   const { isMobile } = useSidebar();
   const date = weddingDateLabel(useQuery(eventsQuery).data ?? []);
+  const logo = useQuery(seoQuery).data?.logo?.id;
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -37,9 +39,7 @@ function TeamSwitcher() {
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-xs font-bold text-sidebar-primary-foreground">
-                H&amp;R
-              </div>
+              <SiteLogo version={logo} className="size-8 rounded-lg text-xs" />
               <div className="grid flex-1 text-start text-sm leading-tight">
                 <span className="truncate font-semibold">Hasri &amp; Ramli</span>
                 {date && <span className="truncate text-xs">{date}</span>}
@@ -57,9 +57,7 @@ function TeamSwitcher() {
               Pernikahan
             </DropdownMenuLabel>
             <DropdownMenuItem className="gap-2 p-2">
-              <div className="flex size-6 items-center justify-center rounded-sm border text-[9px] font-bold">
-                H&amp;R
-              </div>
+              <SiteLogo version={logo} className="size-6 rounded-sm text-[9px]" />
               Hasri &amp; Ramli
             </DropdownMenuItem>
           </DropdownMenuContent>

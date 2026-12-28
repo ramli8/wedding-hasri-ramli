@@ -10,8 +10,8 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { adminApi } from "../../../lib/admin-api.js";
 import { publicApi } from "../../../lib/public-api.js";
 import { PesanSuara } from "../issue/pesan-suara.js";
-import { Judul, useUndangan } from "./data.js";
-import { Lbl, setNamaTamu, useCode, useNamaTamu } from "./kit.js";
+import { useUndangan } from "./data.js";
+import { Kepala, Lbl, setNamaTamu, useCode, useNamaTamu } from "./kit.js";
 import { ticketQuery } from "./rsvp.js";
 
 /**
@@ -25,14 +25,14 @@ const PAGE = 10;
 const KEY = ["undangan-ucapan"];
 
 const dateFmt = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
-/** Waktu singkat ala kolom komentar Instagram: "baru saja", "5 mnt", "3 j", "2 h", "1 mgg", lalu tanggal. */
+/** Umur ucapan: "baru saja", "5 menit", "3 jam", "2 hari", "1 minggu", lalu tanggal. Tidak disingkat: "2 h" bisa terbaca jam. */
 function when(iso: string) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   if (s < 60) return "baru saja";
-  if (s < 3600) return `${Math.floor(s / 60)} mnt`;
-  if (s < 86400) return `${Math.floor(s / 3600)} j`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)} h`;
-  if (s < 5 * 7 * 86400) return `${Math.floor(s / (7 * 86400))} mgg`;
+  if (s < 3600) return `${Math.floor(s / 60)} menit`;
+  if (s < 86400) return `${Math.floor(s / 3600)} jam`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)} hari`;
+  if (s < 5 * 7 * 86400) return `${Math.floor(s / (7 * 86400))} minggu`;
   return dateFmt.format(new Date(iso));
 }
 
@@ -94,7 +94,7 @@ function Form({
     if (ready) send.mutate();
   };
   return (
-    <form className={`u-uc-form ${compact ? "c" : ""}`} onSubmit={submit}>
+    <form className={`u-kartu u-uc-form ${compact ? "c" : ""}`} onSubmit={submit}>
       <label className="u-sr" htmlFor={`${id}-m`}>
         {parentId ? "Balasan" : "Ucapan"}
       </label>
@@ -171,7 +171,7 @@ function CoupleForm({ entry, onDone }: { entry: GuestbookEntry; onDone: () => vo
   });
   return (
     <form
-      className="u-uc-form c"
+      className="u-kartu u-uc-form c"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -237,7 +237,7 @@ function Entry({
   return (
     <div className={`u-uc-entry ${reply ? "r" : ""}`}>
       <div className="u-uc-body">
-        <p className={`u-uc-msg ${e.message.length > 160 ? "long" : ""}`}>{e.message}</p>
+        <p className="u-uc-msg">{e.message}</p>
         <div className="u-uc-tools">
           <span className="u-uc-by">
             <b>{e.name}</b> · <time dateTime={e.createdAt}>{when(e.createdAt)}</time>
@@ -281,13 +281,25 @@ function Entry({
   );
 }
 
+/**
+ * Tinggi kartu dalam baris kisi 2px (+10px jarak), dipakai saat dinding ucapan dua kolom: kartu
+ * berselang-seling kiri dan kanan sesuai urutan waktu, dan tidak berpindah kolom saat balasan dibuka.
+ */
+function rowSpan(li: HTMLLIElement) {
+  const ro = new ResizeObserver(() => {
+    li.style.setProperty("--rows", String(Math.ceil((li.offsetHeight + 10) / 2)));
+  });
+  ro.observe(li);
+  return () => ro.disconnect();
+}
+
 function Thread({ t, admin }: { t: GuestbookThread; admin: boolean }) {
   const [replying, setReplying] = useState(false);
   const [unfold, setUnfold] = useState(false);
   const open = () => setReplying(true);
   const folded = !unfold && t.replies.length > FOLD;
   return (
-    <li className="u-uc-thread">
+    <li className="u-kartu u-uc-thread" ref={rowSpan}>
       <Entry e={t} admin={admin} onReply={open} />
       {(t.replies.length > 0 || replying) && (
         <div className="u-uc-replies">
@@ -389,7 +401,10 @@ export function Ucapan({ admin = false }: { admin?: boolean }) {
     getNextPageParam: (last) =>
       last.page * last.pageSize < last.total ? last.page + 1 : undefined,
   });
-  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+  // Ucapan baru yang masuk di antara dua halaman menggeser isinya: yang sudah tampil tidak diulang.
+  const items = [
+    ...new Map(q.data?.pages.flatMap((p) => p.items.map((t) => [t.id, t] as const))).values(),
+  ];
   const first = q.data?.pages[0]?.items ?? [];
   const total = q.data?.pages[0]?.total ?? 0;
   const [all, setAll] = useState(false);
@@ -409,11 +424,7 @@ export function Ucapan({ admin = false }: { admin?: boolean }) {
       )}
       <div className="u-uc7-grid">
         <div className="u-uc7-side">
-          <header className="u-uc-head">
-            <h2 className="u-h2">
-              <Judul text={texts.ucapanJudul} />
-            </h2>
-          </header>
+          <Kepala judul={texts.ucapanJudul} kiri />
           {/* Mempelai tidak menulis ucapan untuk dirinya sendiri: hanya membalas dan menyembunyikan. */}
           {admin ? (
             <p className="u-uc-admin">Mode mempelai: balas atau sembunyikan ucapan dari sini.</p>

@@ -7,6 +7,7 @@ import {
   MAX_PAX,
   type RsvpRequest,
   type RsvpStatus,
+  rsvpLastDay,
   type TicketResponse,
 } from "@wedding/shared";
 import { and, asc, count, desc, eq, getTableColumns, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -112,8 +113,8 @@ export async function submitRsvp(db: Db, input: RsvpRequest & { code: string }) 
 
 /**
  * Menyimpan jawaban RSVP seorang tamu aktif. Dipakai halaman tamu dan admin (yang mencatat
- * jawaban atas nama tamu) dengan aturan yang sama, kecuali batas waktu: setelah hari acara lewat
- * hanya admin yang masih bisa mencatat.
+ * jawaban atas nama tamu) dengan aturan yang sama, kecuali batas waktu: setelah RSVP
+ * ditutup hanya admin yang masih bisa mencatat.
  */
 export async function saveRsvp(
   db: Db,
@@ -139,7 +140,7 @@ export async function saveRsvp(
     throw new AppError(
       409,
       "CONFLICT",
-      `Konfirmasi kehadiran sudah ditutup ${formatEventDate(startsAt)}`,
+      `Konfirmasi kehadiran sudah ditutup ${formatEventDate(rsvpLastDay(startsAt))}`,
     );
   }
 

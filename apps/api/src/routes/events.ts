@@ -1,4 +1,9 @@
-import { eventInputSchema, eventMessageSchema, eventReminderSchema } from "@wedding/shared";
+import {
+  eventInputSchema,
+  eventMessageSchema,
+  eventReminderSchema,
+  eventTemplateSchema,
+} from "@wedding/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../http/env.js";
@@ -10,6 +15,7 @@ import {
   listEvents,
   setEventMessage,
   setEventReminder,
+  setEventTemplate,
   updateEvent,
 } from "../services/events.js";
 import { withUndo } from "../services/undo.js";
@@ -49,6 +55,15 @@ export function eventRoutes({ db, config }: AppDeps) {
         return c.json({
           event: await setEventReminder(db, id, c.req.valid("json").reminderTemplate),
         });
+      },
+    )
+    .put(
+      "/:id/template",
+      validate("param", idParam),
+      validate("json", eventTemplateSchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        return c.json({ event: await setEventTemplate(db, id, c.req.valid("json")) });
       },
     )
     .delete("/:id", validate("param", idParam), async (c) => {

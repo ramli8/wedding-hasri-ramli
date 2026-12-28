@@ -99,7 +99,7 @@ export function Musik({ url, tampil }: { url: string; tampil: boolean }) {
     <button
       ref={tombol}
       type="button"
-      className="u-ms"
+      className="u-kartu u-ms"
       onClick={ganti}
       aria-label={bunyi ? "Matikan musik" : "Nyalakan musik"}
     >

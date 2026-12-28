@@ -510,7 +510,7 @@ Selisih antara rancangan di atas dan yang benar-benar dibangun di fase 1:
 
 **Halaman tamu `/u/KODE`** (tanpa login): tiket QR yang digambar di perangkat (hanya bila ada acara `checkin_enabled` yang diundang), kartu per acara yang diundang (tanggal, jam sesi kelompok atau jam acara, tempat, peta), kartu RSVP untuk acara `has_rsvp`, Tiket terakhir disimpan di `localStorage` per kode, jadi QR tetap terbuka saat sinyal hilang. Gaya halaman memakai token desain admin; desain undangan menyusul di fase 5.
 
-**RSVP:** jawaban boleh diubah sampai hari acara (upsert; lihat "Batas RSVP" di bawah). Jumlah orang hanya ditanyakan untuk tamu **rombongan** yang menjawab hadir; tamu biasa selalu 1 dan "tidak hadir" selalu 0. Hanya tamu yang diundang ke acara itu yang bisa menjawab, dan hanya acara dengan `has_rsvp`.
+**RSVP:** jawaban boleh diubah sampai sehari sebelum acara (upsert; lihat "Batas RSVP" di bawah). Jumlah orang hanya ditanyakan untuk tamu **rombongan** yang menjawab hadir; tamu biasa selalu 1 dan "tidak hadir" selalu 0. Hanya tamu yang diundang ke acara itu yang bisa menjawab, dan hanya acara dengan `has_rsvp`.
 
 **Ucapan dipindah ke fase 5** (keputusan: buku ucapan yang bisa dibaca tamu lain lebih cocok menjadi bagian undangan). Di fase 4 hanya **API dan tabelnya** yang ada; tampilan tamu dan menu admin dikerjakan sebagai slice pertama fase 5 (lihat di bawah). Aturan yang sudah dipasang: ucapan hanya bisa dikirim dari tautan pribadi (kode tamu wajib), nama bawaan = nama undangan (boleh diganti), daftar publik hanya memuat yang tidak disembunyikan dan terbaru dulu. Admin mempelai bisa **membalas** (balasan tampil di bawah ucapan), menyembunyikan, dan menghapus.
 
@@ -747,11 +747,13 @@ Jawa "balen"), sakelar di formulir tamu, lencana di daftar, dan saring `balasKon
 dikirim ke scanner. Pilihan kelompok di formulir tamu kini bisa dicari (`components/kit/combobox.tsx`,
 Popover + Command, cocok pada nama kelompok atau nama pihak).
 
-### Batas RSVP (22 Des 2026)
+### Batas RSVP (22 Des 2026, dimajukan 25 Des 2026)
 
-Tamu bisa menjawab dan mengubah RSVP sampai hari acara berakhir (23.59 WIB); besoknya ditutup.
-Batasnya **dihitung dari tanggal acara** (`isRsvpClosed` di `packages/shared/src/rsvp.ts`, dipakai
-server dan web), jadi tidak ada kolom atau isian baru dan ikut pindah bila tanggal acara diubah.
+Tamu bisa menjawab dan mengubah RSVP sampai sehari sebelum acara (23.59 WIB); di hari acara sudah
+ditutup. Resepsi 22 Mei 2027, jadi hari terakhirnya 21 Mei 2027 (keputusan pemilik; semula sampai
+hari acara berakhir). Batasnya **dihitung dari tanggal acara** (`RSVP_DAYS_BEFORE`, `rsvpLastDay`,
+`rsvpDaysLeft`, dan `isRsvpClosed` di `packages/shared/src/rsvp.ts`, dipakai server dan web), jadi
+tidak ada kolom atau isian baru dan ikut pindah bila tanggal acara diubah.
 Acara tanpa tanggal tidak pernah ditutup. Setelah ditutup `POST /public/rsvp` menjawab 409, halaman
 undangan menampilkan jawaban terakhir tanpa pilihan (tiket QR tetap tampil sampai semua acara lewat,
 lihat "Undangan setelah acara"), sedangkan admin tetap bisa **Catat jawaban**. Halaman RSVP menampilkan tanggal tutup dan menyembunyikan Kirim pengingat
@@ -833,8 +835,8 @@ Permintaan pemilik: buang ciri tampilan yang terasa buatan AI. Sembilan bagian m
 
 - **Judul bagian:** rata tengah di HP dan tablet. Mulai 860px RSVP, Informasi, dan Ucapan menjadi dua kolom dan judulnya rata kiri.
 - **Galeri:** ukuran petak dihitung `susunGaleri` (`undangan/galeri.ts`), terpisah untuk 2 kolom (HP) dan 4 kolom. Pola 15 foto tetap; hanya beberapa foto terakhir yang diubah ukurannya supaya tidak ada ruang kosong (dites 1–80 foto).
-- **Ucapan:** dua kolom kartu baru dipakai mulai tiga ucapan.
-- **Bingkai photobooth** mengikuti tema undangan (krem, espresso, Corinthia, EB Garamond) menggantikan bingkai bunga merah muda, semuanya berlatar krem dan tetap berbunga (permintaan pemilik): **Sampul** (`poster`, foto memudar ke krem), **Kalender** (`strip`, kalender dengan tanggal dilingkari), **Lengkung** (`tiket`, jendela melengkung). Bunganya digambar kode di `lib/booth/flowers.ts` dengan warna undangan: anemon gading, ranunculus sampanye dan tanah liat, daun zaitun. Halaman `/foto/<id>` ikut tema yang sama. Kunci lama dipertahankan.
+- **Ucapan:** dua kolom kartu baru dipakai mulai enam ucapan (sejak 23 Des 2026; sebelumnya tiga), terbaru di kiri atas lalu berselang kanan dan kiri.
+- **Bingkai photobooth** mengikuti tema undangan dan tetap berbunga (permintaan pemilik), menggantikan bingkai bunga merah muda: **Sampul** (`poster`, foto memudar ke latar), **Kalender** (`strip`, kalender dengan tanggal dilingkari), **Lengkung** (`tiket`, jendela melengkung). Halaman `/foto/<id>` ikut tema yang sama. Kunci lama dipertahankan. Warna dan bunganya sekarang lihat "Bingkai photobooth melati" di bawah.
 - **Teks bingkai** tidak lagi ditulis di kode: `GET /booth/config` mengirim `event` (nama pendek mempelai, tanggal dan tempat acara utama lewat `mainEvent`, sama dengan undangan), disimpan di Dexie booth supaya tetap ada tanpa internet.
 
 ### Teks penjelasan admin dan notifikasi (22 Des 2026)
@@ -849,6 +851,65 @@ Permintaan pemilik: buang ciri tampilan yang terasa buatan AI. Sembilan bagian m
 - Berkas foto, suara, dan musik ditahan 2 menit (`UNDO_TTL_MS`), lalu dibuang permanen oleh `purgeUndo` (timer per penghapusan, saat API mulai, dan tiap jam). Selama itu alamat fotonya masih bisa dibuka.
 - Berlaku sekali. Ditolak 409 bila data lain sudah berubah (nama yang sama dibuat lagi, atau induknya ikut dihapus).
 - Tidak ada Urungkan untuk pembatalan check-in, pencabutan perangkat, dan melepas pilihan tamu di wishlist: ketiganya bukan penghapusan data.
+
+### Pesan tamu, perkiraan porsi, dan tugas siap pakai (23 Des 2026)
+
+Empat celah hasil riset yang disetujui pemilik.
+
+- **Empat pesan per acara** (`GUEST_MESSAGE_KINDS`): **Simpan tanggal** (kabar tanggal sebelum undangan, tanpa tautan, meminta balasan), Undangan, Pengingat RSVP, dan **Jelang acara**. Isi dua pesan baru disunting di Pengaturan → Pesan WhatsApp (tabel `event_messages`; tidak ada baris = bawaan). Pesan undangan bawaan kini juga meminta balasan.
+- **Kirim beruntun** memilih Pesan, Acara, dan **Tamu dari** (pihak, diingat per HP supaya tiap mempelai mengirim ke tamunya dari nomornya sendiri). Isi antrean ditentukan server (`queue` di `GET /guests`, `services/guest-messages.ts`): Simpan tanggal = belum dikabari dan belum menerima undangan apa pun; Jelang acara = menjawab hadir (acara tanpa RSVP: yang undangannya sudah terkirim). Pengingat RSVP tetap di halaman RSVP.
+- **Batas 30 pesan WhatsApp per hari** (`WA_DAILY_LIMIT`) per akun admin, karena satu akun = satu nomor. WhatsApp tidak mengumumkan angkanya; 30 adalah perkiraan hati-hati. Batasnya lunak: tombol terkunci sampai admin menekan **Tetap kirim**. Dihitung dari `guest_messages`, satu baris per kiriman semua jenis pesan tamu, termasuk kirim ulang; membatalkan tanda menghapus catatannya. Instagram dan yang ditandai manual tidak dihitung. Ucapan terima kasih di halaman Hadiah juga tidak dihitung.
+- **Beranda** menagih pesan Jelang acara mulai 7 hari sebelum acara (`UPCOMING_DAYS`), langsung membuka antreannya. Tujuh hari, bukan tiga, supaya cukup dengan batas harian.
+- **Perkiraan porsi** di halaman RSVP (`estimatePortions`): tamu yang hadir × orang per tamu (rombongan memakai jumlah dari RSVP), ditambah yang belum menjawab atau belum pasti × persen datang, ditambah panitia dan keluarga. Tiga anggapannya disimpan bersama di `portion_config`; bawaan 2 orang, 85%, 0. Hilang setelah RSVP ditutup.
+- **Daftar siap pakai** di Tugas panitia (`packages/shared/src/panitia-templates.ts`): berkas nikah (Pasal 3 PMA 30/2024), persiapan, pekan acara, setelah acara. Tenggat dihitung dari tanggal akad dan resepsi; yang sudah lewat dikosongkan. Batas daftar KUA = 10 hari kerja sebelum akad dengan melewati libur nasional dan cuti bersama 2027 (SKB 3 Menteri). Tugas yang judulnya sudah ada tidak ditawarkan lagi. Syarat tiap KUA bisa berbeda.
+- Tabel baru (migrasi 0063) terpisah dari `guests`, jadi sinkron scanner tidak tersentuh.
+
+### Sidebar dan Beranda dirombak (23 Des 2026)
+
+Menggantikan "Sidebar dan Beranda ditata ulang (13 Nov 2026)". Pemilik tidak menyukai Beranda lama: fakta yang sama tertulis sampai tiga kali, dan kotak Hari-H penuh nol berbulan-bulan sebelum acara.
+
+- **Sidebar** empat grup: **Tamu & undangan** (Tamu, RSVP, Ucapan, Isi undangan, Kelompok, Acara) · **Persiapan** (Vendor, Tugas panitia, Rundown, Seserahan, Moodboard) · **Hari-H** (Check-in, Buwuh, Hadiah, Doorprize, Photobooth, Perangkat) · **Lainnya** (Pengaturan, Panduan). Grup Undangan dan Keuangan dilebur. Di tiap grup yang paling sering dibuka ada di atas. Alamat halaman tidak berubah.
+- **Beranda** = hitung mundur, daftar **Kerjakan berikutnya**, tiga angka. Kartu Mulai cepat, tiga kotak ringkasan, dan tombol Panduan dihapus; langkah awal Panduan yang belum selesai masuk ke daftar.
+- **Kerjakan berikutnya** (`buildTasks` di `lib/home.ts`): yang mendesak dulu, lalu tenggat terdekat, lalu sisanya. Baru: tugas panitia yang terlambat atau jatuh tempo dalam 14 hari, kategori vendor yang belum dipesan, tugas panitia yang masih kosong, dan HP penjaga yang belum dipasang (mulai H-14). Enam baris tampil, sisanya dibuka lewat tombol. Tagihan persiapan berhenti mulai hari-H.
+- **Tahap** dihitung dari semua acara bertanggal, bukan yang paling awal saja: akad 21 Mei dan resepsi 22 Mei sama-sama hari-H, dan "selesai" baru setelah resepsi. Sebelumnya Beranda sudah menganggap acara selesai pada hari resepsi.
+- **Tiga angka**: persiapan = Tamu, RSVP hadir, Vendor dipesan; hari-H = check-in, Buwuh, Perangkat online (di atas daftar, diperbarui tiap 10 detik); selesai = Tamu hadir, Buwuh, Hadiah. Rincian per pihak ditulis di bawah angka tamu dan check-in bila lebih dari satu pihak terisi.
+- `GET /admin/home`: `eventDate` diganti `events`; ditambah `vendors.unbooked` dan `panitia`; `vendors.due` tidak lagi dipotong lima.
+
+### Alamat undangan tamu (23 Des 2026)
+
+- Tautan tamu cukup `/u/KODE`; akhiran `/undangan` dihapus (alamat lama dialihkan). Tautan dengan nama tamu dibahas dan tidak dipakai: nama saja bisa ditebak, padahal kode melindungi RSVP, tiket, rekening, dan alamat kado.
+- Kode yang salah, atau milik tamu yang sudah dihapus, dialihkan ke `/` (undangan umum, pengunjung mengisi nama sendiri). Hanya untuk jawaban 400/404; gangguan jaringan, server, dan batas percobaan tetap menampilkan pesan supaya tamu asli tidak kehilangan RSVP dan tiketnya.
+
+### Warna undangan dari dekor (25 Des 2026)
+
+Palet krem dan espresso diganti cokelat gelap, putih, dan hijau, mengikuti foto dekor pelaminan (gebyok kayu gelap, bunga putih, daun hijau). Susunan halaman tetap seperti 1 Des 2026.
+
+- **Keputusan pemilik:** latar cokelat muda (`#d6c0a8`) dicoba lebih dulu, lalu diganti cokelat gelap supaya sama dengan kayu dekornya. Hijau hanya aksen, paling banyak 5–10%; satu bagian penuh berlatar hijau ditolak. Pada hari yang sama redesain kartu, ornamen gunungan, melati (gambar dan three.js), dan katalog 10 desain per bagian juga dicoba lalu dibatalkan. Yang dipakai adalah bentuk asli yang dipoles.
+- **Cokelat:** latar `#512f22`, bagian berselang (RSVP, Informasi) `#46271c`. Diambil dari foto dekornya: tiga kelompok warna kayu terbesar di foto itu `#4b2519`, `#673a2b`, dan `#7f5041` (21–23% dari piksel cokelatnya masing-masing), dan latar berada di antara dua yang pertama.
+- **Putih** untuk kartu dan tulisan. Kelas `u-kartu` mengganti nilai token menjadi versi di atas putih (tulisan cokelat tua, hijau tua), jadi isi kartu tidak perlu aturan warna sendiri. Kartu baru cukup diberi kelas ini.
+- **Hijau** tombol `#5f6f52` di kartu putih dan `#a9b388` langsung di atas cokelat, keduanya dari palet cokelat-hijau-putih yang paling disukai di antara yang ditemukan di [Color Hunt](https://colorhunt.co/palettes/earth) (`#b99470 #fefae0 #a9b388 #5f6f52`, 19.527 suka pada 25 Des 2026). Hijau hangat dipilih karena daun di foto dekor berada di hue 109 (OKLCH) dan pasangan warna dinilai lebih serasi bila huenya berdekatan ([Schloss & Palmer 2011](https://pmc.ncbi.nlm.nih.gov/articles/PMC3037488)).
+- **Hasil ukur** (luas piksel tanpa foto, cokelat/putih/hijau): HP 61/38/1, tablet 67/32/1, laptop 86/14/0. Bagian Mempelai dan Galeri tidak lagi berlatar putih di layar lebar, supaya latarnya tidak melompat dari gelap ke putih.
+- **Kontras:** semua teks, termasuk yang di atas foto, memenuhi [WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) (4,5:1; teks besar 3:1). QR cokelat `#402b1f` di atas putih terbaca `zxing-wasm`, di layar maupun di gambar tiket.
+- **Kode:** token di `undangan/warna.css` (dipakai sampul, undangan, dan halaman foto photobooth), salinannya untuk canvas dan warna bilah alamat HP di `undangan/warna.ts`; `warna.test.ts` menjaga keduanya sama.
+
+### Polesan undangan (25 Des 2026)
+
+- **Huruf:** Corinthia untuk nama dan aksen, Marcellus untuk judul, ayat, dan nama, Albert Sans untuk teks baca dan semua yang bisa diketuk. Marcellus dipilih pemilik dari empat huruf yang dibandingkan di halaman asli (EB Garamond, Marcellus, Ysabeau, Gilda Display); warna kartu tetap putih. Marcellus hanya punya satu tebal dan tidak punya miring, jadi tanda bintang untuk kata miring di judul dihapus. Hurufnya lebih lebar, jadi judul 34px dan ayat 18px di HP, mengecil di bawah 390px supaya "Kami yang berbahagia" dan baris ayat terpanjang tetap sebaris di HP 360px. Label kecil tidak lagi kapital berspasi. Unduhan huruf halaman tamu turun dari 110 KB menjadi 81 KB.
+- **Kartu:** putih rata tanpa garis tepi dan bayangan, dengan dua ukuran sudut saja (`--r` 24px, `--r-2` 20px).
+- **Kepala bagian** satu komponen `Kepala` (judul dan satu kalimat pengantar), jarak ke isinya sama di semua bagian (`--kop`).
+- **Waktu dan tempat:** kalender dan rincian acara menjadi satu kartu, bertumpuk di HP dan dua kolom di laptop. Rinciannya rata kiri: satu baris waktu dan satu baris tempat, masing-masing dengan ikon, isi tebal, dan keterangan di bawahnya. Ini menggantikan teks rata tengah bertumpuk yang tidak disukai pemilik. Tautan di nama gedung diganti tombol "Lihat peta".
+- **Cerita:** jalan penghubung digambar satu lengkung per cerita (`Jalan` di `bagian.tsx`), dan bagian yang sudah dilewati dibuka dengan `clip-path` mengikuti gulir. Sebelumnya satu jalur panjang memakai `stroke-dasharray`. Karena gambarnya ditarik sedangkan garisnya `non-scaling-stroke`, panjang garis di layar berbeda dari panjang jalurnya, sehingga garis hijau berhenti di tengah dan sepotongnya muncul di dekat cerita terakhir. Letak tiap cerita dihitung dari `offsetTop`, karena halaman masih digeser di balik sampul saat pertama kali diukur.
+- **Tanda kasih:** Amplop digital dan Wishlist menjadi dua baris berikon dengan tanda plus, dan isinya terbuka tepat di bawahnya.
+- **Ucapan:** teksnya Albert Sans 18px seperti teks baca lain, nama pengirim 14px dan lebih redup, karena yang dibaca adalah ucapannya. Teks ucapan sempat memakai huruf judul dan dinilai pemilik tidak senada dengan halamannya. Umur ucapan ditulis lengkap ("2 hari", bukan "2 h").
+- **Foto pembuka** punya isian sendiri di **Susunan → Lainnya** (`invitation_cover.opening_photo_media_id`), supaya layar kedua tidak mengulang foto sampul. Bila kosong dipakai foto galeri pertama. Di laptop foto tegak dipotong di 60% dari atas, supaya wajah mempelai berada di atas nama, bukan di baliknya.
+- **Laptop:** tiket sejajar dengan tepi kanan isi.
+
+### Bingkai photobooth melati (25 Des 2026)
+
+- **Bunga:** pemilik meminta melati, dicampur bunga lain supaya tidak membosankan. Isinya melati ronce seperti yang dipakai pengantin wanita, mawar putih gading, kuncup kantil di ujung untai, melati mekar, dan sedikit daun. Menggantikan anemon dan ranunculus yang digambar kode (`flowers.ts`, dihapus).
+- **Gambar:** dua gambar tembus pandang seukuran cetak di `apps/web/src/assets/booth/`: `melati-atas.webp` menjuntai dari sudut kanan atas, `melati-bawah.webp` memeluk sudut kiri bawah. Keduanya dirender dari model 3D buatan sendiri, tanpa aset orang lain. Namanya didaftarkan di `globPatterns` (`vite.config.ts`) supaya ikut tersimpan di laptop booth dan bingkainya utuh saat offline.
+- **Warna dan huruf:** latar cokelat `#512f22`, tulisan putih, kalender dan QR di kartu putih, lingkaran dan garis hijau, semuanya dari `undangan/warna.ts`. Nama memakai Corinthia, sisanya Albert Sans. EB Garamond tidak dipakai lagi di mana pun dan paketnya dihapus.
+- **Cetak:** tulisan paling dekat 48 px (4 mm) dari tepi, karena printer tanpa tepi memotong 2–3 mm. Latar gelap memakai lebih banyak tinta dan biasanya tercetak lebih tua daripada di layar, jadi warnanya perlu dicek dengan satu cetakan di Epson L3110.
 
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 

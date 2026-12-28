@@ -385,7 +385,8 @@ export const extrasInputSchema = z.object({
     }),
   giftAddressName: optionalText(120, "Nama penerima"),
   giftAddress: optionalText(400, "Alamat pengiriman"),
-  /** Foto bagian penutup dan foto profil di tautan Instagram cerita. */
+  /** Foto bagian pembuka, bagian penutup, dan foto profil di tautan Instagram cerita. */
+  openingPhotoMediaId: photoId,
   closingPhotoMediaId: photoId,
   storyIgPhotoMediaId: photoId,
 });
@@ -396,6 +397,7 @@ export const extrasSchema = z.object({
   storyInstagram: z.string().nullable(),
   giftAddressName: z.string().nullable(),
   giftAddress: z.string().nullable(),
+  openingPhoto: mediaRefSchema.nullable(),
   closingPhoto: mediaRefSchema.nullable(),
   storyIgPhoto: mediaRefSchema.nullable(),
 });
@@ -447,6 +449,7 @@ export const invitationResponseSchema = z.object({
   story: z.array(storyItemSchema),
   storyInstagram: z.string().nullable(),
   storyIgPhoto: mediaRefSchema.nullable(),
+  openingPhoto: mediaRefSchema.nullable(),
   closingPhoto: mediaRefSchema.nullable(),
   /** Teks halaman, sudah digabung dengan bawaan. */
   texts: invitationTextsSavedSchema,

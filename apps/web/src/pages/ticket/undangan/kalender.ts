@@ -44,7 +44,7 @@ export function googleCalendarUrl(a: AcaraKalender) {
 
 /** Teks bebas dalam .ics: escape \ ; , dan baris baru (RFC 5545 §3.3.11). */
 const esc = (s: string) =>
-  s.replace(/\\/g, "\\\\").replace(/;/g, ";").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 export function buatIcs(a: AcaraKalender, sekarang = new Date()) {
   return [

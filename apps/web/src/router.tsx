@@ -119,19 +119,22 @@ const guestsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/tamu",
   // ?acara=<id> dan ?kelompok=<id> membuka daftar tamu yang sudah disaring (dari kartu Acara /
-  // halaman Kelompok); ?kirim=antre membuka antrean kirim undangan dan ?saring=belum-dibuka(-lama)
+  // halaman Kelompok); ?kirim=antre|tanggal|jelang membuka Kirim beruntun dan ?saring=belum-dibuka(-lama)
   // menyaring undangan yang belum dibuka (keduanya dari Beranda).
   validateSearch: (
     search: Record<string, unknown>,
   ): {
     acara?: string;
     kelompok?: string;
-    kirim?: "antre";
+    kirim?: "antre" | "tanggal" | "jelang";
     saring?: "belum-dibuka" | "belum-dibuka-lama";
   } => ({
     acara: typeof search.acara === "string" && search.acara ? search.acara : undefined,
     kelompok: typeof search.kelompok === "string" && search.kelompok ? search.kelompok : undefined,
-    kirim: search.kirim === "antre" ? "antre" : undefined,
+    kirim:
+      search.kirim === "antre" || search.kirim === "tanggal" || search.kirim === "jelang"
+        ? search.kirim
+        : undefined,
     saring:
       search.saring === "belum-dibuka" || search.saring === "belum-dibuka-lama"
         ? search.saring
@@ -339,10 +342,15 @@ const settingsChildren = [
     path: "pesan",
     validateSearch: (
       search: Record<string, unknown>,
-    ): { acara?: string; jenis?: "pengingat" | "terima-kasih" } => ({
+    ): { acara?: string; jenis?: "tanggal" | "pengingat" | "jelang" | "terima-kasih" } => ({
       acara: typeof search.acara === "string" && search.acara ? search.acara : undefined,
       jenis:
-        search.jenis === "pengingat" || search.jenis === "terima-kasih" ? search.jenis : undefined,
+        search.jenis === "tanggal" ||
+        search.jenis === "pengingat" ||
+        search.jenis === "jelang" ||
+        search.jenis === "terima-kasih"
+          ? search.jenis
+          : undefined,
     }),
     component: MessageSettings,
   }),
@@ -381,13 +389,19 @@ const errorRoutes = [
   }),
 );
 
-// Halaman pribadi tamu: terbuka tanpa login, dikenali dari kode di URL. Tiket QR dan RSVP kini
-// menjadi bagian dari satu halaman undangan penuh, jadi alamat tanpa akhiran dialihkan ke sana.
-const ticketRoute = createRoute({
+// Undangan pribadi tamu: terbuka tanpa login, dikenali dari kode di URL.
+const guestInvitationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/u/$code",
+  component: InvitationPage,
+});
+
+// Alamat lama undangan pribadi (sampai 23 Des 2026).
+const oldGuestInvitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/u/$code/undangan",
   beforeLoad: ({ params }) => {
-    throw redirect({ to: "/u/$code/undangan", params });
+    throw redirect({ to: "/u/$code", params, replace: true });
   },
 });
 
@@ -401,12 +415,6 @@ const mempelaiInvitationRoute = createRoute({
     if (!me) throw redirect({ to: "/admin/masuk" });
   },
   component: MempelaiInvitationPage,
-});
-
-const guestInvitationRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/u/$code/undangan",
-  component: InvitationPage,
 });
 
 // Foto photobooth tamu: dibuka dari QR unik di cetakan 4R, tanpa login.
@@ -510,7 +518,7 @@ const boothAdminRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
-  ticketRoute,
+  oldGuestInvitationRoute,
   guestInvitationRoute,
   mempelaiInvitationRoute,
   guestPhotoRoute,

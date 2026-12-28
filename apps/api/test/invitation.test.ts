@@ -296,6 +296,7 @@ describe("isi undangan untuk tamu", () => {
       story: [],
       storyInstagram: null,
       storyIgPhoto: null,
+      openingPhoto: null,
       closingPhoto: null,
       texts: INVITATION_TEXT_DEFAULTS,
       gallery: [],
@@ -727,23 +728,31 @@ describe("teks dan foto tambahan undangan", () => {
     expect(pub.texts.ayatSumber).toBe(INVITATION_TEXT_DEFAULTS.ayatSumber);
   });
 
-  it("menyimpan foto penutup dan foto Instagram, membersihkan yang diganti", async () => {
+  it("menyimpan foto pembuka, penutup, dan Instagram, membersihkan yang diganti", async () => {
     const a = await uploadPhoto("a.png");
     const b = await uploadPhoto("b.png");
-    const save = (closing: string | null, ig: string | null) =>
-      api.put("/invitation/extras", { closingPhotoMediaId: closing, storyIgPhotoMediaId: ig });
+    const c = await uploadPhoto("c.png");
+    const save = (closing: string | null, ig: string | null, opening: string | null = c.id) =>
+      api.put("/invitation/extras", {
+        openingPhotoMediaId: opening,
+        closingPhotoMediaId: closing,
+        storyIgPhotoMediaId: ig,
+      });
     expect((await save(a.id, a.id)).status).toBe(409);
+    expect((await save(a.id, b.id, a.id)).status).toBe(409);
     expect((await save(a.id, b.id)).status).toBe(200);
     const pub = await read<InvitationResponse>(await app.request("/api/v1/public/invitation"));
+    expect(pub.openingPhoto?.id).toBe(c.id);
     expect(pub.closingPhoto?.id).toBe(a.id);
     expect(pub.storyIgPhoto?.id).toBe(b.id);
     // Foto yang sudah dipakai tidak bisa dipakai bagian lain.
     expect((await api.put("/invitation/cover", { photoMediaId: a.id })).status).toBe(409);
-    expect((await save(null, b.id)).status).toBe(200);
+    expect((await api.put("/invitation/cover", { photoMediaId: c.id })).status).toBe(409);
+    expect((await save(null, b.id, null)).status).toBe(200);
     const left = await ctx.db
       .select()
       .from(mediaTable)
-      .where(inArray(mediaTable.id, [a.id]));
+      .where(inArray(mediaTable.id, [a.id, c.id]));
     expect(left).toEqual([]);
   });
 });

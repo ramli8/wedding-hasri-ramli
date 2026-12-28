@@ -10,6 +10,8 @@ import {
   RSVP_STATUSES,
   type RsvpRow,
   type RsvpStatus,
+  rsvpDaysLeft,
+  rsvpLastDay,
 } from "@wedding/shared";
 import { Bell, CalendarCheck, PencilLine } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -31,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import { formatDateTime } from "../lib/datetime.js";
 import { eventsQuery, rsvpQuery } from "../lib/queries.js";
+import { PortionsCard } from "./rsvp-portions.js";
 import { ReminderDialog } from "./rsvp-reminder-dialog.js";
 
 type StatusKey = RsvpStatus | "belum";
@@ -80,12 +83,12 @@ function Stat({
   );
 }
 
-/** Hari terakhir RSVP = tanggal acara. Null bila acaranya belum bertanggal (tidak pernah ditutup). */
+/** Hari terakhir RSVP dan sisa harinya. Null bila acaranya belum bertanggal (tidak pernah ditutup). */
 export function rsvpDeadlineText(startsAt: string | null, now = Date.now()): string | null {
-  if (!startsAt) return null;
-  const date = formatEventDate(startsAt);
-  if (isRsvpClosed(startsAt, now)) return `Sudah ditutup ${date}`;
-  const days = daysUntil(startsAt, now);
+  const days = rsvpDaysLeft(startsAt, now);
+  if (days === null) return null;
+  const date = formatEventDate(rsvpLastDay(startsAt));
+  if (days < 0) return `Sudah ditutup ${date}`;
   return `Ditutup ${date} (${days === 0 ? "hari ini terakhir" : `${days} hari lagi`})`;
 }
 
@@ -190,6 +193,8 @@ export function RsvpPage() {
   // Setelah ditutup, pengingat tidak berguna: tamu sudah tidak bisa menjawab.
   const closed = rsvp.data ? isRsvpClosed(rsvp.data.event.startsAt) : false;
   const deadline = rsvp.data ? rsvpDeadlineText(rsvp.data.event.startsAt) : null;
+  const eventAt = rsvp.data?.event.startsAt ?? null;
+  const over = eventAt !== null && daysUntil(eventAt) < 0;
 
   return (
     <>
@@ -271,6 +276,8 @@ export function RsvpPage() {
               <Stat key={status} status={status} label={label} value={value} note={note} />
             ))}
           </section>
+          {/* Setelah acaranya lewat, yang berlaku jumlah hadir sebenarnya di Check-in. */}
+          {!over && <PortionsCard rows={rsvp.data.items} config={rsvp.data.portions} />}
 
           <DataTable
             columns={columns}

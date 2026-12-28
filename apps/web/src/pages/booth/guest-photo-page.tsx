@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ApiError } from "../../lib/api.js";
 import { publicApi } from "../../lib/public-api.js";
 import { invitationQuery, longDate, toUndangan } from "../ticket/undangan/data.js";
+import { useWarnaBilah } from "../ticket/undangan/warna-bilah.js";
 
 /** Selama foto belum terunggah dari laptop booth, halaman memeriksa ulang sendiri sesering ini. */
 const RETRY_MS = 15_000;
@@ -33,6 +34,7 @@ async function shareableFile(url: string, name: string): Promise<File | null> {
  * server: halaman menunggu dan memuat ulang sendiri. Gayanya ada di `booth.css` (`.guest-photo`).
  */
 export function GuestPhotoPage() {
+  useWarnaBilah();
   const { id } = route.useParams();
   const photo = useQuery({
     queryKey: ["guest-photo", id],
@@ -92,7 +94,7 @@ export function GuestPhotoPage() {
         {photo.isPending && <p className="guest-photo__text">Memuat foto…</p>}
 
         {photo.isError && (
-          <div className="guest-photo__notice">
+          <div className="guest-photo__notice u-kartu">
             <p className="guest-photo__text">
               {notYet(photo.error)
                 ? "Fotomu sedang dikirim dari photobooth. Halaman ini akan memuat ulang sendiri, atau coba lagi beberapa menit lagi."

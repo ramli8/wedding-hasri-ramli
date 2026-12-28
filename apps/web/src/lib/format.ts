@@ -3,6 +3,15 @@ const rupiah = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 /** 1500000 -> "Rp 1.500.000". */
 export const formatRupiah = (amount: number) => `Rp ${rupiah.format(amount)}`;
 
+const shortDate = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** Tenggat YYYY-MM-DD -> "22 Jan". */
+export const formatDue = (date: string) => shortDate.format(new Date(`${date}T00:00:00Z`));
+
 /** Mengubah isian angka (boleh berpemisah titik/spasi, mis. "1.500.000") menjadi bilangan bulat, atau null. */
 export function parseAmount(text: string): number | null {
   const digits = text.replace(/[.\s]/g, "");

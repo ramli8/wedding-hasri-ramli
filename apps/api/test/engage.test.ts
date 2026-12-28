@@ -199,7 +199,7 @@ describe("RSVP", () => {
     expect((await rsvp(budi.code, resepsi.id, { status: "hadir", pax: 0 })).status).toBe(400);
   });
 
-  it("terbuka sampai hari acara (WIB); besoknya tamu ditolak, admin tetap bisa mencatat", async () => {
+  it("terbuka sampai sehari sebelum acara (WIB); di hari acara tamu ditolak, admin tetap bisa mencatat", async () => {
     const { budi, resepsi } = world;
     // Tanggal WIB, `days` hari dari hari ini, disimpan 00.00 WIB seperti formulir Acara.
     const moveEvent = async (days: number) => {
@@ -214,10 +214,10 @@ describe("RSVP", () => {
       expect(res.status).toBe(200);
     };
 
-    await moveEvent(0);
+    await moveEvent(1);
     expect((await rsvp(budi.code, resepsi.id, { status: "hadir", pax: 4 })).status).toBe(200);
 
-    await moveEvent(-1);
+    await moveEvent(0);
     const late = await rsvp(budi.code, resepsi.id, { status: "tidak_hadir" });
     expect(late.status).toBe(409);
     expect(JSON.stringify(await read(late))).toContain("Konfirmasi kehadiran sudah ditutup");

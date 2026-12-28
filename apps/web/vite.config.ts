@@ -7,15 +7,19 @@ import { VitePWA } from "vite-plugin-pwa";
 // Server API untuk proxy; uji e2e memakai port lain agar tidak bentrok dengan server pengembangan.
 const apiTarget = process.env.API_TARGET ?? "http://localhost:3000";
 
-// Lewat Cloudflare Quick Tunnel browser mengirim Origin https://xxx.trycloudflare.com, yang ditolak
-// pemeriksaan Origin di API (403 "Origin tidak diizinkan"). Khusus server pengembangan, Origin itu
-// ditulis ulang menjadi origin lokal; API dan produksi tetap memeriksa Origin apa adanya.
+// Lewat Cloudflare Quick Tunnel browser mengirim Origin https://xxx.trycloudflare.com (kadang
+// bertingkat: xxx.z1.trycloudflare.com), yang ditolak pemeriksaan Origin di API (403 "Origin tidak
+// diizinkan"). Khusus server pengembangan, Origin itu ditulis ulang menjadi origin lokal; API dan
+// produksi tetap memeriksa Origin apa adanya.
 const devProxy: ProxyOptions = {
   target: apiTarget,
   configure: (proxy) => {
     proxy.on("proxyReq", (proxyReq) => {
       const origin = proxyReq.getHeader("origin");
-      if (typeof origin === "string" && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin)) {
+      if (
+        typeof origin === "string" &&
+        /^https:\/\/([a-z0-9-]+\.)+trycloudflare\.com$/.test(origin)
+      ) {
         proxyReq.setHeader("origin", "http://localhost:5173");
       }
     });
@@ -40,7 +44,8 @@ export default defineConfig({
       manifest: false,
       workbox: {
         // Seluruh aplikasi, font, dan WASM pembaca QR harus ada di cache agar scanner terbuka offline.
-        globPatterns: ["**/*.{js,css,html,woff2,wasm,png,svg}"],
+        // melati-*: bunga bingkai photobooth, supaya bingkainya tetap utuh saat laptop booth offline.
+        globPatterns: ["**/*.{js,css,html,woff2,wasm,png,svg}", "**/melati-*.webp"],
         // Subset font yang tidak dipakai (bahasa Indonesia hanya butuh latin) tidak perlu di-cache.
         globIgnores: ["**/*vietnamese*", "**/*latin-ext*"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

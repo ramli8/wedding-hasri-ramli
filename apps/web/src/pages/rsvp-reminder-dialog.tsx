@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { DEFAULT_REMINDER_TEMPLATE, type RsvpRow, whatsappUrl } from "@wedding/shared";
+import { type RsvpRow, whatsappUrl } from "@wedding/shared";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { Checkbox } from "@/components/kit/checkbox";
 import { Dialog } from "@/components/kit/dialog";
+import { SendQuotaNotice, useSendQuota } from "@/components/send-quota";
 import { Badge } from "@/components/ui/badge";
 import { adminApi } from "../lib/admin-api.js";
 import { formatDateTime } from "../lib/datetime.js";
-import { renderGuestText } from "../lib/message.js";
-import { eventsQuery, groupsQuery, settingsQuery } from "../lib/queries.js";
+import { messageTemplate, renderGuestText } from "../lib/message.js";
+import { eventsQuery, groupsQuery, sentTodayQuery, settingsQuery } from "../lib/queries.js";
 
 /**
  * Pengingat RSVP: daftar tamu yang belum menjawab, masing-masing dengan tombol WhatsApp. Admin
@@ -36,7 +37,8 @@ export function ReminderDialog({
 
   const event = events.data?.find((e) => e.id === eventId);
   // Isi pesan diatur di Pengaturan → Pesan WhatsApp → Pengingat RSVP.
-  const template = event?.reminderTemplate || DEFAULT_REMINDER_TEMPLATE;
+  const template = event ? messageTemplate("pengingat", event) : "";
+  const quota = useSendQuota();
   const pending = rows.filter((row) => row.status === null);
   const withPhone = pending.filter((row) => row.phone);
   const noPhone = pending.length - withPhone.length;
@@ -47,7 +49,11 @@ export function ReminderDialog({
     mutationFn: (v: { guestId: string; reminded: boolean }) =>
       adminApi.rsvps.markReminded(v.guestId, eventId, v.reminded),
     meta: { toast: "Status pengingat diperbarui" },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["rsvp"] }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["rsvp"] }),
+        queryClient.invalidateQueries({ queryKey: sentTodayQuery.queryKey }),
+      ]),
   });
 
   const textFor = (row: RsvpRow) =>
@@ -112,6 +118,7 @@ export function ReminderDialog({
         <Alert>Isi alamat situs di Pengaturan agar tautan undangan ikut terkirim.</Alert>
       )}
 
+      <SendQuotaNotice quota={quota} />
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {withPhone.length === 0
@@ -136,7 +143,7 @@ export function ReminderDialog({
                 )}
               </div>
               <div className="flex gap-2">
-                <Button size="sm" onClick={() => send(row)} disabled={!event}>
+                <Button size="sm" onClick={() => send(row)} disabled={!event || quota.blocked}>
                   {row.remindedAt ? "Kirim lagi" : "Buka WhatsApp"}
                 </Button>
                 {row.remindedAt && (

@@ -17,11 +17,12 @@ beforeEach(async () => {
 describe("beranda admin", () => {
   it("kosong: angka nol, tanpa RSVP dan check-in, dan tidak galat", async () => {
     expect(await home()).toMatchObject({
-      eventDate: null,
+      events: [],
       guests: { total: 0, neverSent: 0 },
       rsvp: null,
       checkin: null,
-      vendors: { due: [], summary: { selectedCount: 0, overdueCount: 0 } },
+      vendors: { due: [], unbooked: [], summary: { selectedCount: 0, overdueCount: 0 } },
+      panitia: { total: 0, due: [] },
       gifts: { count: 0, notThanked: 0 },
       guestbookUnreplied: 0,
       coupleFilled: false,
@@ -73,7 +74,7 @@ describe("beranda admin", () => {
     await api.put("/invitation/couple/groom", { fullName: "Ramli" });
 
     const result = await home();
-    expect(result.eventDate).toBe("2027-05-21T03:00:00.000Z");
+    expect(result.events).toEqual([{ name: "Resepsi", startsAt: "2027-05-21T03:00:00.000Z" }]);
     expect(result.guests).toEqual({ total: 3, neverSent: 2 });
     expect(result.rsvp).toMatchObject({ eventName: "Resepsi", invited: 3, belum: 3 });
     expect(result.checkin).toMatchObject({ eventName: "Resepsi", invited: 3, arrived: 0 });
@@ -91,6 +92,40 @@ describe("beranda admin", () => {
 
     await api.put("/invitation/couple/bride", { fullName: "Hasri" });
     expect((await home()).coupleFilled).toBe(true);
+  });
+
+  it("menyebut kategori vendor yang belum dipesan dan tugas panitia yang dekat tenggat", async () => {
+    const category = async (name: string) =>
+      (await read<{ category: { id: string } }>(await api.post("/vendors/categories", { name })))
+        .category.id;
+    await category("Gedung");
+    const katering = await category("Katering");
+    const { vendor } = await read<{ vendor: { id: string } }>(
+      await api.post("/vendors", { categoryId: katering, name: "Dapur Bunda" }),
+    );
+    // Kandidat saja belum dihitung dipesan.
+    expect((await home()).vendors.unbooked).toEqual(["Gedung", "Katering"]);
+    await api.post(`/vendors/${vendor.id}/select`, { selected: true });
+    expect((await home()).vendors.unbooked).toEqual(["Gedung"]);
+
+    const day = (offset: number) =>
+      new Date(Date.now() + 7 * 3600_000 + offset * 86_400_000).toISOString().slice(0, 10);
+    const task = async (title: string, dueOn: string | null) =>
+      (await read<{ task: { id: string } }>(await api.post("/panitia/tasks", { title, dueOn })))
+        .task.id;
+    await task("Dua minggu lagi", day(14));
+    await task("Masih jauh", day(15));
+    await task("Tanpa tenggat", null);
+    await task("Terlambat", day(-3));
+    const done = await task("Sudah selesai", day(-1));
+    await api.post(`/panitia/tasks/${done}/done`, { done: true });
+    expect((await home()).panitia).toEqual({
+      total: 5,
+      due: [
+        { title: "Terlambat", dueOn: day(-3) },
+        { title: "Dua minggu lagi", dueOn: day(14) },
+      ],
+    });
   });
 
   it("merangkum tamu per pihak kelompok", async () => {

@@ -1,11 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
-  DEFAULT_MESSAGE_TEMPLATE,
-  DEFAULT_REMINDER_TEMPLATE,
   DEFAULT_THANKS_TEMPLATE,
   type Event,
   formatEventDate,
+  GUEST_MESSAGE_KINDS,
+  type GuestMessageKind,
   giftPhrase,
   MESSAGE_TEMPLATE_VARIABLES,
   renderTemplate,
@@ -21,39 +21,21 @@ import { useCaretInsert, VariableChips } from "@/components/kit/variable-chips";
 import { MessagePreview } from "@/components/message-preview";
 import { Textarea } from "@/components/ui/textarea";
 import { adminApi } from "../../lib/admin-api.js";
-import { coupleNames } from "../../lib/message.js";
+import { coupleNames, MESSAGE_KINDS } from "../../lib/message.js";
 import { eventsQuery, settingsQuery, thanksTemplateQuery, useRefresh } from "../../lib/queries.js";
 import { ContentSection } from "./settings-layout.js";
 
 const SAMPLE_GUEST = "Bpk. Budi & Keluarga";
 
-type EventKind = "undangan" | "pengingat";
-type Kind = EventKind | "terima-kasih";
+type Kind = GuestMessageKind | "terima-kasih";
 
 const TABS: { kind: Kind; label: string }[] = [
-  { kind: "undangan", label: "Undangan" },
-  { kind: "pengingat", label: "Pengingat RSVP" },
+  ...GUEST_MESSAGE_KINDS.map((kind) => ({ kind, label: MESSAGE_KINDS[kind].label })),
   { kind: "terima-kasih", label: "Terima kasih" },
 ];
 
-const KINDS: Record<
-  EventKind,
-  { label: string; defaultText: string; saved: (e: Event) => string }
-> = {
-  undangan: {
-    label: "Undangan",
-    defaultText: DEFAULT_MESSAGE_TEMPLATE,
-    saved: (e) => e.messageTemplate,
-  },
-  pengingat: {
-    label: "Pengingat RSVP",
-    defaultText: DEFAULT_REMINDER_TEMPLATE,
-    saved: (e) => e.reminderTemplate,
-  },
-};
-
 /**
- * Pesan WhatsApp/Instagram: undangan dan pengingat RSVP per acara, serta satu pesan terima kasih
+ * Pesan WhatsApp/Instagram: empat pesan tamu per acara (urut waktu kirim) dan satu pesan terima kasih
  * untuk pemberi hadiah. Semuanya memakai pesan bawaan sampai diubah di sini; pesan per acara ikut
  * terhapus bersama acaranya.
  */
@@ -62,7 +44,7 @@ export function MessageSettings() {
   const settings = useQuery(settingsQuery);
   const search = useSearch({ strict: false }) as {
     acara?: string;
-    jenis?: "pengingat" | "terima-kasih";
+    jenis?: Exclude<Kind, "undangan">;
   };
   const navigate = useNavigate();
   const kind: Kind = search.jenis ?? "undangan";
@@ -82,15 +64,21 @@ export function MessageSettings() {
   return (
     <ContentSection title="Pesan WhatsApp">
       <div className="grid gap-4">
-        <div role="tablist" aria-label="Jenis pesan" className="flex gap-1 rounded-lg bg-muted p-1">
+        <div
+          role="tablist"
+          aria-label="Jenis pesan"
+          className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1"
+        >
           {TABS.map((tab) => (
             <button
               key={tab.kind}
+              // Di HP tabnya digulir menyamping: yang aktif dibawa ke dalam layar.
+              ref={tab.kind === kind ? showTab : undefined}
               type="button"
               role="tab"
               aria-selected={tab.kind === kind}
               onClick={() => go({ acara: selected?.id, jenis: tab.kind })}
-              className={`min-h-11 flex-1 rounded-md px-2 text-sm font-medium ${
+              className={`min-h-11 flex-1 rounded-md px-3 text-sm font-medium whitespace-nowrap ${
                 tab.kind === kind ? "bg-background shadow-sm" : "text-muted-foreground"
               }`}
             >
@@ -114,7 +102,10 @@ export function MessageSettings() {
   );
 }
 
-/** Pesan per acara (undangan, pengingat RSVP): pilih acara, lalu ubah pesannya. */
+const showTab = (tab: HTMLButtonElement | null) =>
+  tab?.scrollIntoView({ block: "nearest", inline: "center" });
+
+/** Pesan per acara: pilih acara, lalu ubah pesannya. */
 function EventMessages({
   kind,
   selected,
@@ -122,7 +113,7 @@ function EventMessages({
   go,
   settings,
 }: {
-  kind: EventKind;
+  kind: GuestMessageKind;
   selected: Event | undefined;
   list: Event[];
   go: (next: { acara?: string; jenis?: Kind }) => void;
@@ -184,21 +175,22 @@ function MessageForm({
   event,
   settings,
 }: {
-  kind: EventKind;
+  kind: GuestMessageKind;
   event: Event;
   settings: Settings | null | undefined;
 }) {
   const refresh = useRefresh();
-  const { defaultText } = KINDS[kind];
-  const saved = KINDS[kind].saved(event) || defaultText;
+  const { defaultText, label } = MESSAGE_KINDS[kind];
+  const saved = MESSAGE_KINDS[kind].saved(event) || defaultText;
   const [text, setText] = useState(saved);
   const template = useCaretInsert(text, setText);
 
   const save = useMutation({
-    mutationFn: () =>
-      kind === "pengingat"
-        ? adminApi.events.saveReminder(event.id, text)
-        : adminApi.events.saveMessage(event.id, text),
+    mutationFn: () => {
+      if (kind === "undangan") return adminApi.events.saveMessage(event.id, text);
+      if (kind === "pengingat") return adminApi.events.saveReminder(event.id, text);
+      return adminApi.events.saveTemplate(event.id, { kind, body: text });
+    },
     meta: { toast: "Pesan disimpan" },
     onSuccess: () => refresh("events"),
   });
@@ -221,14 +213,14 @@ function MessageForm({
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
-      <Field label={`Isi pesan ${KINDS[kind].label.toLowerCase()} untuk ${event.name}`}>
+      <Field label={`Pesan ${label} untuk ${event.name}`}>
         {(id) => (
           <Textarea
             id={id}
             ref={template.ref}
             value={text}
             spellCheck={false}
-            className={`${kind === "pengingat" ? "min-h-48" : "min-h-96"} text-sm leading-relaxed`}
+            className={`${kind === "undangan" ? "min-h-96" : "min-h-64"} text-sm leading-relaxed`}
             onChange={(e) => setText(e.target.value)}
             onSelect={template.trackCaret}
           />

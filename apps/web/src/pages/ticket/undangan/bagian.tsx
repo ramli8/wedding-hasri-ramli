@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GiftsResponse, MediaRef, Wish } from "@wedding/shared";
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Gift, MapPin, Wallet } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Gift,
+  type LucideIcon,
+  MapPin,
+  Wallet,
+} from "lucide-react";
 import {
   type CSSProperties,
   useCallback,
@@ -14,10 +24,10 @@ import { publicApi } from "../../../lib/public-api.js";
 import { safeHref } from "../../../lib/safe-url.js";
 import type { PhotoId } from "../issue/photos.js";
 import { type AcaraTamu, entriKalender, jamAcara } from "./acara.js";
-import { claimsQuery, giftsQuery, Judul, longDate, useUndangan, wib } from "./data.js";
+import { claimsQuery, giftsQuery, longDate, type Undangan, useUndangan, wib } from "./data.js";
 import { susunGaleri } from "./galeri.js";
 import { pakaiApple, simpanKeKalender } from "./kalender.js";
-import { CopyBtn, DrawName, Foto, Lbl, Script, useCode, useScene } from "./kit.js";
+import { CopyBtn, DrawName, Foto, Kepala, Lbl, Script, useCode, useScene } from "./kit.js";
 import { ticketQuery } from "./rsvp.js";
 
 /**
@@ -35,11 +45,11 @@ export function Pembuka() {
   const d = useUndangan();
   return (
     <div className="u-pb1">
-      <Foto id={4} media={d.cover} alt={d.names} className="u-cover" />
+      <Foto id={3} media={d.opening} alt={d.names} className="u-cover" />
       <div className="u-pb1-in">
         <Lbl>{d.texts.pembukaLabel}</Lbl>
         <DrawName text={d.names} />
-        {d.date && <p className="u-pb1-date">{longDate(d.date).replace(", ", " · ")}</p>}
+        {d.date && <p className="u-pb1-date">{longDate(d.date)}</p>}
       </div>
     </div>
   );
@@ -94,11 +104,7 @@ export function Mempelai() {
   const d = useUndangan();
   return (
     <div className="u-mp u-sec u-wrap">
-      <header className="u-sec-head c">
-        <h2 className="u-h2">
-          <Judul text={d.texts.mempelaiJudul} />
-        </h2>
-      </header>
+      <Kepala judul={d.texts.mempelaiJudul} />
       <div className="u-mp-grid">
         {[d.bride, d.groom].map((p, i) => (
           <article
@@ -136,9 +142,6 @@ export function Mempelai() {
 
 /* ---------- Cerita (opsi 10, tanpa foto: ceritanya bisa panjang) ---------- */
 
-const ROAD =
-  "M200 0 C 380 100, 380 200, 200 300 S 20 500, 200 600 S 380 800, 200 900 S 20 1100, 200 1200";
-
 /** Paragraf cerita dipisah baris kosong. */
 const paras = (body: string) =>
   body
@@ -146,45 +149,67 @@ const paras = (body: string) =>
     .map((t) => t.trim())
     .filter(Boolean);
 
+/**
+ * Satu lengkung jalan, setinggi barisnya: keluar ke sisi kosong di samping kartu, lalu menyeberang di
+ * sela menuju kartu berikutnya. Jadi jalannya selalu pas berapa pun banyak dan panjang ceritanya. Baris
+ * terakhir berhenti di kartunya.
+ */
+function Jalan({ kanan, akhir }: { kanan: boolean; akhir: boolean }) {
+  const x = kanan ? -20 : 420;
+  const y = akhir ? 100 : 200;
+  const d = `M200 0 C ${x} 0, ${x} ${y}, 200 ${y}`;
+  return ["", "lewat"].map((k) => (
+    <svg
+      key={k}
+      className={`u-cr10-svg ${k}`}
+      viewBox="0 0 400 200"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  ));
+}
+
+function Perhentian({ c, i, akhir }: { c: Undangan["story"][number]; i: number; akhir: boolean }) {
+  const ref = useScene<HTMLDivElement>();
+  const kanan = i % 2 === 1;
+  return (
+    <div className={`u-cr10-row ${kanan ? "r" : ""}`} ref={ref}>
+      <Jalan kanan={kanan} akhir={akhir} />
+      <div className="u-cr10-slot">
+        <article className="u-kartu u-cr10-stop" data-rv>
+          <div className="u-cr10-top">
+            {c.whenLabel && <Script className="u-cr10-year">{c.whenLabel}</Script>}
+            {c.place && <Lbl>{c.place}</Lbl>}
+          </div>
+          <h3>{c.title}</h3>
+          {paras(c.body).map((t) => (
+            <p key={t}>{t}</p>
+          ))}
+        </article>
+      </div>
+    </div>
+  );
+}
+
 export function Cerita() {
-  const ref = useScene<HTMLDivElement>("pass");
   const d = useUndangan();
   const first = d.story[0]?.whenLabel;
   const last = d.story[d.story.length - 1]?.whenLabel;
   return (
-    <div className="u-cr10 u-sec u-wrap" ref={ref}>
-      <header className="u-cr-head c">
-        {first && <Lbl>{last && last !== first ? `${first} — ${last}` : first}</Lbl>}
-        <h2 className="u-h2">
-          <Judul text={d.texts.ceritaJudul} />
-        </h2>
-      </header>
+    <div className="u-cr10 u-sec u-wrap">
+      <Kepala judul={d.texts.ceritaJudul}>
+        {first && <p className="u-p">{last && last !== first ? `${first}–${last}` : first}</p>}
+      </Kepala>
       <div className="u-cr10-road">
-        <svg
-          className="u-cr10-svg"
-          viewBox="0 0 400 1200"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path className="u-cr10-bg" d={ROAD} />
-          <path className="u-cr10-fg" pathLength="1" d={ROAD} />
-        </svg>
         {d.story.map((c, i) => (
-          <article key={c.id} className={`u-cr10-stop ${i % 2 ? "r" : ""}`} data-rv>
-            <div className="u-cr10-top">
-              {c.whenLabel && <Script className="u-cr10-year">{c.whenLabel}</Script>}
-              {c.place && <Lbl>{c.place}</Lbl>}
-            </div>
-            <h3>{c.title}</h3>
-            {paras(c.body).map((t) => (
-              <p key={t}>{t}</p>
-            ))}
-          </article>
+          <Perhentian key={c.id} c={c} i={i} akhir={i === d.story.length - 1} />
         ))}
       </div>
       {d.storyInstagram && (
         <a
-          className="u-cr-ig"
+          className="u-kartu u-cr-ig"
           href={`https://www.instagram.com/${d.storyInstagram}/`}
           target="_blank"
           rel="noopener noreferrer"
@@ -322,11 +347,7 @@ export function Galeri() {
   const lebar = useMemo(() => susunGaleri(G.length, 4), [G.length]);
   return (
     <div className="u-gl u-sec u-wrap">
-      <header className="u-gl-head">
-        <h2 className="u-h2">
-          <Judul text={d.texts.galeriJudul} />
-        </h2>
-      </header>
+      <Kepala judul={d.texts.galeriJudul} />
       <div className="u-gl-bento">
         {G.map((g, i) => (
           <button
@@ -423,104 +444,118 @@ export function Acara() {
   const satu = months[0]?.days.values().next().value;
   return (
     <div className="u-ac2 u-sec u-wrap">
-      <header className="u-ac-head c">
-        <Lbl>{tanggal.join(" & ")}</Lbl>
-        <h2 className="u-h2">
-          <Judul text={d.texts.acaraJudul} />
-        </h2>
-      </header>
-      {months.map((m) => {
-        // Kolom Senin sampai Minggu; `lead` = sel kosong sebelum tanggal 1.
-        const lead = (new Date(Date.UTC(m.year, m.month - 1, 1)).getUTCDay() + 6) % 7;
-        const total = new Date(Date.UTC(m.year, m.month, 0)).getUTCDate();
-        return (
-          <div key={m.key} className="u-ac2-cal" data-rv>
-            <div className="u-ac2-top">
-              <Script className="u-ac2-month">{m.monthName}</Script>
-              <span className="u-ac2-year">{m.year}</span>
-            </div>
-            <div className="u-ac2-grid">
-              {DOW.map((x) => (
-                <span key={x} className="u-ac2-dow">
-                  {x}
-                </span>
-              ))}
-              {Array.from({ length: lead }, (_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: sel kosong
-                <span key={`x${i}`} />
-              ))}
-              {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
-                const h = m.days.get(n);
-                const kal = h && entriKalender(h.events, d.names);
-                // Acara sudah lewat: tanggalnya tetap dilingkari, tetapi tidak perlu disimpan lagi.
-                if (kal && d.usai) {
-                  return (
-                    <span key={n} className="u-ac2-day on lewat">
-                      {n}
-                      <Lingkar />
+      <Kepala judul={d.texts.acaraJudul} />
+      <div className="u-kartu u-ac2-kartu" data-rv>
+        <div className="u-ac2-cals">
+          {months.map((m) => {
+            // Kolom Senin sampai Minggu; `lead` = sel kosong sebelum tanggal 1.
+            const lead = (new Date(Date.UTC(m.year, m.month - 1, 1)).getUTCDay() + 6) % 7;
+            const total = new Date(Date.UTC(m.year, m.month, 0)).getUTCDate();
+            return (
+              <div key={m.key}>
+                <div className="u-ac2-top">
+                  <Script className="u-ac2-month">{m.monthName}</Script>
+                  <span className="u-ac2-year">{m.year}</span>
+                </div>
+                <div className="u-ac2-grid">
+                  {DOW.map((x) => (
+                    <span key={x} className="u-ac2-dow">
+                      {x}
                     </span>
-                  );
-                }
-                return kal ? (
-                  <button
-                    key={n}
-                    type="button"
-                    className="u-ac2-day on"
-                    aria-label={`Simpan ${h.events.map((e) => e.name).join(" & ")}, ${n} ${m.monthName} ${m.year} ke ${app}`}
-                    onClick={() => simpanKeKalender(kal, `undangan-${m.key}-${n}.ics`)}
-                  >
-                    {n}
-                    <Lingkar />
-                  </button>
-                ) : (
-                  <span key={n} className="u-ac2-day">
-                    {n}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
-      {!d.usai && (
-        <p className="u-ac2-hint">
-          {banyak || !satu
-            ? `Ketuk tanggal yang dilingkari untuk menyimpan ke ${app}`
-            : `Ketuk tanggal ${satu.day} untuk menyimpan ke ${app}`}
-        </p>
-      )}
-      <div className="u-ac2-detail" data-rv>
-        {events.map((ev) => (
-          <AcaraRinci key={ev.id} e={ev} sameDay={!banyak} />
-        ))}
-        <Siaran />
+                  ))}
+                  {Array.from({ length: lead }, (_, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: sel kosong
+                    <span key={`x${i}`} />
+                  ))}
+                  {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
+                    const h = m.days.get(n);
+                    const kal = h && entriKalender(h.events, d.names);
+                    // Acara sudah lewat: tanggalnya tetap dilingkari, tetapi tidak perlu disimpan lagi.
+                    if (kal && d.usai) {
+                      return (
+                        <span key={n} className="u-ac2-day on lewat">
+                          {n}
+                          <Lingkar />
+                        </span>
+                      );
+                    }
+                    return kal ? (
+                      <button
+                        key={n}
+                        type="button"
+                        className="u-ac2-day on"
+                        aria-label={`Simpan ${h.events.map((e) => e.name).join(" & ")}, ${n} ${m.monthName} ${m.year} ke ${app}`}
+                        onClick={() => simpanKeKalender(kal, `undangan-${m.key}-${n}.ics`)}
+                      >
+                        {n}
+                        <Lingkar />
+                      </button>
+                    ) : (
+                      <span key={n} className="u-ac2-day">
+                        {n}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {!d.usai && (
+            <p className="u-ac2-hint">
+              {banyak || !satu
+                ? `Ketuk tanggal yang dilingkari untuk menyimpan ke ${app}`
+                : `Ketuk tanggal ${satu.day} untuk menyimpan ke ${app}`}
+            </p>
+          )}
+        </div>
+        <div className="u-ac2-detail">
+          {events.map((ev) => (
+            <AcaraRinci key={ev.id} e={ev} />
+          ))}
+          <Siaran />
+        </div>
       </div>
     </div>
   );
 }
 
-/** Satu acara: nama, jam (dan tanggal bila acaranya di beberapa hari), tempat, alamat. */
-function AcaraRinci({ e, sameDay }: { e: AcaraTamu; sameDay: boolean }) {
+/** Satu baris rincian: ikon, yang penting tebal, keterangannya di bawah. */
+function Baris({
+  ikon: Ikon,
+  utama,
+  ket,
+}: {
+  ikon: LucideIcon;
+  utama: string;
+  ket?: string | null;
+}) {
+  return (
+    <div className="u-ac-row">
+      <Ikon aria-hidden strokeWidth={1.6} />
+      <p>
+        <b>{utama}</b>
+        {ket && <span>{ket}</span>}
+      </p>
+    </div>
+  );
+}
+
+/** Satu acara: nama, lalu kapan (jam, tanggal) dan di mana (tempat, alamat). */
+function AcaraRinci({ e }: { e: AcaraTamu }) {
   const maps = safeHref(e.mapsUrl);
-  const tanggal = !sameDay && e.startsAt ? longDate(e.startsAt) : null;
-  const jam = [tanggal, jamAcara(e)].filter(Boolean).join(" · ");
+  const kapan = [jamAcara(e), e.startsAt && longDate(e.startsAt)].filter(Boolean) as string[];
+  const mana = [e.venueName, e.address].filter(Boolean) as string[];
   return (
     <div className="u-ac-ev">
       <h3 className="u-ac-name">{e.name}</h3>
-      {jam && <p className="u-ac-time">{jam}</p>}
-      {e.venueName &&
-        (maps ? (
-          <a className="u-ac2-venue" href={maps} target="_blank" rel="noreferrer">
-            <MapPin aria-hidden size={16} strokeWidth={1.6} />
-            {e.venueName}
-          </a>
-        ) : (
-          <p className="u-ac2-venue">
-            <MapPin aria-hidden size={16} strokeWidth={1.6} />
-            {e.venueName}
-          </p>
-        ))}
-      {e.address && <p className="u-ac-addr">{e.address}</p>}
+      {kapan[0] && <Baris ikon={Clock} utama={kapan[0]} ket={kapan[1]} />}
+      {mana[0] && <Baris ikon={MapPin} utama={mana[0]} ket={mana[1]} />}
+      {maps && (
+        <a className="u-btn" href={maps} target="_blank" rel="noreferrer">
+          Lihat peta
+          <ArrowUpRight aria-hidden size={16} strokeWidth={1.8} />
+        </a>
+      )}
     </div>
   );
 }
@@ -531,11 +566,9 @@ function Siaran() {
   const href = safeHref(live?.url);
   if (!live || !href) return null;
   return (
-    <div className="u-ac-ev u-ac-live">
-      <h3 className="u-ac-name">
-        <Judul text={texts.siaranJudul} />
-      </h3>
-      {live.note && <p className="u-ac-addr">{live.note}</p>}
+    <div className="u-ac-ev">
+      <h3 className="u-ac-name">{texts.siaranJudul}</h3>
+      {live.note && <p className="u-ac-note">{live.note}</p>}
       <a className="u-btn" href={href} target="_blank" rel="noopener noreferrer">
         {texts.siaranTombol}
         <ArrowUpRight aria-hidden size={16} strokeWidth={1.8} />
@@ -609,169 +642,169 @@ export function Kado() {
   if (!showBank && !showWish) return null;
   return (
     <div className="u-kd u-sec u-wrap">
-      <header className="u-kd-head">
-        <h2 className="u-h2">
-          <Judul text={d.texts.kadoJudul} />
-        </h2>
-        {d.texts.kadoPengantar && <p className="u-p u-kd-lead">{d.texts.kadoPengantar}</p>}
-      </header>
+      <Kepala judul={d.texts.kadoJudul}>
+        {d.texts.kadoPengantar && <p className="u-p">{d.texts.kadoPengantar}</p>}
+      </Kepala>
       <div className="u-kd-pick">
         {showBank && (
           <button
             type="button"
-            className={`u-kd-opt ${bank ? "on" : ""}`}
+            className={`u-kartu u-kd-opt ${bank ? "on" : ""}`}
             aria-expanded={bank}
             aria-controls="u-kd-bank"
             onClick={() => setOpen(bank ? null : "bank")}
           >
-            <span className="u-kd-ic" aria-hidden="true">
-              <Wallet strokeWidth={1.5} />
-            </span>
+            <Wallet aria-hidden strokeWidth={1.5} />
             <b className="u-kd-opt-t">{d.texts.kadoAmplop}</b>
+            <span className="u-pm" aria-hidden="true" />
           </button>
+        )}
+        {bank && showBank && (
+          <div className="u-kartu u-kd-panel" id="u-kd-bank">
+            {data.gifts.map((g) => (
+              <div key={g.id} className="u-kd-acc">
+                <div className="u-kd-acc-t">
+                  <span className="u-lbl">{g.provider}</span>
+                  <b className="u-kd-num">{g.accountNumber}</b>
+                  <span className="u-kd-sub">a.n. {g.accountName}</span>
+                </div>
+                {g.qr && (
+                  <a className="u-kd-qr" href={g.qr.large} target="_blank" rel="noreferrer">
+                    <img
+                      src={g.qr.large}
+                      alt={`QR ${g.provider}`}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </a>
+                )}
+                <CopyBtn value={raw(g.accountNumber)} label={`Salin nomor ${g.provider}`} />
+              </div>
+            ))}
+          </div>
         )}
         {showWish && (
           <button
             type="button"
-            className={`u-kd-opt ${wish ? "on" : ""}`}
+            className={`u-kartu u-kd-opt ${wish ? "on" : ""}`}
             aria-expanded={wish}
             aria-controls="u-kd-wish"
             onClick={() => setOpen(wish ? null : "wish")}
           >
-            <span className="u-kd-ic" aria-hidden="true">
-              <Gift strokeWidth={1.5} />
-            </span>
+            <Gift aria-hidden strokeWidth={1.5} />
             <b className="u-kd-opt-t">{d.texts.kadoWishlist}</b>
+            <span className="u-pm" aria-hidden="true" />
           </button>
         )}
-      </div>
-      {bank && showBank && (
-        <div className="u-kd-panel" id="u-kd-bank">
-          {data.gifts.map((g) => (
-            <div key={g.id} className="u-kd-acc">
-              <div className="u-kd-acc-t">
-                <span className="u-lbl">{g.provider}</span>
-                <b className="u-kd-num">{g.accountNumber}</b>
-                <span className="u-kd-sub">a.n. {g.accountName}</span>
+        {wish && showWish && (
+          <div className="u-kartu u-kd-panel" id="u-kd-wish">
+            {A && (
+              <div className="u-kd-addr">
+                <MapPin className="u-kd-addr-ic" aria-hidden strokeWidth={1.5} />
+                <div className="u-kd-acc-t">
+                  <span className="u-lbl">Alamat pengiriman</span>
+                  {A.name && <b className="u-kd-addr-n">{A.name}</b>}
+                  <span className="u-kd-sub">{A.address}</span>
+                </div>
+                <CopyBtn
+                  value={[A.name, A.address].filter(Boolean).join("\n")}
+                  label="Salin alamat pengiriman"
+                />
               </div>
-              {g.qr && (
-                <a className="u-kd-qr" href={g.qr.large} target="_blank" rel="noreferrer">
-                  <img src={g.qr.large} alt={`QR ${g.provider}`} loading="lazy" decoding="async" />
-                </a>
-              )}
-              <CopyBtn value={raw(g.accountNumber)} label={`Salin nomor ${g.provider}`} />
-            </div>
-          ))}
-        </div>
-      )}
-      {wish && showWish && (
-        <div className="u-kd-panel" id="u-kd-wish">
-          {A && (
-            <div className="u-kd-addr">
-              <MapPin className="u-kd-addr-ic" aria-hidden strokeWidth={1.5} />
-              <div className="u-kd-acc-t">
-                <span className="u-lbl">Alamat pengiriman</span>
-                {A.name && <b className="u-kd-addr-n">{A.name}</b>}
-                <span className="u-kd-sub">{A.address}</span>
-              </div>
-              <CopyBtn
-                value={[A.name, A.address].filter(Boolean).join("\n")}
-                label="Salin alamat pengiriman"
-              />
-            </div>
-          )}
-          {w.error && <p className="u-kd-sub">{w.error.message}</p>}
-          {w.items.map((x) => {
-            const sisa = Math.max(0, x.quantity - x.taken);
-            const tanya = ask === x.id;
-            return (
-              <div key={x.id} className="u-kd-wrap">
-                <div className={`u-kd-item ${x.closed ? "closed" : ""}`}>
-                  <div className="u-kd-thumb">
-                    {x.photo ? (
-                      <img src={x.photo.large} alt="" loading="lazy" decoding="async" />
-                    ) : (
-                      <Gift aria-hidden strokeWidth={1.3} />
-                    )}
+            )}
+            {w.error && <p className="u-kd-sub">{w.error.message}</p>}
+            {w.items.map((x) => {
+              const sisa = Math.max(0, x.quantity - x.taken);
+              const tanya = ask === x.id;
+              return (
+                <div key={x.id} className="u-kd-wrap">
+                  <div className={`u-kd-item ${x.closed ? "closed" : ""}`}>
+                    <div className="u-kd-thumb">
+                      {x.photo ? (
+                        <img src={x.photo.large} alt="" loading="lazy" decoding="async" />
+                      ) : (
+                        <Gift aria-hidden strokeWidth={1.3} />
+                      )}
+                    </div>
+                    <div className="u-kd-acc-t">
+                      <b className="u-kd-wn">{x.name}</b>
+                      {x.note && <span className="u-kd-sub">{x.note}</span>}
+                      {x.quantity > 1 && !x.closed && (
+                        <span className="u-kd-left">
+                          Sisa {sisa} dari {x.quantity}
+                        </span>
+                      )}
+                      {safeHref(x.url) && (
+                        <a
+                          className="u-kd-link"
+                          href={safeHref(x.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Lihat produk
+                          <ArrowUpRight aria-hidden size={14} strokeWidth={1.8} />
+                        </a>
+                      )}
+                    </div>
+                    {/* Memilih butuh kode tamu (bagian ini memang hanya tampil untuk tamu berkode). */}
+                    {code &&
+                      (x.mine ? (
+                        <span className="u-kd-done">
+                          <Check aria-hidden size={16} strokeWidth={2} />
+                          Dipilih
+                        </span>
+                      ) : x.closed ? (
+                        <span className="u-kd-done off">Sudah ada</span>
+                      ) : (
+                        !tanya && (
+                          <button
+                            type="button"
+                            className="u-chip"
+                            disabled={w.busy}
+                            onClick={() => setAsk(x.id)}
+                          >
+                            Saya beri
+                          </button>
+                        )
+                      ))}
                   </div>
-                  <div className="u-kd-acc-t">
-                    <b className="u-kd-wn">{x.name}</b>
-                    {x.note && <span className="u-kd-sub">{x.note}</span>}
-                    {x.quantity > 1 && !x.closed && (
-                      <span className="u-kd-left">
-                        Sisa {sisa} dari {x.quantity}
-                      </span>
-                    )}
-                    {safeHref(x.url) && (
-                      <a
-                        className="u-kd-link"
-                        href={safeHref(x.url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Lihat produk
-                        <ArrowUpRight aria-hidden size={14} strokeWidth={1.8} />
-                      </a>
-                    )}
-                  </div>
-                  {/* Memilih butuh kode tamu (bagian ini memang hanya tampil untuk tamu berkode). */}
-                  {code &&
-                    (x.mine ? (
-                      <span className="u-kd-done">
-                        <Check aria-hidden size={16} strokeWidth={2} />
-                        Dipilih
-                      </span>
-                    ) : x.closed ? (
-                      <span className="u-kd-done off">Sudah ada</span>
-                    ) : (
-                      !tanya && (
+                  {tanya && (
+                    <div className="u-kd-ask">
+                      <p>
+                        Anda akan memberi <b>{x.name}</b>.{A ? " Kirim ke alamat di atas." : ""}
+                      </p>
+                      <div className="u-kd-ask-btns">
                         <button
                           type="button"
-                          className="u-chip"
+                          className="u-btn"
                           disabled={w.busy}
-                          onClick={() => setAsk(x.id)}
+                          onClick={() => {
+                            w.toggle(x.id);
+                            setAsk(null);
+                          }}
                         >
-                          Saya beri
+                          Ya, saya beri
                         </button>
-                      )
-                    ))}
-                </div>
-                {tanya && (
-                  <div className="u-kd-ask">
-                    <p>
-                      Anda akan memberi <b>{x.name}</b>.{A ? " Kirim ke alamat di atas." : ""}
-                    </p>
-                    <div className="u-kd-ask-btns">
-                      <button
-                        type="button"
-                        className="u-btn"
-                        disabled={w.busy}
-                        onClick={() => {
-                          w.toggle(x.id);
-                          setAsk(null);
-                        }}
-                      >
-                        Ya, saya beri
-                      </button>
-                      <button type="button" className="u-btn ghost" onClick={() => setAsk(null)}>
-                        Batal
-                      </button>
+                        <button type="button" className="u-btn ghost" onClick={() => setAsk(null)}>
+                          Batal
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
-                {code && x.mine && (
-                  <p className="u-kd-undo">
-                    Berubah pikiran?{" "}
-                    <button type="button" disabled={w.busy} onClick={() => w.toggle(x.id)}>
-                      Batalkan
-                    </button>
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  )}
+                  {code && x.mine && (
+                    <p className="u-kd-undo">
+                      Berubah pikiran?{" "}
+                      <button type="button" disabled={w.busy} onClick={() => w.toggle(x.id)}>
+                        Batalkan
+                      </button>
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -786,14 +819,11 @@ export function Info() {
     <div className="u-if2 u-sec u-wrap">
       <div className="u-if2-grid">
         <div className="u-if2-side">
-          <header className="u-if-head">
-            <h2 className="u-h2">
-              <Judul text={texts.infoJudul} />
-            </h2>
-          </header>
-          {texts.infoPengantar && <p className="u-p">{texts.infoPengantar}</p>}
+          <Kepala judul={texts.infoJudul} kiri>
+            {texts.infoPengantar && <p className="u-p">{texts.infoPengantar}</p>}
+          </Kepala>
         </div>
-        <div>
+        <div className="u-kartu u-if2-list">
           {faqs.map((f, i) => {
             return (
               <div key={f.id} className={`u-if2-row ${open === i ? "on" : ""}`}>
@@ -804,7 +834,7 @@ export function Info() {
                   onClick={() => setOpen(open === i ? null : i)}
                 >
                   <span className="u-if2-q">{f.question}</span>
-                  <span className="u-if2-pm" aria-hidden="true" />
+                  <span className="u-pm" aria-hidden="true" />
                 </button>
                 <div className="u-if2-a" id={`u-if2-a${i}`}>
                   <p>{f.answer}</p>
@@ -824,12 +854,9 @@ export function Usai() {
   const { texts, visible } = useUndangan();
   return (
     <div className="u-si u-sec u-wrap">
-      <header className="u-sec-head c">
-        <h2 className="u-h2">
-          <Judul text={texts.usaiJudul} />
-        </h2>
-      </header>
-      {texts.usaiTeks && <p className="u-p u-si-note">{texts.usaiTeks}</p>}
+      <Kepala judul={texts.usaiJudul}>
+        {texts.usaiTeks && <p className="u-p">{texts.usaiTeks}</p>}
+      </Kepala>
       {visible("ucapan") && (
         <a className="u-btn" href="#ucapan">
           Tulis ucapan
@@ -850,7 +877,7 @@ export function Penutup() {
       <div className="u-pt2-txt u-wrap">
         <Script className="u-pt2-s">{texts.penutupJudul}</Script>
         {teks && <p>{teks}</p>}
-        {texts.penutupSalam && <Lbl>{texts.penutupSalam}</Lbl>}
+        {texts.penutupSalam && <p className="u-pt2-salam">{texts.penutupSalam}</p>}
       </div>
     </div>
   );

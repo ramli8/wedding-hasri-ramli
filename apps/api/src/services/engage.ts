@@ -1,8 +1,10 @@
-import type {
-  AdminGuestbookEntry,
-  AdminRsvpRequest,
-  RsvpListResponse,
-  RsvpStatus,
+import {
+  type AdminGuestbookEntry,
+  type AdminRsvpRequest,
+  DEFAULT_PORTION_CONFIG,
+  type PortionConfig,
+  type RsvpListResponse,
+  type RsvpStatus,
 } from "@wedding/shared";
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -14,9 +16,11 @@ import {
   guestGroups,
   guests,
   invitationOpens,
+  portionConfig,
   rsvps,
 } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
+import { logMessage } from "./guest-messages.js";
 import { invitationSent } from "./invitation-opens.js";
 import { saveRsvp } from "./public.js";
 
@@ -91,6 +95,7 @@ export async function listRsvps(db: Db, eventId?: string): Promise<RsvpListRespo
   return {
     event,
     totals,
+    portions: await getPortionConfig(db),
     items: rows.map((row) => ({
       guestId: row.guestId,
       displayName: row.displayName,
@@ -107,6 +112,22 @@ export async function listRsvps(db: Db, eventId?: string): Promise<RsvpListRespo
       openedAt: row.openedAt?.toISOString() ?? null,
     })),
   };
+}
+
+/** Anggapan perkiraan porsi yang dipakai kedua admin; bawaan sampai pernah diubah. */
+export async function getPortionConfig(db: Db): Promise<PortionConfig> {
+  const [row] = await db.select().from(portionConfig).where(eq(portionConfig.id, 1));
+  if (!row) return DEFAULT_PORTION_CONFIG;
+  const { id: _id, ...config } = row;
+  return config;
+}
+
+export async function savePortionConfig(db: Db, input: PortionConfig): Promise<PortionConfig> {
+  await db
+    .insert(portionConfig)
+    .values({ id: 1, ...input })
+    .onConflictDoUpdate({ target: portionConfig.id, set: input });
+  return input;
 }
 
 /** Jumlah orang yang menjawab hadir di acara ini (tamu aktif saja). */
@@ -208,13 +229,29 @@ export async function deleteGuestbook(db: Db, id: string) {
 }
 
 /** Menandai (atau membatalkan) pengingat RSVP terkirim untuk satu tamu di satu acara. */
-export async function markReminded(db: Db, guestId: string, eventId: string, reminded: boolean) {
-  const updated = await db
-    .update(guestEvents)
-    .set({ remindedAt: reminded ? new Date() : null })
-    .where(and(eq(guestEvents.guestId, guestId), eq(guestEvents.eventId, eventId)))
-    .returning({ guestId: guestEvents.guestId });
-  if (updated.length === 0) {
-    throw new AppError(400, "VALIDATION_ERROR", "Tamu tidak diundang ke acara ini");
-  }
+export async function markReminded(
+  db: Db,
+  adminId: string,
+  guestId: string,
+  eventId: string,
+  reminded: boolean,
+) {
+  await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(guestEvents)
+      .set({ remindedAt: reminded ? new Date() : null })
+      .where(and(eq(guestEvents.guestId, guestId), eq(guestEvents.eventId, eventId)))
+      .returning({ guestId: guestEvents.guestId });
+    if (updated.length === 0) {
+      throw new AppError(400, "VALIDATION_ERROR", "Tamu tidak diundang ke acara ini");
+    }
+    await logMessage(tx, {
+      guestId,
+      eventId,
+      kind: "pengingat",
+      adminId,
+      sent: reminded,
+      via: "whatsapp",
+    });
+  });
 }

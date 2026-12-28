@@ -109,6 +109,13 @@ export async function createTask(db: Db, input: PanitiaTaskData) {
   return toTask(row);
 }
 
+/** Menambah tugas dari daftar siap pakai dalam satu simpanan. */
+export async function createTasks(db: Db, inputs: PanitiaTaskData[]): Promise<number> {
+  for (const memberId of new Set(inputs.map((t) => t.memberId))) await assertMember(db, memberId);
+  const rows = await db.insert(panitiaTasks).values(inputs).returning({ id: panitiaTasks.id });
+  return rows.length;
+}
+
 export async function updateTask(db: Db, id: string, input: PanitiaTaskData) {
   await assertMember(db, input.memberId);
   const [row] = await db

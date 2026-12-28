@@ -19,6 +19,7 @@ import {
   importTemplateXlsx,
   previewImport,
 } from "../services/guest-import.js";
+import { countSentToday } from "../services/guest-messages.js";
 import {
   bulkUpdateGuests,
   createGuest,
@@ -80,6 +81,9 @@ export function guestRoutes({ db, config }: AppDeps) {
       .get("/duplicates", validate("query", guestDuplicatesQuerySchema), async (c) => {
         return c.json(await findDuplicateContacts(db, c.req.valid("query")));
       })
+      .get("/sent-today", async (c) =>
+        c.json({ count: await countSentToday(db, c.get("admin").id) }),
+      )
       .post("/bulk", validate("json", guestBulkRequestSchema), async (c) => {
         return c.json(await bulkUpdateGuests(db, c.req.valid("json")));
       })
@@ -113,7 +117,12 @@ export function guestRoutes({ db, config }: AppDeps) {
         validate("param", idParam),
         validate("json", markSentRequestSchema),
         async (c) => {
-          const guest = await markSent(db, c.req.valid("param").id, c.req.valid("json"));
+          const guest = await markSent(
+            db,
+            c.get("admin").id,
+            c.req.valid("param").id,
+            c.req.valid("json"),
+          );
           return c.json({ guest });
         },
       )

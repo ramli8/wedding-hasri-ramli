@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizeInstagram, normalizePhone } from "./contact.js";
 import { groupSideSchema } from "./groups.js";
+import { queueKindSchema } from "./guest-messages.js";
 
 const optionalText = z
   .string()
@@ -98,6 +99,8 @@ export const guestListQuerySchema = z.object({
   eventId: z.uuid().optional(),
   /** Dengan `eventId`: filter berdasarkan status kirim di acara itu. */
   sent: z.enum(["sent", "unsent"]).optional(),
+  /** Dengan `eventId`: hanya tamu yang masih perlu dikirimi pesan jenis ini (Kirim beruntun). */
+  queue: queueKindSchema.optional(),
   /**
    * Undangan sudah ditandai terkirim (acara mana pun) tetapi belum dibuka. `late`: kiriman
    * terakhirnya sudah lebih dari UNOPENED_LATE_DAYS hari.
@@ -132,6 +135,7 @@ export const markSentRequestSchema = z.object({
   eventId: z.uuid(),
   sent: z.boolean().default(true),
   via: sentViaSchema.default("whatsapp"),
+  kind: queueKindSchema.default("undangan"),
 });
 export type MarkSentRequest = z.input<typeof markSentRequestSchema>;
 

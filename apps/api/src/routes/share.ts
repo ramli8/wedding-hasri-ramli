@@ -95,7 +95,7 @@ function indexPage({ config, logger }: AppDeps) {
   };
 }
 
-/** Halaman tamu (/u/KODE dan /u/KODE/undangan) dengan tag Open Graph per tamu. */
+/** Halaman tamu (/u/KODE, dan alamat lamanya /u/KODE/undangan) dengan tag Open Graph per tamu. */
 export function shareRoutes(deps: AppDeps) {
   const { db, config } = deps;
   const serve = indexPage(deps);
@@ -104,18 +104,16 @@ export function shareRoutes(deps: AppDeps) {
   // tanpa pratinjau (crawler WhatsApp tidak pernah menebak, jadi tidak terkena).
   const guessLimiter = new FailureLimiter({ max: 30, windowMs: 15 * 60 * 1000 });
 
-  const page = (suffix: string) => (c: Context<AppEnv>) =>
+  const page = (c: Context<AppEnv>) =>
     serve(c, async () => {
       const code = (c.req.param("code") ?? "").toUpperCase();
       const ip = clientIp(c, config.trustProxy);
       const guest = code && !guessLimiter.isBlocked(ip) ? await findGuestByCode(db, code) : null;
       if (code && !guest) guessLimiter.recordFailure(ip);
-      return guest
-        ? buildPreview(db, { panggilan: guest.displayName, path: `/u/${code}${suffix}` })
-        : null;
+      return guest ? buildPreview(db, { panggilan: guest.displayName, path: `/u/${code}` }) : null;
     });
 
-  return new Hono<AppEnv>().get("/:code", page("")).get("/:code/undangan", page("/undangan"));
+  return new Hono<AppEnv>().get("/:code", page).get("/:code/undangan", page);
 }
 
 const photoId = z.uuid();

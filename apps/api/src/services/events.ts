@@ -1,13 +1,22 @@
 import {
+  DEFAULT_DATE_TEMPLATE,
   DEFAULT_MESSAGE_TEMPLATE,
   DEFAULT_REMINDER_TEMPLATE,
+  DEFAULT_UPCOMING_TEMPLATE,
   type Event,
   type EventData,
+  type EventTemplateInput,
 } from "@wedding/shared";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { isForeignKeyViolation, isUniqueViolation } from "../db/errors.js";
-import { events, groupSessions, messageTemplates, reminderTemplates } from "../db/schema.js";
+import {
+  eventMessages,
+  events,
+  groupSessions,
+  messageTemplates,
+  reminderTemplates,
+} from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 
 const invitedCount = sql<number>`(
@@ -16,10 +25,16 @@ const invitedCount = sql<number>`(
   where ge.event_id = events.id and g.deleted_at is null
 )`;
 
+const eventMessage = (kind: EventTemplateInput["kind"]) => sql<string | null>`(
+  select em.body from event_messages em where em.event_id = events.id and em.kind = ${kind}
+)`;
+
 const selection = {
   event: events,
   template: messageTemplates.body,
   reminder: reminderTemplates.body,
+  date: eventMessage("tanggal"),
+  upcoming: eventMessage("jelang"),
   invitedCount,
 };
 
@@ -27,6 +42,8 @@ function toEvent(row: {
   event: typeof events.$inferSelect;
   template: string | null;
   reminder: string | null;
+  date: string | null;
+  upcoming: string | null;
   invitedCount: number;
 }): Event {
   const { event } = row;
@@ -43,6 +60,8 @@ function toEvent(row: {
     hasRsvp: event.hasRsvp,
     messageTemplate: row.template ?? "",
     reminderTemplate: row.reminder ?? "",
+    dateTemplate: row.date ?? "",
+    upcomingTemplate: row.upcoming ?? "",
     invitedCount: row.invitedCount,
   };
 }
@@ -200,6 +219,27 @@ export async function setEventReminder(db: Db, id: string, body: string): Promis
       .insert(reminderTemplates)
       .values({ eventId: id, body })
       .onConflictDoUpdate({ target: reminderTemplates.eventId, set: { body } });
+  }
+  return getEvent(db, id);
+}
+
+/** Pesan kabar tanggal atau jelang acara. Kosong atau sama dengan bawaan = memakai bawaan. */
+export async function setEventTemplate(
+  db: Db,
+  id: string,
+  { kind, body }: EventTemplateInput,
+): Promise<Event> {
+  await getEvent(db, id);
+  const fallback = kind === "tanggal" ? DEFAULT_DATE_TEMPLATE : DEFAULT_UPCOMING_TEMPLATE;
+  if (!body.trim() || body.trim() === fallback.trim()) {
+    await db
+      .delete(eventMessages)
+      .where(and(eq(eventMessages.eventId, id), eq(eventMessages.kind, kind)));
+  } else {
+    await db
+      .insert(eventMessages)
+      .values({ eventId: id, kind, body })
+      .onConflictDoUpdate({ target: [eventMessages.eventId, eventMessages.kind], set: { body } });
   }
   return getEvent(db, id);
 }

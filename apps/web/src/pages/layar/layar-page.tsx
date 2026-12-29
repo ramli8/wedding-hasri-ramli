@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { LayarFeed, LayarMode } from "@wedding/shared";
-import { ChefHat, Expand, Hand, Loader2, Star, WifiOff } from "lucide-react";
+import { ChefHat, Expand, Hand, Loader2, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useDocumentTitle } from "@/lib/document-title";
 import { cn } from "@/lib/utils";
+import { useWakeLock } from "@/lib/wake-lock";
 import { ApiError } from "../../lib/api.js";
 import { getLayarAuth, getLayarMode, setLayarAuth, setLayarMode } from "../../lib/layar.js";
 import { deviceApi } from "../../lib/scan/device-api.js";
@@ -59,7 +60,7 @@ export function LayarPage() {
   return (
     <main
       className={cn(
-        "relative flex min-h-svh flex-col overflow-hidden bg-neutral-950 text-neutral-50",
+        "relative flex min-h-svh flex-col overflow-hidden bg-bar text-bar-foreground",
         idle && "cursor-none",
       )}
     >
@@ -84,7 +85,7 @@ export function LayarPage() {
               onClick={() => chooseMode(value)}
               className={cn(
                 "flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium",
-                mode === value ? "bg-white text-neutral-950" : "text-neutral-300 hover:text-white",
+                mode === value ? "bg-white text-[#36261c]" : "text-bar-muted hover:text-white",
               )}
             >
               <Icon className="size-4" aria-hidden />
@@ -106,14 +107,14 @@ export function LayarPage() {
       </div>
 
       {offline && (
-        <p className="absolute start-4 top-4 z-10 flex items-center gap-2 rounded-full bg-amber-500/20 px-3 py-1.5 text-sm text-amber-200">
+        <p className="absolute start-4 top-4 z-10 flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
           <WifiOff className="size-4" aria-hidden />
           Terputus, mencoba lagi…
         </p>
       )}
 
       {!data ? (
-        <div className="grid flex-1 place-items-center p-8 text-center text-neutral-400">
+        <div className="grid flex-1 place-items-center p-8 text-center text-bar-muted">
           {query.isError ? (
             <p className="max-w-md text-lg">{query.error.message}</p>
           ) : (
@@ -168,12 +169,12 @@ function SapaView({ data }: { data: LayarFeed }) {
 
   return (
     <div className="flex flex-1 flex-col items-center justify-between gap-8 px-6 pt-20 pb-12 text-center sm:px-12">
-      <p className="text-sm font-medium tracking-[0.4em] text-neutral-400 uppercase sm:text-base">
+      <p className="text-lg text-bar-muted sm:text-2xl">
         {data.couple && `Pernikahan ${data.couple}`}
       </p>
 
       <div className="flex flex-col items-center gap-4">
-        <p className="text-2xl text-neutral-400 sm:text-4xl">Selamat datang</p>
+        <p className="text-2xl text-bar-muted sm:text-4xl">Selamat datang</p>
         {visible ? (
           <div
             key={visible.id}
@@ -183,11 +184,8 @@ function SapaView({ data }: { data: LayarFeed }) {
               {visible.name}
             </h1>
             {(visible.groupName || visible.isVip) && (
-              <p className="flex items-center gap-2 text-xl text-neutral-300 sm:text-3xl">
-                {visible.isVip && (
-                  <Star className="size-6 fill-current text-amber-300" aria-hidden />
-                )}
-                {visible.groupName}
+              <p className="text-xl text-bar-muted sm:text-3xl">
+                {[visible.isVip && "VIP", visible.groupName].filter(Boolean).join(" · ")}
               </p>
             )}
           </div>
@@ -201,8 +199,8 @@ function SapaView({ data }: { data: LayarFeed }) {
       <div className="flex min-h-16 flex-col items-center gap-2">
         {others.length > 0 && (
           <>
-            <p className="text-xs tracking-[0.3em] text-neutral-500 uppercase">Baru saja tiba</p>
-            <p className="max-w-5xl text-lg text-neutral-300 sm:text-2xl">
+            <p className="text-base text-bar-muted sm:text-lg">Baru saja tiba</p>
+            <p className="max-w-5xl text-lg text-bar-muted sm:text-2xl">
               {others.map((a) => a.name).join("  ·  ")}
             </p>
           </>
@@ -217,22 +215,21 @@ function DapurView({ data }: { data: LayarFeed }) {
   const k = data.kitchen;
   const filled = k.portionsReady > 0;
   const remaining = k.portionsReady - k.arrivedPax;
-  const tone = !filled
-    ? "text-neutral-400"
-    : remaining < 0
-      ? "text-red-400"
-      : remaining < Math.max(20, k.portionsReady * 0.1)
-        ? "text-amber-300"
-        : "text-emerald-300";
+  // Warna hanya muncul saat dapur perlu bertindak: porsi menipis atau kurang.
+  const tone =
+    filled && remaining < 0
+      ? "text-[#ff9b87]"
+      : filled && remaining < Math.max(20, k.portionsReady * 0.1)
+        ? "text-warning"
+        : undefined;
   const notYet = k.rsvpPax === null ? null : Math.max(0, k.rsvpPax - k.arrivedPax);
 
   return (
     <div className="flex flex-1 flex-col justify-center gap-8 px-6 py-20 sm:px-12">
       <div className="text-center">
-        <p className="text-sm font-medium tracking-[0.4em] text-neutral-400 uppercase sm:text-base">
-          Dapur
-        </p>
-        {data.eventName && <p className="mt-1 text-xl text-neutral-300">{data.eventName}</p>}
+        <h1 className="text-2xl font-semibold sm:text-4xl">
+          {["Dapur", data.eventName].filter(Boolean).join(" · ")}
+        </h1>
       </div>
       <div className="mx-auto grid w-full max-w-6xl gap-4 sm:grid-cols-3">
         <Tile label="Sudah datang" value={k.arrivedPax} unit="orang" />
@@ -244,7 +241,7 @@ function DapurView({ data }: { data: LayarFeed }) {
           className={tone}
         />
       </div>
-      <p className="text-center text-lg text-neutral-400 sm:text-xl">
+      <p className="text-center text-lg text-bar-muted sm:text-xl">
         {[
           k.rsvpPax !== null && `RSVP hadir ${k.rsvpPax} orang`,
           notYet !== null && `belum datang ${notYet}`,
@@ -272,7 +269,7 @@ function Tile({
 }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-3xl bg-white/5 px-6 py-10">
-      <p className="text-lg text-neutral-400 sm:text-2xl">{label}</p>
+      <p className="text-lg text-bar-muted sm:text-2xl">{label}</p>
       <p
         className={cn(
           "text-[clamp(4rem,10vw,9rem)] leading-none font-bold tabular-nums",
@@ -281,31 +278,9 @@ function Tile({
       >
         {value === null ? "–" : value.toLocaleString("id-ID")}
       </p>
-      <p className="text-base text-neutral-500 sm:text-xl">{unit}</p>
+      <p className="text-base text-bar-muted sm:text-xl">{unit}</p>
     </div>
   );
-}
-
-/** Layar tidak boleh mati sendiri selama acara. */
-function useWakeLock() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    const request = () => {
-      if (document.visibilityState !== "visible") return;
-      void navigator.wakeLock
-        ?.request("screen")
-        .then((l) => {
-          lock = l;
-        })
-        .catch(() => {});
-    };
-    request();
-    document.addEventListener("visibilitychange", request);
-    return () => {
-      document.removeEventListener("visibilitychange", request);
-      void lock?.release().catch(() => {});
-    };
-  }, []);
 }
 
 /** true bila tetikus/sentuhan diam selama IDLE_MS (toolbar disembunyikan). */

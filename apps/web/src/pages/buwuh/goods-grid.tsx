@@ -6,20 +6,207 @@ import {
 } from "@wedding/shared";
 import { Minus, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { BottomSheet } from "./bottom-sheet.js";
+import { BottomSheet } from "@/components/device/bottom-sheet";
+import { BIG_INPUT, BigButton } from "@/components/device/controls";
+import { cn } from "@/lib/utils";
+import { GoodsPicture } from "./goods-picture.js";
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const formatQty = (quantity: number) =>
   quantity.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 
-type Editing = { index: number | null; name: string; unit: string; quantity: number };
+const NUMBERS = Array.from({ length: 10 }, (_, i) => i + 1);
+const indexOf = (items: BuwuhItem[], name: string) =>
+  items.findIndex((item) => sameName(item.name, name));
 
 /**
- * Barang pilihan sebagai baris dengan tombol − jumlah + besar: + menambah 1, − mengurangi 1 dan
- * pada 0 barangnya terhapus. Mengetuk angka membuka lembar untuk jumlah pecahan ("2,5") atau ganti
- * satuan; "Barang lain" untuk barang di luar daftar.
+ * Barang sebagai kartu bergambar: mengetuk kartu kosong mencatat 1, mengetuknya lagi menambah 1.
+ * Kartu yang terakhir diketuk menjadi barang terpilih, dan jumlahnya diatur dari `QuantityPanel`.
+ * "Barang lain" untuk barang di luar daftar.
  */
 export function GoodsGrid({
+  catalog,
+  items,
+  selected,
+  onSelect,
+  onChange,
+  onOther,
+}: {
+  catalog: BuwuhCatalogItem[];
+  items: BuwuhItem[];
+  selected: string | null;
+  onSelect: (name: string) => void;
+  onChange: (items: BuwuhItem[]) => void;
+  onOther: () => void;
+}) {
+  // Barang di luar daftar yang sudah dipilih juga tampil sebagai kartu.
+  const extra = items.filter((item) => !catalog.some((c) => sameName(c.name, item.name)));
+  const cards: BuwuhCatalogItem[] = [
+    ...catalog,
+    ...extra.map(({ name, unit }) => ({ name, unit })),
+  ];
+
+  function tap(card: BuwuhCatalogItem) {
+    const index = indexOf(items, card.name);
+    const current = items[index];
+    if (!current) {
+      if (items.length >= MAX_BUWUH_ITEMS) return;
+      onChange([...items, { name: card.name, unit: card.unit, quantity: 1 }]);
+    } else if (selected !== null && sameName(selected, card.name)) {
+      const quantity = Math.round((current.quantity + 1) * 100) / 100;
+      if (quantity > MAX_BUWUH_QUANTITY) return;
+      onChange(items.map((item, i) => (i === index ? { ...item, quantity } : item)));
+    }
+    onSelect(card.name);
+  }
+
+  return (
+    <div className="grid max-h-[36rem] flex-1 auto-rows-[minmax(5.25rem,1fr)] grid-cols-2 gap-2.5 short:grid-cols-6 short:gap-2">
+      {cards.map((card) => {
+        const item = items[indexOf(items, card.name)];
+        const active = !!item && selected !== null && sameName(selected, card.name);
+        const amount = item && [formatQty(item.quantity), item.unit].filter(Boolean).join(" ");
+        return (
+          <button
+            key={card.name.toLowerCase()}
+            type="button"
+            aria-pressed={active}
+            aria-label={amount ? `${card.name}, ${amount}` : card.name}
+            onClick={() => tap(card)}
+            className={cn(
+              CARD,
+              "border-2",
+              item ? "border-primary" : "border-transparent",
+              active ? "bg-accent" : "bg-card",
+            )}
+          >
+            <GoodsPicture name={card.name} className={PICTURE} />
+            <span className="line-clamp-2 text-lg leading-tight font-semibold compact:text-base compact:leading-tight">
+              {card.name}
+            </span>
+            {amount && (
+              <span className="absolute top-2.5 right-2.5 grid h-8 max-w-[65%] place-items-center rounded-full bg-primary px-2.5 text-base font-bold text-primary-foreground tabular-nums compact:top-2 compact:right-2 compact:h-7">
+                <span className="max-w-full truncate">{amount}</span>
+              </span>
+            )}
+          </button>
+        );
+      })}
+      <button type="button" onClick={onOther} className={cn(CARD, "border-2 border-input")}>
+        <Plus className="size-8 compact:size-6" aria-hidden />
+        <span className="text-lg leading-tight font-semibold compact:text-base compact:leading-tight">
+          Barang lain
+        </span>
+      </button>
+    </div>
+  );
+}
+
+const CARD =
+  "press relative flex min-w-0 flex-col items-start justify-between gap-1 rounded-2xl p-3.5 text-start compact:p-2.5";
+const PICTURE = "size-14 shrink-0 compact:size-9";
+
+/** Jumlah barang terpilih: ketuk angkanya, atau "Jumlah lain" untuk pecahan dan di atas 10. */
+export function QuantityPanel({
+  items,
+  selected,
+  onChange,
+  onEdit,
+}: {
+  items: BuwuhItem[];
+  selected: string | null;
+  onChange: (items: BuwuhItem[]) => void;
+  onEdit: (item: BuwuhItem) => void;
+}) {
+  const index = selected === null ? -1 : indexOf(items, selected);
+  const item = items[index];
+  const link = "press h-11 px-2 text-base font-semibold disabled:opacity-40";
+  return (
+    <section aria-label="Jumlah barang">
+      <div className="flex items-center gap-1">
+        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold" aria-live="polite">
+          {item?.name ?? <span className="text-muted-foreground">Jumlah</span>}
+        </h2>
+        <button
+          type="button"
+          disabled={!item}
+          onClick={() => onChange(items.filter((_, i) => i !== index))}
+          className={cn(link, "text-destructive-ink")}
+        >
+          Hapus
+        </button>
+        <button
+          type="button"
+          disabled={!item}
+          onClick={() => item && onEdit(item)}
+          className={cn(link, "-me-2")}
+        >
+          Jumlah lain
+        </button>
+      </div>
+      <div className="grid grid-cols-5 gap-2 short:grid-cols-10">
+        {NUMBERS.map((quantity) => {
+          const on = item?.quantity === quantity;
+          return (
+            <button
+              key={quantity}
+              type="button"
+              disabled={!item}
+              aria-pressed={on}
+              aria-label={`${quantity} ${item?.unit ?? ""}`.trim()}
+              onClick={() =>
+                onChange(items.map((it, i) => (i === index ? { ...it, quantity } : it)))
+              }
+              className={cn(
+                "press h-14 rounded-[14px] border-[1.5px] text-2xl font-bold tabular-nums disabled:opacity-40 compact:h-12 compact:text-xl",
+                on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card",
+              )}
+            >
+              {quantity}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Lembar untuk jumlah pecahan ("2,5"), ganti satuan, dan barang di luar daftar. */
+export function QuantitySheet({
+  editing,
+  items,
+  onClose,
+  onChange,
+  onSelect,
+}: {
+  /** null = tertutup; "baru" = barang di luar daftar. */
+  editing: BuwuhItem | "baru" | null;
+  items: BuwuhItem[];
+  onClose: () => void;
+  onChange: (items: BuwuhItem[]) => void;
+  onSelect: (name: string) => void;
+}) {
+  const initial = editing === "baru" ? { name: "", unit: "", quantity: 1 } : editing;
+
+  function save(next: BuwuhItem) {
+    const item = { ...next, name: next.name.trim(), unit: next.unit.trim() };
+    if (!item.name || item.quantity <= 0) return;
+    const index = indexOf(items, item.name);
+    if (index >= 0) onChange(items.map((it, i) => (i === index ? item : it)));
+    else if (items.length < MAX_BUWUH_ITEMS) onChange([...items, item]);
+    onSelect(item.name);
+    onClose();
+  }
+
+  return (
+    <BottomSheet open={editing !== null} onClose={onClose} title={initial?.name || "Barang lain"}>
+      {initial && <QuantityForm key={initial.name} initial={initial} onSave={save} />}
+    </BottomSheet>
+  );
+}
+
+/** Kartu barang, papan jumlah, dan lembarnya sekaligus, untuk formulir di admin. */
+export function GoodsEditor({
   catalog,
   items,
   onChange,
@@ -28,154 +215,27 @@ export function GoodsGrid({
   items: BuwuhItem[];
   onChange: (items: BuwuhItem[]) => void;
 }) {
-  const [editing, setEditing] = useState<Editing | null>(null);
-
-  // Barang di luar daftar yang sudah dipilih juga tampil sebagai baris.
-  const extra = items.filter((item) => !catalog.some((c) => sameName(c.name, item.name)));
-  const rows: BuwuhCatalogItem[] = [...catalog, ...extra.map(({ name, unit }) => ({ name, unit }))];
-
-  const indexOf = (name: string) => items.findIndex((item) => sameName(item.name, name));
-
-  function step(row: BuwuhCatalogItem, delta: 1 | -1) {
-    const index = indexOf(row.name);
-    const current = index >= 0 ? items[index] : undefined;
-    if (!current) {
-      if (delta > 0 && items.length < MAX_BUWUH_ITEMS) {
-        onChange([...items, { name: row.name, unit: row.unit, quantity: 1 }]);
-      }
-      return;
-    }
-    const quantity = Math.round((current.quantity + delta) * 100) / 100;
-    if (quantity <= 0) onChange(items.filter((_, i) => i !== index));
-    else if (quantity <= MAX_BUWUH_QUANTITY) {
-      onChange(items.map((item, i) => (i === index ? { ...item, quantity } : item)));
-    }
-  }
-
-  function openEditor(row: BuwuhCatalogItem) {
-    const index = indexOf(row.name);
-    const current = index >= 0 ? items[index] : undefined;
-    setEditing({
-      index: index >= 0 ? index : null,
-      name: row.name,
-      unit: current?.unit ?? row.unit,
-      quantity: current?.quantity ?? 1,
-    });
-  }
-
-  function save(next: Editing) {
-    const item = { name: next.name.trim(), unit: next.unit.trim(), quantity: next.quantity };
-    if (!item.name || item.quantity <= 0) return;
-    const existing = next.index ?? indexOf(item.name);
-    if (existing >= 0) onChange(items.map((it, i) => (i === existing ? item : it)));
-    else if (items.length < MAX_BUWUH_ITEMS) onChange([...items, item]);
-    setEditing(null);
-  }
-
-  function remove(index: number | null) {
-    if (index !== null) onChange(items.filter((_, i) => i !== index));
-    setEditing(null);
-  }
-
+  const [selected, setSelected] = useState<string | null>(items[0]?.name ?? null);
+  const [editing, setEditing] = useState<BuwuhItem | "baru" | null>(null);
   return (
-    <>
-      <ul className="flex flex-col gap-2.5">
-        {rows.map((row) => {
-          const item = items[indexOf(row.name)];
-          return (
-            <GoodsRow
-              key={row.name.toLowerCase()}
-              row={row}
-              quantity={item?.quantity ?? 0}
-              unit={item?.unit ?? row.unit}
-              onAdd={() => step(row, 1)}
-              onRemove={() => step(row, -1)}
-              onEdit={() => openEditor(row)}
-            />
-          );
-        })}
-      </ul>
-      <button
-        type="button"
-        onClick={() => setEditing({ index: null, name: "", unit: "", quantity: 1 })}
-        className="bw-press flex h-14 items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-[var(--bw-line-strong)] text-sm font-semibold text-[var(--bw-muted)]"
-      >
-        <Plus className="size-5" aria-hidden />
-        Barang lain
-      </button>
-
-      <BottomSheet
-        open={editing !== null}
+    <div className="flex flex-col gap-2.5">
+      <GoodsGrid
+        catalog={catalog}
+        items={items}
+        selected={selected}
+        onSelect={setSelected}
+        onChange={onChange}
+        onOther={() => setEditing("baru")}
+      />
+      <QuantityPanel items={items} selected={selected} onChange={onChange} onEdit={setEditing} />
+      <QuantitySheet
+        editing={editing}
+        items={items}
         onClose={() => setEditing(null)}
-        title={editing?.name || "Barang lain"}
-      >
-        {editing && (
-          <QuantityForm
-            key={`${editing.index}-${editing.name}`}
-            initial={editing}
-            onSave={save}
-            onRemove={editing.index !== null ? () => remove(editing.index) : undefined}
-          />
-        )}
-      </BottomSheet>
-    </>
-  );
-}
-
-function GoodsRow({
-  row,
-  quantity,
-  unit,
-  onAdd,
-  onRemove,
-  onEdit,
-}: {
-  row: BuwuhCatalogItem;
-  quantity: number;
-  unit: string;
-  onAdd: () => void;
-  onRemove: () => void;
-  onEdit: () => void;
-}) {
-  const selected = quantity > 0;
-  return (
-    <li
-      className={`flex items-center gap-2 rounded-2xl border-2 bg-[var(--bw-surface)] py-2 ps-4 pe-2 ${
-        selected ? "border-[var(--bw-accent)]" : "border-transparent"
-      }`}
-    >
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[17px] leading-tight font-bold">{row.name}</span>
-        <span className="text-sm text-[var(--bw-muted)]">{unit}</span>
-      </span>
-      <button
-        type="button"
-        onClick={onRemove}
-        disabled={!selected}
-        aria-label={`Kurangi ${row.name}`}
-        className="bw-press grid size-14 shrink-0 place-items-center rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-surface)] disabled:opacity-30"
-      >
-        <Minus className="size-6" aria-hidden />
-      </button>
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label={`Jumlah ${row.name}: ${formatQty(quantity)} ${unit}. Ketuk untuk ubah`}
-        className={`bw-num h-14 w-14 shrink-0 rounded-xl text-2xl font-extrabold ${
-          selected ? "" : "text-[var(--bw-line-strong)]"
-        }`}
-      >
-        {formatQty(quantity)}
-      </button>
-      <button
-        type="button"
-        onClick={onAdd}
-        aria-label={`Tambah ${row.name}`}
-        className="bw-press grid size-14 shrink-0 place-items-center rounded-xl bg-[var(--bw-accent)] text-[var(--bw-on-accent)]"
-      >
-        <Plus className="size-6" aria-hidden />
-      </button>
-    </li>
+        onChange={onChange}
+        onSelect={setSelected}
+      />
+    </div>
   );
 }
 
@@ -189,11 +249,9 @@ function parseQty(text: string): number | null {
 function QuantityForm({
   initial,
   onSave,
-  onRemove,
 }: {
-  initial: Editing;
-  onSave: (next: Editing) => void;
-  onRemove?: () => void;
+  initial: BuwuhItem;
+  onSave: (next: BuwuhItem) => void;
 }) {
   const isOther = !initial.name;
   const [name, setName] = useState(initial.name);
@@ -210,17 +268,17 @@ function QuantityForm({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (valid) onSave({ ...initial, name, unit, quantity });
+    if (valid) onSave({ name, unit, quantity });
   }
 
-  const input =
-    "h-14 w-full rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-surface)] px-4 text-lg outline-none focus:border-2 focus:border-[var(--bw-accent)]";
+  const stepButton =
+    "press grid size-16 shrink-0 place-items-center rounded-[14px] border-[1.5px] border-input bg-card";
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {isOther && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-bold">Nama barang</span>
+        <label className="flex flex-col gap-1.5 font-semibold">
+          Nama barang
           <input
             // biome-ignore lint/a11y/noAutofocus: lembar baru dibuka untuk mengetik nama barang
             autoFocus
@@ -229,67 +287,42 @@ function QuantityForm({
             autoComplete="off"
             autoCapitalize="sentences"
             onChange={(e) => setName(e.target.value)}
-            className={input}
+            className={`${BIG_INPUT} font-medium`}
           />
         </label>
       )}
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          aria-label="Kurangi"
-          onClick={() => step(-1)}
-          className="bw-press grid size-16 shrink-0 place-items-center rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-surface)]"
-        >
+        <button type="button" aria-label="Kurangi" onClick={() => step(-1)} className={stepButton}>
           <Minus className="size-7" aria-hidden />
         </button>
-        <label className="flex min-w-0 flex-1 flex-col items-center">
+        <label className="min-w-0 flex-1">
           <span className="sr-only">Jumlah</span>
           <input
             inputMode="decimal"
             autoComplete="off"
             value={text}
             onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, ""))}
-            className="bw-num h-16 w-full rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-surface)] text-center text-3xl font-extrabold outline-none focus:border-2 focus:border-[var(--bw-accent)]"
+            className={cn(BIG_INPUT, "h-16 text-center text-3xl font-bold tabular-nums")}
           />
         </label>
-        <button
-          type="button"
-          aria-label="Tambah"
-          onClick={() => step(1)}
-          className="bw-press grid size-16 shrink-0 place-items-center rounded-2xl bg-[var(--bw-accent)] text-[var(--bw-on-accent)]"
-        >
+        <button type="button" aria-label="Tambah" onClick={() => step(1)} className={stepButton}>
           <Plus className="size-7" aria-hidden />
         </button>
       </div>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-bold">Satuan</span>
+      <label className="flex flex-col gap-1.5 font-semibold">
+        Satuan
         <input
           value={unit}
           maxLength={20}
           autoComplete="off"
           placeholder="kg, bungkus, liter…"
           onChange={(e) => setUnit(e.target.value)}
-          className={input}
+          className={`${BIG_INPUT} font-medium`}
         />
       </label>
-      <div className="flex gap-2">
-        {onRemove && (
-          <button
-            type="button"
-            onClick={onRemove}
-            className="bw-press h-14 rounded-2xl border border-[var(--bw-line-strong)] px-5 font-bold text-[var(--bw-danger)]"
-          >
-            Hapus
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={!valid}
-          className="bw-press h-14 flex-1 rounded-2xl bg-[var(--bw-accent)] text-base font-extrabold text-[var(--bw-on-accent)] disabled:opacity-40"
-        >
-          Selesai
-        </button>
-      </div>
+      <BigButton type="submit" disabled={!valid}>
+        Selesai
+      </BigButton>
     </form>
   );
 }

@@ -1,9 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, type MediaRef } from "@wedding/shared";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import { useFileDrop } from "@/components/kit/file-drop";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 
 /**
@@ -16,8 +19,10 @@ export function uploadSizeError(file: File): string | null {
   return `“${file.name}” berukuran ${mb} MB, melebihi batas ${MAX_UPLOAD_MB} MB. Pilih foto lain atau ekspor ulang dengan ukuran lebih kecil.`;
 }
 
+const ACCEPT = "image/jpeg,image/png,image/webp";
+
 /**
- * Pilih dan unggah satu foto. Berkas dikirim langsung ke server dengan resolusi asli; yang
+ * Pilih, atau jatuhkan dari komputer, lalu unggah satu foto. Berkas dikirim langsung ke server dengan resolusi asli; yang
  * disimpan di formulir hanya rujukan gambarnya. Gambar yang diunggah tetapi tidak disimpan
  * disapu server nanti, jadi membatalkan formulir tidak meninggalkan sampah.
  */
@@ -35,7 +40,7 @@ export function ImageField({
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [tooBig, setTooBig] = useState<string | null>(null);
+  const [rejected, setRejected] = useState<string | null>(null);
 
   const upload = useMutation({
     mutationFn: (file: File) => adminApi.media.upload(file),
@@ -44,65 +49,87 @@ export function ImageField({
     onSuccess: ({ media }) => onChange(media),
   });
 
+  function onFile(file: File) {
+    const sizeError = uploadSizeError(file);
+    setRejected(sizeError);
+    upload.reset();
+    if (!sizeError) upload.mutate(file);
+  }
+  const { over, drop } = useFileDrop({
+    accept: ACCEPT,
+    disabled: upload.isPending,
+    onFiles: ([file]) => file && onFile(file),
+    onReject: () => setRejected("Pilih foto JPG, PNG, atau WebP."),
+  });
+
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm leading-none font-medium">
-        {label}
-      </label>
-      <div className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-start">
-        <div className="grid size-28 shrink-0 place-items-center overflow-hidden rounded-lg border bg-muted/40">
+    <div data-field className="grid gap-2">
+      <div
+        {...drop}
+        className={cn(
+          "-m-2 flex items-center gap-3.5 rounded-lg p-2",
+          over && "bg-accent ring-2 ring-primary",
+        )}
+      >
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          onClick={() => input.current?.click()}
+          disabled={upload.isPending}
+          className="grid h-26 w-21 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground"
+        >
           {value ? (
-            <img
-              src={value.thumb}
-              alt=""
-              width={value.width}
-              height={value.height}
-              className="size-full object-cover"
-            />
+            <img src={value.thumb} alt="" className="size-full object-cover" />
           ) : (
-            <ImagePlus className="size-8 text-muted-foreground" aria-hidden />
+            <ImagePlus className="size-6" />
           )}
-        </div>
-        <div className="flex min-w-0 flex-col items-start gap-2">
+        </button>
+        <div className="grid min-w-0 gap-2">
+          <Label htmlFor={id}>{label}</Label>
           <input
             ref={input}
             id={id}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={ACCEPT}
             className="sr-only"
+            tabIndex={-1}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (!file) return;
-              const sizeError = uploadSizeError(file);
-              setTooBig(sizeError);
-              upload.reset();
-              if (!sizeError) upload.mutate(file);
+              if (file) onFile(file);
             }}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
-              size="sm"
               variant="outline"
               onClick={() => input.current?.click()}
               disabled={upload.isPending}
             >
-              <ImagePlus className="size-4" aria-hidden />
               {upload.isPending ? "Mengunggah…" : value ? "Ganti foto" : "Pilih foto"}
             </Button>
             {value && !upload.isPending && (
-              <Button size="sm" variant="destructive" onClick={() => onChange(null)}>
-                <Trash2 className="size-4" aria-hidden />
-                Lepas
+              <Button
+                variant="ghost"
+                className="text-muted-foreground"
+                aria-label={`Hapus ${label.toLowerCase()}`}
+                onClick={() => onChange(null)}
+              >
+                Hapus
               </Button>
+            )}
+            {!value && !upload.isPending && (
+              <span className="text-sm text-muted-foreground max-md:hidden">
+                atau seret ke sini
+              </span>
             )}
           </div>
           {recommendation && (
-            <p className="max-w-prose text-xs text-muted-foreground">Disarankan {recommendation}</p>
+            <p className="text-[0.8125rem] text-muted-foreground">{recommendation}</p>
           )}
         </div>
       </div>
-      {tooBig && <Alert tone="error">{tooBig}</Alert>}
+      {rejected && <Alert tone="error">{rejected}</Alert>}
       {upload.error && <Alert tone="error">{upload.error.message}</Alert>}
     </div>
   );

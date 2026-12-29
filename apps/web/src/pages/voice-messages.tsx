@@ -1,19 +1,19 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { VoiceMessage } from "@wedding/shared";
-import { Download, Eye, EyeOff, Mic, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
-import { Button, buttonVariants } from "@/components/kit/button";
+import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FlatList } from "@/components/kit/flat-list";
+import { ListBar, Panel } from "@/components/kit/panel";
+import { Select } from "@/components/kit/select";
 import { adminApi, downloads } from "../lib/admin-api.js";
 import { formatDateTime } from "../lib/datetime.js";
 import { useRefresh, voiceQuery } from "../lib/queries.js";
 
-type Visibility = "semua" | "shown" | "hidden";
+type Visibility = "" | "shown" | "hidden";
 
 const duration = (ms: number) => {
   const s = Math.round(ms / 1000);
@@ -21,66 +21,62 @@ const duration = (ms: number) => {
 };
 
 /** Pesan suara tamu dari halaman undangan: diputar di sini, disembunyikan, diunduh sebagai ZIP. */
-export function VoiceMessages() {
+export function VoiceMessages({ tabs }: { tabs: ReactNode }) {
   const list = useQuery(voiceQuery);
-  const [visibility, setVisibility] = useState<Visibility>("semua");
+  const [visibility, setVisibility] = useState<Visibility>("");
   const [deleting, setDeleting] = useState<VoiceMessage | null>(null);
   const all = list.data?.items ?? [];
   const items = all.filter((item) =>
-    visibility === "semua" ? true : visibility === "hidden" ? item.hidden : !item.hidden,
+    visibility === "" ? true : visibility === "hidden" ? item.hidden : !item.hidden,
   );
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-medium">{all.length} pesan suara</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Tabs value={visibility} onValueChange={(value) => setVisibility(value as Visibility)}>
-            <TabsList>
-              <TabsTrigger value="semua">Semua</TabsTrigger>
-              <TabsTrigger value="shown">Tampil</TabsTrigger>
-              <TabsTrigger value="hidden">Disembunyikan</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {all.some((item) => !item.hidden) && (
-            <a href={downloads.voiceZip} className={buttonVariants({ variant: "outline" })}>
-              <Download aria-hidden />
-              Unduh ZIP
-            </a>
-          )}
-        </div>
-      </div>
+      <ListBar
+        tabs={tabs}
+        tools={
+          all.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Select
+                aria-label="Yang ditampilkan"
+                value={visibility}
+                onChange={(event) => setVisibility(event.target.value as Visibility)}
+                className="h-11 w-auto bg-card"
+              >
+                <option value="">Semua</option>
+                <option value="shown">Tampil</option>
+                <option value="hidden">Disembunyikan</option>
+              </Select>
+              {all.some((item) => !item.hidden) && (
+                <Button variant="outline" size="lg" asChild>
+                  <a href={downloads.voiceZip}>Unduh ZIP</a>
+                </Button>
+              )}
+            </div>
+          )
+        }
+      />
 
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
 
-      {list.data && items.length === 0 ? (
-        <Card className="items-center px-6 py-12 text-center">
-          <span className="grid size-12 place-items-center rounded-full bg-muted">
-            <Mic className="size-6" aria-hidden />
-          </span>
-          <div className="space-y-1">
-            <p className="font-semibold">Belum ada pesan suara</p>
-            <p className="text-sm text-muted-foreground">
-              Tamu bisa merekam pesan suara di bagian ucapan halaman undangan.
-            </p>
-          </div>
-        </Card>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {items.map((item) => (
-            <li key={item.id}>
-              <VoiceCard item={item} onDelete={() => setDeleting(item)} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <Panel>
+        {list.data && items.length === 0 ? (
+          <p className="px-4 py-8 text-center text-muted-foreground">Belum ada pesan suara.</p>
+        ) : (
+          <FlatList>
+            {items.map((item) => (
+              <VoiceRow key={item.id} item={item} onDelete={() => setDeleting(item)} />
+            ))}
+          </FlatList>
+        )}
+      </Panel>
 
       <DeleteDialog item={deleting} onClose={() => setDeleting(null)} />
     </>
   );
 }
 
-function VoiceCard({ item, onDelete }: { item: VoiceMessage; onDelete: () => void }) {
+function VoiceRow({ item, onDelete }: { item: VoiceMessage; onDelete: () => void }) {
   const refresh = useRefresh();
   const toggleHidden = useMutation({
     mutationFn: () => adminApi.voice.hide(item.id, !item.hidden),
@@ -88,22 +84,21 @@ function VoiceCard({ item, onDelete }: { item: VoiceMessage; onDelete: () => voi
     onSuccess: () => refresh("voice"),
   });
   return (
-    <Card className={`gap-3 p-4 ${item.hidden ? "opacity-70" : ""}`}>
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted">
-          <Mic className="size-4" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 font-semibold">
-            {item.guestName}
-            {item.hidden && <Badge variant="secondary">Disembunyikan</Badge>}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {[item.groupName, formatDateTime(item.createdAt), duration(item.durationMs)]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
+    <li className="row-line grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[16rem_minmax(0,1fr)_auto] md:px-5">
+      <div className="min-w-0">
+        <p className="text-[0.9375rem] font-semibold break-words md:text-base">{item.guestName}</p>
+        <p className="text-[0.8125rem] text-muted-foreground md:text-sm">
+          {[
+            item.groupName,
+            formatDateTime(item.createdAt),
+            duration(item.durationMs),
+            item.hidden && "disembunyikan",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      <div className="-me-2 md:col-start-3 md:row-start-1">
         <DataTableRowActions
           actions={[
             {
@@ -117,9 +112,14 @@ function VoiceCard({ item, onDelete }: { item: VoiceMessage; onDelete: () => voi
         />
       </div>
       {/* biome-ignore lint/a11y/useMediaCaption: rekaman suara tamu, tanpa teks */}
-      <audio controls preload="none" src={downloads.voiceAudio(item.id)} className="w-full" />
+      <audio
+        controls
+        preload="none"
+        src={downloads.voiceAudio(item.id)}
+        className="w-full max-w-xl max-md:col-span-full md:col-start-2 md:row-start-1"
+      />
       {toggleHidden.error && <Alert tone="error">{toggleHidden.error.message}</Alert>}
-    </Card>
+    </li>
   );
 }
 

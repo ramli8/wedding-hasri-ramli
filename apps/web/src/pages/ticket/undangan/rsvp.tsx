@@ -19,10 +19,11 @@ import {
 } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import grompol from "../../../assets/batik/grompol.svg";
 import { ApiError } from "../../../lib/api.js";
 import { publicApi } from "../../../lib/public-api.js";
 import { useUndangan } from "./data.js";
-import { Kepala, Lbl, Qr, useCode } from "./kit.js";
+import { Kepala, Lbl, Ornamen, Qr, useCode } from "./kit.js";
 import { WARNA } from "./warna.js";
 
 /**
@@ -247,7 +248,28 @@ function Answer({
   );
 }
 
-/** Gambar tiket untuk diunduh: kartu putih di latar cokelat, tanggal acara, nama mempelai, nama tamu, QR besar, kode. */
+/** Pita batik grompol di tepi atas gambar tiket. Hanya hiasan: bila gagal dimuat, tiket tetap jadi. */
+async function pitaGrompol(g: CanvasRenderingContext2D, x: number, y: number, w: number) {
+  const ubin = 100;
+  const motif = new Image();
+  motif.src = grompol;
+  try {
+    await motif.decode();
+  } catch {
+    return;
+  }
+  g.save();
+  g.beginPath();
+  g.roundRect(x, y, w, ubin, [48, 48, 0, 0]);
+  g.clip();
+  g.fillStyle = WARNA.bg;
+  g.fillRect(x, y, w, ubin);
+  g.globalAlpha = 0.7;
+  for (let i = 0; i < w; i += ubin) g.drawImage(motif, x + i, y, ubin, ubin);
+  g.restore();
+}
+
+/** Gambar tiket untuk diunduh: kartu putih di latar cokelat, pita grompol, tanggal acara, nama mempelai, nama tamu, QR besar, kode. */
 async function ticketImage(code: string, guest: string, names: string, date: string) {
   const W = 1080;
   const H = 1440;
@@ -265,13 +287,14 @@ async function ticketImage(code: string, guest: string, names: string, date: str
   g.beginPath();
   g.roundRect(90, 90, W - 180, H - 180, 48);
   g.fill();
+  await pitaGrompol(g, 92, 92, W - 184);
   g.textAlign = "center";
   g.fillStyle = WARNA.mute;
   g.font = `500 30px ${sans}`;
-  g.fillText(["E-tiket", date].filter(Boolean).join(" · "), W / 2, 200);
+  g.fillText(["E-tiket", date].filter(Boolean).join(" · "), W / 2, 266);
   g.fillStyle = WARNA.ink;
   g.font = `400 84px ${serif}`;
-  g.fillText(names, W / 2, 310);
+  g.fillText(names, W / 2, 370);
   const qr = new Image();
   qr.src = await QRCode.toDataURL(code, {
     width: 640,
@@ -280,14 +303,14 @@ async function ticketImage(code: string, guest: string, names: string, date: str
     color: { dark: WARNA.ink, light: WARNA.paper },
   });
   await qr.decode();
-  g.drawImage(qr, (W - 640) / 2, 390, 640, 640);
+  g.drawImage(qr, (W - 640) / 2, 420, 640, 640);
   g.font = `400 56px ${serif}`;
-  g.fillText(guest, W / 2, 1120, W - 240);
+  g.fillText(guest, W / 2, 1140, W - 240);
   g.fillStyle = WARNA.mute;
   g.font = `500 34px ${sans}`;
-  g.fillText(`Kode ${code}`, W / 2, 1190);
+  g.fillText(`Kode ${code}`, W / 2, 1208);
   g.font = `400 30px ${sans}`;
-  g.fillText("Tunjukkan tiket ini di pintu masuk", W / 2, 1260);
+  g.fillText("Tunjukkan tiket ini di pintu masuk", W / 2, 1276);
   return c.toDataURL("image/png");
 }
 
@@ -318,6 +341,7 @@ function Ticket({ ticket }: { ticket: TicketResponse | undefined }) {
   };
   return (
     <div className="u-kartu u-tk">
+      <Ornamen nama="grompol" />
       <Lbl className="u-tk-lbl">E-tiket</Lbl>
       {/* Kode dibacakan ke penerima tamu bila QR tidak terbaca. */}
       <b className="u-tk-kode">{guest?.code ?? code}</b>
@@ -325,7 +349,9 @@ function Ticket({ ticket }: { ticket: TicketResponse | undefined }) {
         <Qr code={guest?.code ?? code} />
       </div>
       <p className="u-tk-tamu">
-        <b>{guest?.displayName ?? " "}</b>
+        <b className={(guest?.displayName.length ?? 0) > 30 ? "panjang" : undefined}>
+          {guest?.displayName ?? " "}
+        </b>
         <span>Tunjukkan tiket ini di pintu masuk</span>
       </p>
       <div className="u-tk-simpan">

@@ -1,10 +1,9 @@
 import {
   BookHeart,
   BookOpen,
-  CalendarCheck,
-  CalendarClock,
   CalendarDays,
   Camera,
+  Clock,
   Gift,
   HandCoins,
   Home,
@@ -25,60 +24,36 @@ import {
 export type NavLink = {
   title: string;
   url: string;
-  icon?: LucideIcon;
-  badge?: string;
-  items?: undefined;
+  icon: LucideIcon;
+  /** Alamat yang ikut menyalakan menu ini bila berbeda dari `url` (mis. subhalaman Photobooth). */
+  base?: string;
 };
-export type NavCollapsible = {
-  title: string;
-  icon?: LucideIcon;
-  badge?: string;
-  url?: undefined;
-  items: { title: string; url: string; icon?: LucideIcon; badge?: string }[];
-};
-export type NavItem = NavLink | NavCollapsible;
-export type NavGroup = { title: string; items: NavItem[] };
+export type NavGroup = { title: string; items: NavLink[] };
 
-/**
- * Menu admin. Di tiap grup yang paling sering dibuka ada di atas; yang diatur sekali di awal
- * (Kelompok, Acara) di bawah. Grup: tamu dan undangannya, persiapan, alat dan penerimaan di hari-H,
- * lainnya. Grup tanpa judul tampil paling atas tanpa label.
- */
+/** Empat halaman yang paling sering dibuka: teratas di menu samping dan di bilah bawah HP. */
+export const mainNav: NavLink[] = [
+  { title: "Beranda", url: "/admin", icon: Home },
+  { title: "Tamu", url: "/admin/tamu", icon: Users },
+  { title: "Vendor", url: "/admin/vendor", icon: Store },
+  { title: "Tugas", url: "/admin/panitia", icon: ListChecks },
+];
+
+/** Halaman lainnya, per kelompok; di HP tampil di halaman Menu. */
 export const navGroups: NavGroup[] = [
   {
-    title: "",
-    items: [{ title: "Beranda", url: "/admin", icon: Home }],
-  },
-  {
-    title: "Tamu & undangan",
+    // Urutan mengisinya: acara dulu, baru kelompok yang diundang ke acara itu.
+    title: "Tamu dan undangan",
     items: [
-      { title: "Tamu", url: "/admin/tamu", icon: Users },
-      { title: "RSVP", url: "/admin/rsvp", icon: CalendarCheck },
-      { title: "Ucapan", url: "/admin/undangan/ucapan", icon: MessageSquareHeart },
-      {
-        title: "Isi undangan",
-        icon: BookHeart,
-        items: [
-          { title: "Mempelai", url: "/admin/undangan/mempelai" },
-          { title: "Cerita", url: "/admin/undangan/cerita" },
-          { title: "Galeri", url: "/admin/undangan/galeri" },
-          { title: "Amplop", url: "/admin/undangan/amplop" },
-          { title: "FAQ", url: "/admin/undangan/faq" },
-          { title: "Wishlist", url: "/admin/undangan/wishlist" },
-          { title: "Susunan", url: "/admin/undangan/susunan" },
-          { title: "Teks", url: "/admin/undangan/teks" },
-        ],
-      },
-      { title: "Kelompok", url: "/admin/kelompok", icon: Tags },
       { title: "Acara", url: "/admin/acara", icon: CalendarDays },
+      { title: "Kelompok", url: "/admin/kelompok", icon: Tags },
+      { title: "Isi undangan", url: "/admin/undangan", icon: BookHeart },
+      { title: "Ucapan", url: "/admin/ucapan", icon: MessageSquareHeart },
     ],
   },
   {
     title: "Persiapan",
     items: [
-      { title: "Vendor", url: "/admin/vendor", icon: Store },
-      { title: "Tugas panitia", url: "/admin/panitia", icon: ListChecks },
-      { title: "Rundown", url: "/admin/rundown", icon: CalendarClock },
+      { title: "Rundown", url: "/admin/rundown", icon: Clock },
       { title: "Seserahan", url: "/admin/seserahan", icon: Package },
       { title: "Moodboard", url: "/admin/moodboard", icon: Palette },
     ],
@@ -92,29 +67,50 @@ export const navGroups: NavGroup[] = [
       { title: "Doorprize", url: "/admin/doorprize", icon: PartyPopper },
       {
         title: "Photobooth",
+        url: "/admin/photobooth/foto",
         icon: Camera,
-        items: [
-          { title: "Foto", url: "/admin/photobooth/foto" },
-          { title: "Bingkai", url: "/admin/photobooth" },
-        ],
+        base: "/admin/photobooth",
       },
       { title: "Perangkat", url: "/admin/perangkat", icon: Smartphone },
     ],
   },
-  {
-    title: "Lainnya",
-    items: [
-      {
-        title: "Pengaturan",
-        icon: Settings,
-        items: [
-          { title: "Situs", url: "/admin/pengaturan" },
-          { title: "Pesan WhatsApp", url: "/admin/pengaturan/pesan" },
-          { title: "Akun", url: "/admin/pengaturan/akun" },
-          { title: "Cadangan", url: "/admin/pengaturan/cadangan" },
-        ],
-      },
-      { title: "Panduan", url: "/admin/panduan", icon: BookOpen },
-    ],
-  },
 ];
+
+/** Di dasar menu samping, di atas Keluar. */
+export const footerNav: NavLink[] = [
+  { title: "Panduan", url: "/admin/panduan", icon: BookOpen },
+  { title: "Pengaturan", url: "/admin/pengaturan", icon: Settings },
+];
+
+/** Halaman di dalam halaman lain: tidak ada di menu, tetapi bisa dicari dan punya judul tab. */
+type SubPage = { title: string; url: string; parent: string };
+const subPages: SubPage[] = [
+  { title: "Pesan WhatsApp", url: "/admin/pengaturan/pesan", parent: "Pengaturan" },
+  { title: "Akun", url: "/admin/pengaturan/akun", parent: "Pengaturan" },
+  { title: "Cadangan", url: "/admin/pengaturan/cadangan", parent: "Pengaturan" },
+  { title: "Bingkai photobooth", url: "/admin/photobooth", parent: "Photobooth" },
+  { title: "Impor tamu", url: "/admin/tamu/impor", parent: "Tamu" },
+  { title: "Cetak kartu tamu", url: "/admin/tamu/cetak", parent: "Tamu" },
+];
+
+export type AdminPage = { title: string; url: string; parent?: string };
+
+/** Semua halaman admin, untuk judul tab peramban dan pencarian. */
+export const adminPages: AdminPage[] = [
+  ...mainNav,
+  ...navGroups.flatMap((group) => group.items),
+  ...footerNav,
+  ...subPages,
+].map(({ title, url, ...rest }) => ({
+  title,
+  url,
+  parent: "parent" in rest ? rest.parent : undefined,
+}));
+
+/** Menu ini yang sedang dibuka? Beranda hanya bila alamatnya persis sama. */
+export function isActive(pathname: string, item: NavLink): boolean {
+  const base = item.base ?? item.url;
+  // "/admin/" dan "/admin" adalah halaman yang sama.
+  const path = pathname.replace(/\/+$/, "");
+  return path === base || (base !== "/admin" && path.startsWith(`${base}/`));
+}

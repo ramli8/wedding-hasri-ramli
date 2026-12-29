@@ -26,9 +26,27 @@ const TONE: Record<FeedbackKind, Tone[]> = {
 
 let audio: AudioContext | undefined;
 
+/**
+ * iPhone hanya mengizinkan suara yang dimulai dari sentuhan, sedangkan hasil scan datang dari
+ * kamera. Suaranya disiapkan pada sentuhan pertama di halaman. Kembaliannya melepas pendengarnya.
+ */
+export function unlockSound(): () => void {
+  const unlock = () => {
+    try {
+      audio ??= new AudioContext();
+      void audio.resume();
+    } catch {
+      /* suara tidak tersedia */
+    }
+  };
+  window.addEventListener("pointerdown", unlock, { once: true });
+  return () => window.removeEventListener("pointerdown", unlock);
+}
+
 function beep(tones: Tone[]) {
   try {
     audio ??= new AudioContext();
+    if (audio.state === "suspended") void audio.resume();
     let start = audio.currentTime;
     for (const tone of tones) {
       const oscillator = audio.createOscillator();

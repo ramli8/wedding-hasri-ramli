@@ -15,6 +15,9 @@ import {
 } from "@/components/ui/select";
 import { cn, getPageNumbers } from "@/lib/utils";
 
+/** Pilihan baris per halaman. */
+export const PAGE_SIZES = [25, 50, 100];
+
 type DataTablePaginationProps<TData> = {
   table: Table<TData>;
   className?: string;
@@ -50,7 +53,7 @@ export function DataTablePagination<TData>({ table, className }: DataTablePagina
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
             <SelectContent side="top">
-              {[10, 20, 30, 40, 50].map((pageSize) => (
+              {PAGE_SIZES.map((pageSize) => (
                 <SelectItem key={pageSize} value={`${pageSize}`}>
                   {pageSize}
                 </SelectItem>

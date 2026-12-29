@@ -1,17 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import { type RundownItem, shiftTime } from "@wedding/shared";
-import {
-  Clock,
-  Copy,
-  ExternalLink,
-  KeyRound,
-  Link2,
-  MoveVertical,
-  Plus,
-  SquarePen,
-  Trash2,
-} from "lucide-react";
+import { Clock, Copy, ExternalLink, KeyRound, MoveVertical, SquarePen, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
@@ -20,8 +13,8 @@ import { Field } from "@/components/kit/field";
 import { FormFooter } from "@/components/kit/invitation-kit";
 import { Select } from "@/components/kit/select";
 import { toast } from "@/components/kit/toast";
-import { PageHeader } from "@/components/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { MoreMenu } from "@/components/more-menu";
+import { AddButton, PageHeader } from "@/components/page-header";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import {
@@ -41,6 +35,9 @@ import {
 } from "../lib/queries.js";
 
 type Editing = { kind: "new" } | { kind: "edit"; item: RundownItem };
+
+/** Rundown dibaca utuh dari atas ke bawah, jadi tidak dibagi per halaman. */
+const ALL_ROWS = { state: { pagination: { pageIndex: 0, pageSize: 500 } } };
 
 const endTime = (item: RundownItem) =>
   item.durationMin ? shiftTime(item.time, item.durationMin) : null;
@@ -59,6 +56,7 @@ export function RundownPage() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [shifting, setShifting] = useState<RundownItem | null>(null);
   const [deleting, setDeleting] = useState<RundownItem | null>(null);
+  const isMobile = useIsMobile();
 
   const eventList = events.data ?? [];
   useEffect(() => {
@@ -88,6 +86,87 @@ export function RundownPage() {
     }
   }
 
+  const edit = (item: RundownItem) => setEditing({ kind: "edit", item });
+  /** Penanggung jawab dan vendornya. */
+  const crew = (item: RundownItem) =>
+    [item.pic, vendorName(item.vendorId)].filter(Boolean).join(" · ");
+
+  const columns: ColumnDef<RundownItem, unknown>[] = [
+    {
+      id: "jam",
+      header: "Jam",
+      cell: ({ row }) => <span className="font-semibold tabular-nums">{row.original.time}</span>,
+      meta: { card: "check", className: "w-28", tdClassName: "max-md:w-12" },
+    },
+    {
+      id: "kegiatan",
+      header: "Kegiatan",
+      cell: ({ row, table }) => {
+        const item = row.original;
+        return isMobile ? (
+          <CompactRow
+            row={row}
+            table={table}
+            title={item.title}
+            lead={[crew(item), item.note].filter(Boolean).join(" · ")}
+            details={[]}
+            end={
+              item.durationMin && (
+                <span className="text-muted-foreground">{item.durationMin} menit</span>
+              )
+            }
+            onOpen={() => edit(item)}
+          />
+        ) : (
+          <TitleCell title={item.title} note={item.note} onOpen={() => edit(item)} />
+        );
+      },
+      meta: { card: "title" },
+    },
+    {
+      id: "pj",
+      header: "Penanggung jawab",
+      cell: ({ row }) => crew(row.original),
+      meta: { card: "hidden" },
+    },
+    {
+      id: "lama",
+      header: "Lama",
+      cell: ({ row }) =>
+        row.original.durationMin && (
+          <span className="text-muted-foreground">
+            {row.original.durationMin} menit, sampai {endTime(row.original)}
+          </span>
+        ),
+      meta: { card: "hidden" },
+    },
+    {
+      id: "aksi",
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <DataTableRowActions
+            actions={[
+              { label: "Ubah", icon: <SquarePen />, onSelect: () => edit(row.original) },
+              {
+                label: "Geser jam mulai dari sini",
+                icon: <MoveVertical />,
+                onSelect: () => setShifting(row.original),
+              },
+              "separator",
+              {
+                label: "Hapus",
+                icon: <Trash2 />,
+                destructive: true,
+                onSelect: () => setDeleting(row.original),
+              },
+            ]}
+          />
+        </div>
+      ),
+      meta: { card: "actions" },
+    },
+  ];
+
   return (
     <>
       <PageHeader
@@ -96,8 +175,7 @@ export function RundownPage() {
           <>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" disabled={!shareLink}>
-                  <Link2 aria-hidden />
+                <Button variant="outline" size="lg" className="max-md:hidden" disabled={!shareLink}>
                   Tautan MC
                 </Button>
               </DropdownMenuTrigger>
@@ -119,10 +197,37 @@ export function RundownPage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button onClick={() => setEditing({ kind: "new" })} disabled={!eventId}>
-              Tambah kegiatan
-              <Plus aria-hidden />
-            </Button>
+            <AddButton
+              noun="kegiatan"
+              onClick={() => setEditing({ kind: "new" })}
+              disabled={!eventId}
+            />
+            <MoreMenu
+              items={[
+                { phone: true, heading: "Tautan MC" },
+                {
+                  phone: true,
+                  label: "Salin tautan",
+                  icon: <Copy />,
+                  disabled: !shareLink,
+                  onSelect: () => void copyLink(),
+                },
+                {
+                  phone: true,
+                  label: "Buka",
+                  icon: <ExternalLink />,
+                  disabled: !shareLink,
+                  href: shareLink ?? "#",
+                  newTab: true,
+                },
+                {
+                  phone: true,
+                  label: "Ganti tautan",
+                  icon: <KeyRound />,
+                  onSelect: () => resetToken.mutate(),
+                },
+              ]}
+            />
           </>
         }
       />
@@ -134,79 +239,26 @@ export function RundownPage() {
         <Alert>Belum ada acara. Tambahkan acara dulu di menu Acara.</Alert>
       )}
 
-      {eventList.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Acara">
-          {eventList.map((event) => (
-            <Button
-              key={event.id}
-              role="tab"
-              aria-selected={event.id === eventId}
-              variant={event.id === eventId ? "default" : "outline"}
-              onClick={() => setEventId(event.id)}
-            >
-              {event.name}
-            </Button>
-          ))}
-        </div>
-      )}
-
       {eventId && (
-        <Card className="py-2">
-          <CardContent className="px-2 sm:px-4">
-            {items.length === 0 ? (
-              <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-                {rundown.isPending ? "Memuat…" : "Belum ada kegiatan. Klik “Tambah kegiatan”."}
-              </p>
-            ) : (
-              <ol className="divide-y">
-                {items.map((item) => (
-                  <li key={item.id} className="flex items-start gap-3 px-2 py-3 sm:gap-5">
-                    <div className="w-16 shrink-0 tabular-nums sm:w-20">
-                      <p className="text-lg font-bold">{item.time}</p>
-                      {endTime(item) && (
-                        <p className="text-xs text-muted-foreground">s.d. {endTime(item)}</p>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium">{item.title}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {[
-                          item.pic && `PJ: ${item.pic}`,
-                          vendorName(item.vendorId) && `Vendor: ${vendorName(item.vendorId)}`,
-                          item.durationMin && `${item.durationMin} menit`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      {item.note && <p className="mt-0.5 text-sm">{item.note}</p>}
-                    </div>
-                    <DataTableRowActions
-                      actions={[
-                        {
-                          label: "Ubah",
-                          icon: <SquarePen />,
-                          onSelect: () => setEditing({ kind: "edit", item }),
-                        },
-                        {
-                          label: "Geser jam mulai dari sini",
-                          icon: <MoveVertical />,
-                          onSelect: () => setShifting(item),
-                        },
-                        "separator",
-                        {
-                          label: "Hapus",
-                          icon: <Trash2 />,
-                          destructive: true,
-                          onSelect: () => setDeleting(item),
-                        },
-                      ]}
-                    />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </CardContent>
-        </Card>
+        <DataTable
+          columns={columns}
+          data={rundown.data?.items ?? []}
+          getRowId={(item) => item.id}
+          hideToolbar
+          emptyText={rundown.isPending ? "Memuat…" : "Belum ada kegiatan. Klik “Tambah kegiatan”."}
+          tabs={{
+            label: "Acara",
+            all: null,
+            value: eventId,
+            onChange: setEventId,
+            items: eventList.map((event) => ({
+              value: event.id,
+              label: event.name,
+              match: (item: RundownItem) => item.eventId === event.id,
+            })),
+          }}
+          options={ALL_ROWS}
+        />
       )}
 
       <Dialog

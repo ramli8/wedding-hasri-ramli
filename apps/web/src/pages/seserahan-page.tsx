@@ -9,21 +9,11 @@ import {
   type SeserahanItem,
   type SeserahanStatus,
 } from "@wedding/shared";
-import {
-  Check,
-  ChevronDown,
-  Download,
-  Ellipsis,
-  type LucideIcon,
-  PackageCheck,
-  Plus,
-  SquarePen,
-  Trash2,
-  Wallet,
-} from "lucide-react";
+import { Check, ChevronDown, Download, SquarePen, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
-import { DataTable } from "@/components/data-table/data-table";
+import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
+import { DataTable, useFresh } from "@/components/data-table/data-table";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
@@ -31,9 +21,8 @@ import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FormFooter } from "@/components/kit/invitation-kit";
 import { MoneyInput } from "@/components/kit/money-input";
-import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MoreMenu } from "@/components/more-menu";
+import { AddButton, PageHeader } from "@/components/page-header";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,45 +30,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { adminApi, downloads } from "../lib/admin-api.js";
 import { formatRupiah } from "../lib/format.js";
 import { seserahanQuery, useRefresh } from "../lib/queries.js";
 
 type Editing = { kind: "new" } | { kind: "edit"; item: SeserahanItem };
-
-/** Warna titik status: makin jauh prosesnya makin "selesai". */
-const STATUS_DOT: Record<SeserahanStatus, string> = {
-  rencana: "bg-muted-foreground/40",
-  dibeli: "bg-warning",
-  dikemas: "bg-primary/60",
-  diserahkan: "bg-success",
-};
-
-function Stat({
-  label,
-  value,
-  note,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  icon: LucideIcon;
-}) {
-  return (
-    <Card className="gap-0">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{label}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      </CardContent>
-    </Card>
-  );
-}
 
 /** Mahar, seserahan, dan hantaran: daftar barang, penanggung jawab, harga, dan statusnya. */
 export function SeserahanPage() {
@@ -88,6 +44,8 @@ export function SeserahanPage() {
   const items = list.data?.items ?? [];
   const summary = list.data?.summary;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const { fresh, addFresh } = useFresh();
+  const isMobile = useIsMobile();
   const [deleting, setDeleting] = useState<SeserahanItem | null>(null);
 
   const setStatus = useMutation({
@@ -107,43 +65,68 @@ export function SeserahanPage() {
         const { name, pic, note } = row.original;
         return [name, pic, note].some((text) => text?.toLowerCase().includes(needle));
       },
-      cell: ({ row }) => (
-        <div className="max-w-72">
-          <p className="font-medium">{row.original.name}</p>
-          {row.original.note && (
-            <p className="truncate text-xs text-muted-foreground">{row.original.note}</p>
-          )}
-        </div>
-      ),
+      cell: ({ row, table }) => {
+        const item = row.original;
+        if (isMobile)
+          return (
+            <CompactRow
+              row={row}
+              table={table}
+              title={item.name}
+              lead={SESERAHAN_CATEGORY_LABEL[item.category]}
+              details={[item.pic]}
+              end={
+                <span className="font-semibold tabular-nums">
+                  {item.price !== null && formatRupiah(item.price)}
+                  <span className="block text-[0.8125rem] font-normal text-muted-foreground">
+                    {SESERAHAN_STATUS_LABEL[item.status]}
+                  </span>
+                </span>
+              }
+              onOpen={() => setEditing({ kind: "edit", item })}
+            />
+          );
+        return (
+          <TitleCell
+            title={item.name}
+            note={item.note}
+            onOpen={() => setEditing({ kind: "edit", item })}
+          />
+        );
+      },
     },
     {
       id: "kategori",
+      meta: { card: "hidden" },
       accessorFn: (item) => item.category,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Kategori" />,
-      cell: ({ row }) => (
-        <Badge variant="secondary">{SESERAHAN_CATEGORY_LABEL[row.original.category]}</Badge>
-      ),
+      cell: ({ row }) => SESERAHAN_CATEGORY_LABEL[row.original.category],
       filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
     },
     {
       id: "pj",
+      meta: { card: "hidden" },
       accessorFn: (item) => item.pic ?? "",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Penanggung jawab" />,
       cell: ({ row }) => row.original.pic ?? <span className="text-muted-foreground">–</span>,
     },
     {
       id: "harga",
+      meta: { card: "hidden", className: "text-end" },
       accessorFn: (item) => item.price ?? 0,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Harga" />,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Harga" className="justify-end" />
+      ),
       cell: ({ row }) =>
         row.original.price !== null ? (
-          <span className="tabular-nums">{formatRupiah(row.original.price)}</span>
+          <span className="font-semibold tabular-nums">{formatRupiah(row.original.price)}</span>
         ) : (
           <span className="text-muted-foreground">–</span>
         ),
     },
     {
       id: "status",
+      meta: { card: "hidden" },
       accessorFn: (item) => item.status,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
       filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
@@ -152,8 +135,11 @@ export function SeserahanPage() {
         return (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline" aria-label={`Ubah status ${item.name}`}>
-                <span className={cn("size-2 rounded-full", STATUS_DOT[item.status])} aria-hidden />
+              <Button
+                variant="ghost"
+                className="-ms-3 text-[0.9375rem] font-normal"
+                aria-label={`Ubah status ${item.name}`}
+              >
                 {SESERAHAN_STATUS_LABEL[item.status]}
                 <ChevronDown aria-hidden />
               </Button>
@@ -164,7 +150,6 @@ export function SeserahanPage() {
                   key={status}
                   onSelect={() => setStatus.mutate({ id: item.id, status })}
                 >
-                  <span className={cn("size-2 rounded-full", STATUS_DOT[status])} aria-hidden />
                   {SESERAHAN_STATUS_LABEL[status]}
                   {status === item.status && <Check className="ms-auto" aria-hidden />}
                 </DropdownMenuItem>
@@ -176,6 +161,7 @@ export function SeserahanPage() {
     },
     {
       id: "aksi",
+      meta: { card: "hidden" },
       cell: ({ row }) => (
         <div className="flex justify-end">
           <DataTableRowActions
@@ -205,49 +191,24 @@ export function SeserahanPage() {
     <>
       <PageHeader
         title="Seserahan"
+        summary={
+          summary &&
+          summary.count > 0 && (
+            <>
+              <b className="font-semibold text-foreground">{formatRupiah(summary.priceTotal)}</b>
+              {` · ${summary.byStatus.diserahkan ?? 0} dari ${summary.count} barang sudah diserahkan`}
+            </>
+          )
+        }
         actions={
           <>
-            <Button onClick={() => setEditing({ kind: "new" })}>
-              Tambah barang
-              <Plus aria-hidden />
-            </Button>
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Lainnya">
-                  <Ellipsis aria-hidden />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem asChild>
-                  <a href={downloads.seserahanXlsx}>
-                    <Download />
-                    Ekspor Excel
-                  </a>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <AddButton noun="barang" onClick={() => setEditing({ kind: "new" })} />
+            <MoreMenu
+              items={[{ label: "Ekspor Excel", icon: <Download />, href: downloads.seserahanXlsx }]}
+            />
           </>
         }
       />
-
-      {summary && summary.count > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Stat
-            icon={Wallet}
-            label="Total harga"
-            value={formatRupiah(summary.priceTotal)}
-            note={`${summary.count} barang`}
-          />
-          <Stat
-            icon={PackageCheck}
-            label="Sudah diserahkan"
-            value={`${summary.byStatus.diserahkan ?? 0} / ${summary.count}`}
-            note={SESERAHAN_STATUSES.filter((s) => s !== "diserahkan")
-              .map((s) => `${SESERAHAN_STATUS_LABEL[s]} ${summary.byStatus[s] ?? 0}`)
-              .join(" · ")}
-          />
-        </div>
-      )}
 
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
       {setStatus.error && <Alert tone="error">{setStatus.error.message}</Alert>}
@@ -255,7 +216,8 @@ export function SeserahanPage() {
       <DataTable
         columns={columns}
         data={items}
-        getRowId={(item) => item.id}
+        getRowId={idOf}
+        fresh={fresh}
         searchPlaceholder="Cari barang atau penanggung jawab"
         searchKey="barang"
         emptyText={list.isPending ? "Memuat…" : "Belum ada barang. Klik “Tambah barang”."}
@@ -268,15 +230,15 @@ export function SeserahanPage() {
               value,
             })),
           },
-          {
-            columnId: "status",
-            title: "Status",
-            options: SESERAHAN_STATUSES.map((value) => ({
-              label: SESERAHAN_STATUS_LABEL[value],
-              value,
-            })),
-          },
         ]}
+        tabs={{
+          label: "Status seserahan",
+          items: SESERAHAN_STATUSES.map((value) => ({
+            value,
+            label: SESERAHAN_STATUS_LABEL[value],
+            match: (item: SeserahanItem) => item.status === value,
+          })),
+        }}
       />
 
       <Dialog
@@ -287,7 +249,12 @@ export function SeserahanPage() {
         {editing && (
           <ItemForm
             item={editing.kind === "edit" ? editing.item : null}
+            onCreated={addFresh}
             onDone={() => setEditing(null)}
+            onDelete={() => {
+              if (editing.kind === "edit") setDeleting(editing.item);
+              setEditing(null);
+            }}
           />
         )}
       </Dialog>
@@ -296,7 +263,19 @@ export function SeserahanPage() {
   );
 }
 
-function ItemForm({ item, onDone }: { item: SeserahanItem | null; onDone: () => void }) {
+const idOf = (item: SeserahanItem) => item.id;
+
+function ItemForm({
+  item,
+  onCreated,
+  onDone,
+  onDelete,
+}: {
+  item: SeserahanItem | null;
+  onCreated: (id: string) => void;
+  onDone: () => void;
+  onDelete: () => void;
+}) {
   const refresh = useRefresh();
   const [category, setCategory] = useState<SeserahanCategory>(item?.category ?? "seserahan");
   const [name, setName] = useState(item?.name ?? "");
@@ -313,7 +292,8 @@ function ItemForm({ item, onDone }: { item: SeserahanItem | null; onDone: () => 
       return item ? adminApi.seserahan.update(item.id, input) : adminApi.seserahan.create(input);
     },
     meta: { toast: item ? "Seserahan diperbarui" : "Seserahan ditambahkan" },
-    onSuccess: async () => {
+    onSuccess: async ({ item: saved }) => {
+      if (!item) onCreated(saved.id);
       await refresh("seserahan");
       onDone();
     },
@@ -405,7 +385,11 @@ function ItemForm({ item, onDone }: { item: SeserahanItem | null; onDone: () => 
         )}
       </Field>
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter onCancel={onDone} pending={save.isPending} />
+      <FormFooter
+        onCancel={onDone}
+        pending={save.isPending}
+        onDelete={item ? onDelete : undefined}
+      />
     </form>
   );
 }

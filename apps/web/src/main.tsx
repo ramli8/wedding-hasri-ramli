@@ -23,7 +23,8 @@ function onUnauthenticated(error: unknown) {
   const path = window.location.pathname;
   if (!path.startsWith("/admin") || path === "/admin/masuk") return;
   queryClient.setQueryData(meQuery.queryKey, null);
-  void router.navigate({ to: "/admin/masuk" });
+  // Sesi sudah habis, isian halaman tidak bisa disimpan lagi: jangan tertahan penjaganya.
+  void router.navigate({ to: "/admin/masuk", ignoreBlocker: true });
 }
 
 /** Tombol "Urungkan" di notifikasi hapus. Semua data dimuat ulang karena anaknya ikut kembali. */

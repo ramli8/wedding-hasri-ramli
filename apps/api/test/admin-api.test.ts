@@ -451,7 +451,9 @@ describe("tamu: membuat dan validasi", () => {
       source: "admin",
       deletedAt: null,
     });
-    expect(guest.events).toEqual([{ eventId: event.id, sentAt: null, sentVia: null }]);
+    expect(guest.events).toEqual([
+      { eventId: event.id, sentAt: null, sentVia: null, rsvp: null, remindedAt: null },
+    ]);
   });
 
   it("menghasilkan kode unik untuk banyak tamu", async () => {
@@ -599,6 +601,22 @@ describe("tamu: daftar dan filter", () => {
     const page2 = await listGuests("?pageSize=2&page=2");
     expect(page2).toMatchObject({ total: 3, page: 2, pageSize: 2 });
     expect(page2.items.map((g) => g.displayName)).toEqual(["Charlie"]);
+  });
+
+  it("menahan tamu baru di paling atas walau tidak cocok dengan saringan", async () => {
+    await makeGuest({ displayName: "Alpha", phone: "081200000001" });
+    const yani = await makeGuest({ displayName: "Yani", phone: "081200000002" });
+    const zaki = await makeGuest({ displayName: "Zaki", phone: "081200000003" });
+    const names = async (query: string) =>
+      (await listGuests(query)).items.map((g) => g.displayName);
+
+    expect(await names(`?fresh=${yani.id},${zaki.id}`)).toEqual(["Zaki", "Yani", "Alpha"]);
+    expect(await names(`?fresh=${zaki.id}&pageSize=1`)).toEqual(["Zaki"]);
+    expect(await names(`?fresh=${zaki.id}&q=alp`)).toEqual(["Zaki", "Alpha"]);
+
+    await api.delete(`/guests/${zaki.id}`);
+    expect(await names(`?fresh=${zaki.id}`)).toEqual(["Alpha", "Yani"]);
+    expect((await api.get("/guests?fresh=bukan-uuid")).status).toBe(400);
   });
 });
 

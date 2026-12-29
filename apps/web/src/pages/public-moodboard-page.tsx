@@ -23,7 +23,7 @@ export function PublicMoodboardPage() {
 
   return (
     <ThemeProvider>
-      <main className="min-h-svh bg-background pb-16">
+      <main className="min-h-svh bg-ground pb-16">
         {query.isPending && (
           <p className="flex items-center gap-2 p-6 text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden /> Memuat…

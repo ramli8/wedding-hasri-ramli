@@ -1,33 +1,36 @@
 import { IconThemeDark } from "@/assets/custom/icon-theme-dark";
 import { IconThemeLight } from "@/assets/custom/icon-theme-light";
 import { IconThemeSystem } from "@/assets/custom/icon-theme-system";
+import { Panel } from "@/components/kit/panel";
 import { useTheme } from "@/context/theme-provider";
 import { cn } from "@/lib/utils";
-import { ExportCard, PasswordForm } from "./forms.js";
-import { ContentSection } from "./settings-layout.js";
+import { ExportList, PasswordForm } from "./forms.js";
+import { SettingsPage } from "./settings-layout.js";
 
 export function AccountSettings() {
   return (
-    <ContentSection title="Akun">
-      <div className="flex flex-col gap-10">
-        <section className="grid gap-4">
-          <h4 className="text-sm font-semibold">Kata sandi</h4>
+    <SettingsPage>
+      <div className="grid max-w-3xl gap-4">
+        <Panel title="Kata sandi" padded>
           <PasswordForm />
-        </section>
-        <section className="grid gap-4">
-          <h4 className="text-sm font-semibold">Tema</h4>
+        </Panel>
+        <Panel title="Tema" padded>
           <ThemePicker />
-        </section>
+        </Panel>
       </div>
-    </ContentSection>
+    </SettingsPage>
   );
 }
 
 export function BackupSettings() {
   return (
-    <ContentSection title="Cadangan">
-      <ExportCard />
-    </ContentSection>
+    <SettingsPage>
+      <div className="max-w-3xl">
+        <Panel title="Unduh cadangan">
+          <ExportList />
+        </Panel>
+      </div>
+    </SettingsPage>
   );
 }
 

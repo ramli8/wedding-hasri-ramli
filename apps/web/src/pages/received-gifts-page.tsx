@@ -6,24 +6,11 @@ import {
   type ReceivedGift,
   type ReceivedGiftKind,
 } from "@wedding/shared";
-import {
-  Check,
-  Download,
-  Ellipsis,
-  Gift,
-  HeartHandshake,
-  Link2,
-  ListChecks,
-  type LucideIcon,
-  Plus,
-  Send,
-  SquarePen,
-  Trash2,
-  Wallet,
-} from "lucide-react";
+import { Check, CircleCheck, Download, ListChecks, SquarePen, Trash2, Undo2 } from "lucide-react";
 import { type FormEvent, useDeferredValue, useState } from "react";
 import { DataTableBulkActions } from "@/components/data-table/bulk-actions";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
+import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { selectColumn } from "@/components/data-table/select-column";
@@ -34,16 +21,10 @@ import { Field } from "@/components/kit/field";
 import { FormFooter } from "@/components/kit/invitation-kit";
 import { MoneyInput } from "@/components/kit/money-input";
 import { toast } from "@/components/kit/toast";
-import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/more-menu";
+import { AddButton, PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { adminApi, downloads } from "../lib/admin-api.js";
 import { formatRupiah } from "../lib/format.js";
@@ -52,46 +33,14 @@ import { ThanksQueueDialog, ThanksSendDialog } from "./received-gifts-thanks-dia
 
 type Editing = { kind: "new" } | { kind: "edit"; gift: ReceivedGift };
 
-function Stat({
-  label,
-  value,
-  note,
-  icon: Icon,
-  className,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  icon: LucideIcon;
-  className?: string;
-}) {
-  return (
-    <Card className={cn("gap-0", className)}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 max-sm:px-3">
-        <CardTitle className="text-sm font-medium">{label}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
-      </CardHeader>
-      <CardContent className="max-sm:px-3">
-        <div className="text-lg font-bold break-words sm:text-xl @4xl/content:text-2xl">
-          {value}
-        </div>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
-const THANKED_OPTIONS = [
-  { label: "Belum dibalas", value: "no" },
-  { label: "Sudah dibalas", value: "yes" },
-];
-
 export function ReceivedGiftsPage() {
   const refresh = useRefresh();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<ReceivedGift | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const isMobile = useIsMobile();
 
   const list = useQuery(receivedGiftsQuery({}));
   const items = list.data?.items ?? [];
@@ -118,67 +67,42 @@ export function ReceivedGiftsPage() {
           text?.toLowerCase().includes(needle),
         );
       },
-      cell: ({ row }) => (
-        <div className="max-w-64">
-          <p className="truncate font-medium">{row.original.giverName}</p>
-          {row.original.note && (
-            <p className="truncate text-xs text-muted-foreground">{row.original.note}</p>
-          )}
-        </div>
-      ),
+      cell: ({ row, table }) => {
+        const gift = row.original;
+        if (isMobile)
+          return (
+            <CompactRow
+              row={row}
+              table={table}
+              title={gift.giverName}
+              lead={giftValue(gift)}
+              details={[gift.kind !== "barang" && KIND_SHORT_LABEL[gift.kind].toLowerCase()]}
+              onOpen={() => setEditing({ kind: "edit", gift })}
+            />
+          );
+        return (
+          <TitleCell
+            title={gift.giverName}
+            note={gift.note}
+            onOpen={() => setEditing({ kind: "edit", gift })}
+          />
+        );
+      },
     },
     {
       id: "jenis",
       accessorFn: (gift) => gift.kind,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Jenis" />,
-      cell: ({ row }) => (
-        <Badge variant="secondary">{RECEIVED_GIFT_KIND_LABEL[row.original.kind]}</Badge>
-      ),
+      cell: ({ row }) => RECEIVED_GIFT_KIND_LABEL[row.original.kind],
+      meta: { card: "hidden" },
       filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
     },
     {
       id: "nilai",
       accessorFn: (gift) => gift.amount ?? 0,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Nilai" />,
-      cell: ({ row }) => (
-        <span className="font-medium">
-          {row.original.kind === "barang"
-            ? row.original.itemDescription
-            : row.original.amount !== null && formatRupiah(row.original.amount)}
-        </span>
-      ),
-    },
-    {
-      id: "terimakasih",
-      accessorFn: (gift) => (gift.thankedAt ? "yes" : "no"),
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Terima kasih" />,
-      cell: ({ row }) => {
-        const gift = row.original;
-        const busy = thank.isPending && thank.variables?.id === gift.id;
-        return gift.thankedAt ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            aria-label={`Batalkan tanda dibalas untuk ${gift.giverName}`}
-            onClick={() => thank.mutate({ id: gift.id, thanked: false })}
-            className="text-muted-foreground"
-          >
-            <Check aria-hidden />
-            Sudah dibalas
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => thank.mutate({ id: gift.id, thanked: true })}
-          >
-            Tandai dibalas
-          </Button>
-        );
-      },
-      filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
+      cell: ({ row }) => <span className="font-semibold">{giftValue(row.original)}</span>,
+      meta: { card: "hidden" },
     },
     {
       id: "aksi",
@@ -186,31 +110,47 @@ export function ReceivedGiftsPage() {
         const gift = row.original;
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setSendingId(gift.id)}
-              title="Kirim terima kasih"
-            >
-              <Send aria-hidden />
-              <span className="md:max-xl:sr-only">Kirim</span>
-            </Button>
-            <DataTableRowActions
-              actions={[
-                {
-                  label: "Ubah",
-                  icon: <SquarePen />,
-                  onSelect: () => setEditing({ kind: "edit", gift }),
-                },
-                "separator",
-                {
-                  label: "Hapus",
-                  icon: <Trash2 />,
-                  destructive: true,
-                  onSelect: () => setDeleting(gift),
-                },
-              ]}
-            />
+            {gift.thankedAt ? (
+              <Button
+                variant="ghost"
+                aria-label={`Sudah dibalas: ${gift.giverName}`}
+                onClick={() => setSendingId(gift.id)}
+                className="font-normal text-muted-foreground max-md:px-0"
+              >
+                Sudah dibalas
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                aria-label={`Balas ${gift.giverName}`}
+                onClick={() => setSendingId(gift.id)}
+              >
+                Balas
+              </Button>
+            )}
+            <div className="max-md:hidden">
+              <DataTableRowActions
+                actions={[
+                  {
+                    label: gift.thankedAt ? "Batal dibalas" : "Tandai dibalas",
+                    icon: gift.thankedAt ? <Undo2 /> : <Check />,
+                    onSelect: () => thank.mutate({ id: gift.id, thanked: !gift.thankedAt }),
+                  },
+                  {
+                    label: "Ubah",
+                    icon: <SquarePen />,
+                    onSelect: () => setEditing({ kind: "edit", gift }),
+                  },
+                  "separator",
+                  {
+                    label: "Hapus",
+                    icon: <Trash2 />,
+                    destructive: true,
+                    onSelect: () => setDeleting(gift),
+                  },
+                ]}
+              />
+            </div>
           </div>
         );
       },
@@ -222,37 +162,55 @@ export function ReceivedGiftsPage() {
   return (
     <>
       <PageHeader
-        title="Hadiah masuk"
+        title="Hadiah"
+        summary={
+          summary &&
+          summary.count > 0 && (
+            <>
+              <b className="font-semibold text-foreground">
+                {formatRupiah(summary.amplopTotal + summary.transferTotal)}
+              </b>
+              {summary.barangCount > 0 && ` · ${summary.barangCount} barang`}
+            </>
+          )
+        }
         actions={
           <>
             {items.length > 0 && (
-              <Button variant="outline" onClick={() => setQueueOpen(true)}>
-                <ListChecks aria-hidden />
+              <Button
+                variant="outline"
+                size="lg"
+                className="max-md:hidden"
+                onClick={() => setQueueOpen(true)}
+              >
                 Kirim beruntun
               </Button>
             )}
-            <Button onClick={() => setEditing({ kind: "new" })}>
-              Catat hadiah
-              <Plus aria-hidden />
-            </Button>
-            <MoreMenu />
+            <AddButton verb="Catat" noun="hadiah" onClick={() => setEditing({ kind: "new" })} />
+            <MoreMenu
+              items={[
+                items.length > 0 && {
+                  phone: true,
+                  label: "Kirim beruntun",
+                  icon: <ListChecks />,
+                  onSelect: () => setQueueOpen(true),
+                },
+                items.length > 0 && {
+                  phone: true,
+                  label: "Pilih hadiah",
+                  icon: <CircleCheck />,
+                  onSelect: () => setSelecting(true),
+                },
+                {
+                  label: "Ekspor Excel",
+                  icon: <Download />,
+                  href: downloads.receivedGiftsXlsx({}),
+                },
+              ]}
+            />
           </>
         }
       />
-
-      {summary && (
-        <div className="grid grid-cols-2 gap-4 @2xl/content:grid-cols-3">
-          <Stat
-            icon={Wallet}
-            label="Total uang"
-            value={formatRupiah(summary.amplopTotal + summary.transferTotal)}
-            note={`Amplop ${formatRupiah(summary.amplopTotal)} · Transfer ${formatRupiah(summary.transferTotal)}`}
-            className="@max-2xl/content:col-span-2"
-          />
-          <Stat icon={Gift} label="Barang" value={String(summary.barangCount)} />
-          <Stat icon={HeartHandshake} label="Belum dibalas" value={String(summary.notThanked)} />
-        </div>
-      )}
 
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
       {thank.error && <Alert tone="error">{thank.error.message}</Alert>}
@@ -261,6 +219,8 @@ export function ReceivedGiftsPage() {
         columns={columns}
         data={items}
         getRowId={(gift) => gift.id}
+        selecting={selecting}
+        onSelectingChange={setSelecting}
         searchPlaceholder="Cari pemberi atau barang"
         searchKey="pemberi"
         emptyText={
@@ -268,17 +228,14 @@ export function ReceivedGiftsPage() {
             ? "Memuat…"
             : "Belum ada hadiah yang dicatat. Klik “Catat hadiah” untuk mulai."
         }
-        filters={[
-          {
-            columnId: "jenis",
-            title: "Jenis",
-            options: RECEIVED_GIFT_KINDS.map((value) => ({
-              label: RECEIVED_GIFT_KIND_LABEL[value],
-              value,
-            })),
-          },
-          { columnId: "terimakasih", title: "Terima kasih", options: THANKED_OPTIONS },
-        ]}
+        tabs={{
+          label: "Hadiah",
+          items: [
+            { value: "belum", label: "Belum dibalas", match: (gift) => !gift.thankedAt },
+            { value: "uang", label: "Uang", match: (gift) => gift.kind !== "barang" },
+            { value: "barang", label: "Barang", match: (gift) => gift.kind === "barang" },
+          ],
+        }}
         bulkActions={(table) => (
           <DataTableBulkActions table={table} entityName="catatan">
             <Button
@@ -310,6 +267,10 @@ export function ReceivedGiftsPage() {
           <GiftForm
             gift={editing.kind === "edit" ? editing.gift : null}
             onDone={() => setEditing(null)}
+            onDelete={() => {
+              if (editing.kind === "edit") setDeleting(editing.gift);
+              setEditing(null);
+            }}
           />
         )}
       </Dialog>
@@ -320,38 +281,33 @@ export function ReceivedGiftsPage() {
   );
 }
 
+/** Isi hadiahnya: nama barang atau jumlah uang. */
+const giftValue = (gift: ReceivedGift): string =>
+  gift.kind === "barang"
+    ? (gift.itemDescription ?? "")
+    : gift.amount === null
+      ? ""
+      : formatRupiah(gift.amount);
+
 /** Pecahan uang kertas rupiah untuk tombol tambah nominal. */
 const BANKNOTES = [5_000, 10_000, 20_000, 50_000, 100_000] as const;
 
-/** Label pendek tombol Jenis di formulir. */
+/** Label pendek: tombol Jenis di formulir dan baris daftar di HP. */
 const KIND_SHORT_LABEL: Record<ReceivedGiftKind, string> = {
   amplop: "Amplop",
   transfer: "Transfer",
   barang: "Barang",
 };
 
-/** Aksi yang jarang dipakai dikumpulkan di satu menu agar header ringkas di HP. */
-function MoreMenu() {
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Lainnya">
-          <Ellipsis aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem asChild>
-          <a href={downloads.receivedGiftsXlsx({})}>
-            <Download />
-            Ekspor Excel
-          </a>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function GiftForm({ gift, onDone }: { gift: ReceivedGift | null; onDone: () => void }) {
+function GiftForm({
+  gift,
+  onDone,
+  onDelete,
+}: {
+  gift: ReceivedGift | null;
+  onDone: () => void;
+  onDelete: () => void;
+}) {
   const refresh = useRefresh();
   const [kind, setKind] = useState<ReceivedGiftKind>(gift?.kind ?? "amplop");
   const [guestId, setGuestId] = useState<string | null>(gift?.guestId ?? null);
@@ -538,7 +494,11 @@ function GiftForm({ gift, onDone }: { gift: ReceivedGift | null; onDone: () => v
       </Field>
 
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter onCancel={onDone} pending={save.isPending} />
+      <FormFooter
+        onCancel={onDone}
+        pending={save.isPending}
+        onDelete={gift ? onDelete : undefined}
+      />
     </form>
   );
 }
@@ -591,10 +551,9 @@ function GiverField({
               className={cn("h-11 text-base md:h-9 md:text-sm", guestId && "pe-24")}
             />
             {guestId && (
-              <Badge variant="secondary" className="absolute end-2 top-1/2 -translate-y-1/2">
-                <Link2 aria-hidden />
+              <span className="text-sm text-muted-foreground absolute end-2 top-1/2 -translate-y-1/2">
                 Tamu
-              </Badge>
+              </span>
             )}
           </div>
           {matches.length > 0 && (

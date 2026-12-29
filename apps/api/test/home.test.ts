@@ -1,5 +1,6 @@
-import type { HomeResponse } from "@wedding/shared";
+import { type HomeResponse, uuid7 } from "@wedding/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { checkinEvents, devices } from "../src/db/schema.js";
 import { adminClient, createTestContext, loggedInClient } from "./helpers.js";
 
 const ctx = createTestContext();
@@ -74,10 +75,26 @@ describe("beranda admin", () => {
     await api.put("/invitation/couple/groom", { fullName: "Ramli" });
 
     const result = await home();
-    expect(result.events).toEqual([{ name: "Resepsi", startsAt: "2027-05-21T03:00:00.000Z" }]);
+    expect(result.events).toEqual([
+      {
+        name: "Resepsi",
+        startsAt: "2027-05-21T03:00:00.000Z",
+        endsAt: "2027-05-21T07:00:00.000Z",
+        venueName: null,
+      },
+    ]);
     expect(result.guests).toEqual({ total: 3, neverSent: 2 });
-    expect(result.rsvp).toMatchObject({ eventName: "Resepsi", invited: 3, belum: 3 });
-    expect(result.checkin).toMatchObject({ eventName: "Resepsi", invited: 3, arrived: 0 });
+    expect(result.rsvp).toMatchObject({ eventName: "Resepsi", invited: 3, belum: 1 });
+    expect(result.checkin).toEqual({
+      eventName: "Resepsi",
+      invited: 3,
+      arrived: 0,
+      pax: 0,
+      last: null,
+      review: [],
+    });
+    // Acaranya bukan hari ini.
+    expect(result.rundown).toEqual([]);
     expect(result.vendors.summary).toMatchObject({ overdueCount: 1, contractTotal: 10_000_000 });
     expect(result.vendors.due).toEqual([
       expect.objectContaining({
@@ -160,6 +177,51 @@ describe("beranda admin", () => {
       { side: "bride", guests: 2, rsvpHadir: 0, arrived: 0 },
       { side: "groom", guests: 1, rsvpHadir: 0, arrived: 0 },
     ]);
+  });
+
+  it("hari-H: rundown hari ini, HP yang lama tidak mengirim data, dan yang terakhir masuk", async () => {
+    const wib = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const event = async (name: string, startsAt: string) =>
+      (
+        await read<{ event: { id: string } }>(
+          await api.post("/events", { name, startsAt, checkinEnabled: name === "Resepsi" }),
+        )
+      ).event.id;
+    const today = await event("Resepsi", `${wib}T05:00:00Z`);
+    const later = await event("Ngunduh mantu", "2099-01-01T05:00:00Z");
+    const item = (eventId: string, time: string, title: string) =>
+      api.post("/rundown/items", { eventId, time, title, durationMin: 60 });
+    await item(today, "12:00", "Undian doorprize");
+    await item(today, "10:00", "Resepsi dan ramah tamah");
+    await item(later, "09:00", "Bukan hari ini");
+
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    await ctx.db.insert(devices).values([
+      { name: "HP Pintu Utama", kind: "scanner", status: "active", lastSeenAt: minutesAgo(1) },
+      { name: "HP Pintu Samping", kind: "scanner", status: "active", lastSeenAt: minutesAgo(12) },
+      { name: "Laptop foto", kind: "booth", status: "active", lastSeenAt: minutesAgo(90) },
+      { name: "HP lama", kind: "scanner", status: "revoked", lastSeenAt: minutesAgo(90) },
+    ]);
+    const { guest } = await read<{ guest: { id: string } }>(
+      await api.post("/guests", { displayName: "Pak Lurah", eventIds: [today] }),
+    );
+    await ctx.db.insert(checkinEvents).values({
+      id: uuid7(),
+      guestId: guest.id,
+      eventId: today,
+      kind: "checkin",
+      pax: 3,
+      method: "qr",
+      scannedAt: minutesAgo(5),
+    });
+
+    const result = await home();
+    expect(result.rundown).toEqual([
+      { time: "10:00", durationMin: 60, title: "Resepsi dan ramah tamah" },
+      { time: "12:00", durationMin: 60, title: "Undian doorprize" },
+    ]);
+    expect(result.devices.stale.map((d) => d.name)).toEqual(["HP Pintu Samping"]);
+    expect(result.checkin).toMatchObject({ arrived: 1, pax: 3, last: { name: "Pak Lurah" } });
   });
 
   it("tamu yang dihapus tidak dihitung, dan memerlukan login", async () => {

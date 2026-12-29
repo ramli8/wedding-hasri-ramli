@@ -73,6 +73,8 @@ export type AdminGuestbookEntry = z.infer<typeof adminGuestbookEntrySchema>;
 export const adminGuestbookQuerySchema = guestbookListQuerySchema.extend({
   /** true: hanya yang disembunyikan; false: hanya yang tampil; kosong: semua. */
   hidden: z.stringbool().optional(),
+  /** Dicari di nama dan isi ucapan. */
+  q: z.string().trim().max(100).optional(),
 });
 export type AdminGuestbookQuery = z.input<typeof adminGuestbookQuerySchema>;
 

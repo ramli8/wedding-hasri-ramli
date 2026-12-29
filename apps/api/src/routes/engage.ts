@@ -6,12 +6,14 @@ import {
   markRemindedRequestSchema,
   portionConfigSchema,
   rsvpListQuerySchema,
+  rsvpParamSchema,
 } from "@wedding/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { validate } from "../http/validate.js";
 import {
+  clearRsvp,
   deleteGuestbook,
   hideGuestbook,
   listGuestbookAdmin,
@@ -25,7 +27,7 @@ import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
 
-export function rsvpAdminRoutes({ db }: AppDeps) {
+export function rsvpAdminRoutes({ db, config }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/", validate("query", rsvpListQuerySchema), async (c) => {
       return c.json(await listRsvps(db, c.req.valid("query").eventId));
@@ -35,6 +37,16 @@ export function rsvpAdminRoutes({ db }: AppDeps) {
     })
     .put("/portions", validate("json", portionConfigSchema), async (c) => {
       return c.json({ portions: await savePortionConfig(db, c.req.valid("json")) });
+    })
+    .delete("/:id/:eventId", validate("param", rsvpParamSchema), async (c) => {
+      const { id, eventId } = c.req.valid("param");
+      const { undoId } = await withUndo(
+        { db, config },
+        "rsvps",
+        { guest_id: id, event_id: eventId },
+        (tx) => clearRsvp(tx, id, eventId),
+      );
+      return c.json({ ok: true, undoId });
     })
     .post(
       "/:id/reminded",

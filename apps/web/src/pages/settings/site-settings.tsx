@@ -12,16 +12,18 @@ import {
   type Settings,
   SITE_NAME_MAX,
 } from "@wedding/shared";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { ImageField } from "@/components/image-field";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Field } from "@/components/kit/field";
+import { Panel } from "@/components/kit/panel";
+import { useUnsaved } from "@/components/kit/unsaved";
 import { VariableChips } from "@/components/kit/variable-chips";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "../../lib/admin-api.js";
 import { seoQuery, settingsQuery, useRefresh } from "../../lib/queries.js";
-import { ContentSection } from "./settings-layout.js";
+import { SettingsPage } from "./settings-layout.js";
 
 const SAMPLE_GUEST = "Bpk. Budi & Keluarga";
 const INPUT = "h-11 text-base md:h-9 md:text-sm";
@@ -65,16 +67,16 @@ export function SiteSettings() {
   const settings = useQuery(settingsQuery);
   const seo = useQuery(seoQuery);
   const error = settings.error ?? seo.error;
+  if (!error && settings.isSuccess && seo.isSuccess)
+    return <SiteForm settings={settings.data ?? null} seo={seo.data} />;
   return (
-    <ContentSection title="Situs">
+    <SettingsPage>
       {error ? (
         <Alert tone="error">{error.message}</Alert>
-      ) : settings.isSuccess && seo.isSuccess ? (
-        <SiteForm settings={settings.data ?? null} seo={seo.data} />
       ) : (
         <p className="text-muted-foreground">Memuat…</p>
       )}
-    </ContentSection>
+    </SettingsPage>
   );
 }
 
@@ -101,6 +103,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
 
   // Variabel disisipkan di posisi kursor terakhir pada kolom judul.
   const titleRef = useRef<HTMLInputElement>(null);
+  const formId = useId();
 
   const errors = {
     bride: !brideName.trim() ? "Nama mempelai wanita wajib diisi" : null,
@@ -137,6 +140,19 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
       ]);
     },
   });
+  const changed = (value: string, stored: string | null | undefined) =>
+    value.trim() !== (stored ?? "").trim();
+  useUnsaved(
+    changed(siteName, settings?.siteName) ||
+      changed(brideName, settings?.brideName) ||
+      changed(groomName, settings?.groomName) ||
+      // Server membuang garis miring di ujung alamat.
+      changed(publicBaseUrl.trim().replace(/\/+$/, ""), settings?.publicBaseUrl) ||
+      changed(title, seo.title) ||
+      changed(description, seo.description) ||
+      (logo?.id ?? null) !== (seo.logo?.id ?? null) ||
+      (image?.id ?? null) !== (seo.image?.id ?? null),
+  );
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -164,121 +180,120 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
-      <section className="grid gap-4">
-        <h4 className="text-sm font-semibold">Pernikahan</h4>
-        <Field label={`Nama situs (${siteName.length}/${SITE_NAME_MAX})`}>
-          {(id) => (
-            <Input
-              id={id}
-              maxLength={SITE_NAME_MAX}
-              placeholder={DEFAULT_SITE_NAME}
-              value={siteName}
-              onChange={(e) => setSiteName(e.target.value)}
-              className={INPUT}
-            />
-          )}
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mempelai wanita" required error={shown(errors.bride)}>
-            {(id) => (
-              <Input
-                id={id}
-                value={brideName}
-                onChange={(e) => setBrideName(e.target.value)}
-                className={INPUT}
-              />
-            )}
-          </Field>
-          <Field label="Mempelai pria" required error={shown(errors.groom)}>
-            {(id) => (
-              <Input
-                id={id}
-                value={groomName}
-                onChange={(e) => setGroomName(e.target.value)}
-                className={INPUT}
-              />
-            )}
-          </Field>
-        </div>
-        <Field label="Alamat situs" required error={shown(errors.url)}>
-          {(id) => (
-            <Input
-              id={id}
-              type="url"
-              inputMode="url"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="https://"
-              value={publicBaseUrl}
-              onChange={(e) => setPublicBaseUrl(e.target.value)}
-              className={INPUT}
-            />
-          )}
-        </Field>
-      </section>
-
-      <section className="grid gap-4">
-        <h4 className="text-sm font-semibold">Logo</h4>
-        <ImageField
-          label="Logo / ikon situs"
-          value={logo}
-          onChange={setLogo}
-          recommendation="PNG persegi 1:1, 1024 × 1024 px"
-        />
-      </section>
-
-      <section className="grid gap-4">
-        <h4 className="text-sm font-semibold">Saat link dibagikan</h4>
-        <div className="rounded-lg bg-[#efeae2] p-3">
-          <div className="ms-auto max-w-80">
-            <LinkCard
-              title={renderSeoText(title.trim() || DEFAULT_SEO_TITLE, values)}
-              description={description.trim() ? renderSeoText(description.trim(), values) : null}
-              image={image}
-              host={hostOf(publicBaseUrl)}
-            />
-          </div>
-        </div>
-        <ImageField
-          label="Gambar kartu"
-          value={image}
-          onChange={setImage}
-          recommendation="potret 4:5, 1200 × 1500 px"
-        />
-        <Field label={`Judul (${title.length}/${SEO_TITLE_MAX})`}>
-          {(id) => (
-            <Input
-              id={id}
-              ref={titleRef}
-              maxLength={SEO_TITLE_MAX}
-              placeholder={DEFAULT_SEO_TITLE}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className={INPUT}
-            />
-          )}
-        </Field>
-        <VariableChips variables={SEO_VARIABLES} onInsert={insertVariable} />
-        <Field label={`Deskripsi (${description.length}/${SEO_DESCRIPTION_MAX})`}>
-          {(id) => (
-            <Input
-              id={id}
-              maxLength={SEO_DESCRIPTION_MAX}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className={INPUT}
-            />
-          )}
-        </Field>
-      </section>
-
-      {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <div>
-        <Button type="submit" disabled={save.isPending} className="h-11 md:h-9">
+    <SettingsPage
+      action={
+        <Button type="submit" form={formId} size="lg" disabled={save.isPending}>
           {save.isPending ? "Menyimpan…" : "Simpan"}
         </Button>
-      </div>
-    </form>
+      }
+    >
+      <form id={formId} onSubmit={onSubmit} noValidate className="grid max-w-3xl gap-4">
+        {save.error && <Alert tone="error">{save.error.message}</Alert>}
+        <Panel title="Pernikahan" padded>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Mempelai wanita" required error={shown(errors.bride)}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={brideName}
+                  onChange={(e) => setBrideName(e.target.value)}
+                  className={INPUT}
+                />
+              )}
+            </Field>
+            <Field label="Mempelai pria" required error={shown(errors.groom)}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={groomName}
+                  onChange={(e) => setGroomName(e.target.value)}
+                  className={INPUT}
+                />
+              )}
+            </Field>
+          </div>
+          <Field label={`Nama situs (${siteName.length}/${SITE_NAME_MAX})`}>
+            {(id) => (
+              <Input
+                id={id}
+                maxLength={SITE_NAME_MAX}
+                placeholder={DEFAULT_SITE_NAME}
+                value={siteName}
+                onChange={(e) => setSiteName(e.target.value)}
+                className={INPUT}
+              />
+            )}
+          </Field>
+          <Field label="Alamat situs" required error={shown(errors.url)}>
+            {(id) => (
+              <Input
+                id={id}
+                type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="https://"
+                value={publicBaseUrl}
+                onChange={(e) => setPublicBaseUrl(e.target.value)}
+                className={INPUT}
+              />
+            )}
+          </Field>
+        </Panel>
+
+        <Panel title="Logo" padded>
+          <ImageField
+            label="Logo / ikon situs"
+            value={logo}
+            onChange={setLogo}
+            recommendation="PNG persegi 1:1, 1024 × 1024 px"
+          />
+        </Panel>
+
+        <Panel title="Saat tautan dibagikan" padded>
+          <div className="rounded-lg bg-[#efeae2] p-3">
+            <div className="ms-auto max-w-80">
+              <LinkCard
+                title={renderSeoText(title.trim() || DEFAULT_SEO_TITLE, values)}
+                description={description.trim() ? renderSeoText(description.trim(), values) : null}
+                image={image}
+                host={hostOf(publicBaseUrl)}
+              />
+            </div>
+          </div>
+          <ImageField
+            label="Gambar kartu"
+            value={image}
+            onChange={setImage}
+            recommendation="potret 4:5, 1200 × 1500 px"
+          />
+          <Field label={`Judul (${title.length}/${SEO_TITLE_MAX})`}>
+            {(id) => (
+              <Input
+                id={id}
+                ref={titleRef}
+                maxLength={SEO_TITLE_MAX}
+                placeholder={DEFAULT_SEO_TITLE}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className={INPUT}
+              />
+            )}
+          </Field>
+          <VariableChips variables={SEO_VARIABLES} onInsert={insertVariable} />
+          <Field label={`Deskripsi (${description.length}/${SEO_DESCRIPTION_MAX})`}>
+            {(id) => (
+              <Input
+                id={id}
+                maxLength={SEO_DESCRIPTION_MAX}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className={INPUT}
+              />
+            )}
+          </Field>
+        </Panel>
+      </form>
+    </SettingsPage>
   );
 }

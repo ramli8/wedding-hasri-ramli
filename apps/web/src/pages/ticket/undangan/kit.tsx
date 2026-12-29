@@ -114,6 +114,11 @@ export function Kepala({
   );
 }
 
+/** Ornamen Jawa; satu jenis hanya dipakai di satu bagian (ornamen.css). */
+export function Ornamen({ nama }: { nama: string }) {
+  return <div className={`u-orn u-${nama}`} aria-hidden="true" />;
+}
+
 /** Label kecil. */
 export function Lbl({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <span className={`u-lbl ${className}`}>{children}</span>;
@@ -127,11 +132,11 @@ export function Script({ children, className = "" }: { children: ReactNode; clas
 /** Panah di kanan baris yang bisa dibuka; berputar saat tombolnya `aria-expanded`. */
 export const Panah = () => <ChevronDown className="u-panah" aria-hidden strokeWidth={1.8} />;
 
-/** Ikon di petak kecil, di awal satu baris. */
-export function Petak({ ikon: Ikon }: { ikon: LucideIcon }) {
+/** Ikon di awal satu baris, tanpa kotak di belakangnya. */
+export function Ikon({ ikon: Gambar }: { ikon: LucideIcon }) {
   return (
-    <span className="u-petak" aria-hidden="true">
-      <Ikon strokeWidth={1.7} />
+    <span className="u-ikon" aria-hidden="true">
+      <Gambar strokeWidth={1.7} />
     </span>
   );
 }

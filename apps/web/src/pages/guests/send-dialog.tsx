@@ -13,12 +13,12 @@ import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { SwitchRow } from "@/components/kit/form-rows";
-import { Badge } from "@/components/ui/badge";
+import { NoSiteAlert } from "@/components/no-site-alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { adminApi } from "../../lib/admin-api.js";
 import { formatDateTime } from "../../lib/datetime.js";
-import { buildMessage } from "../../lib/message.js";
+import { buildMessage, lacksLink } from "../../lib/message.js";
 import { useRefresh } from "../../lib/queries.js";
 
 type Props = {
@@ -64,11 +64,6 @@ function SendBody({
           <span>Tamu ini belum punya nomor HP atau Instagram; pesan hanya bisa disalin.</span>
         )}
       </div>
-      {!settings && (
-        <Alert tone="error">
-          Alamat situs belum diisi, jadi link undangan belum bisa dibuat. Isi di Pengaturan → Situs.
-        </Alert>
-      )}
       {!first ? (
         <Alert>Tamu ini belum diundang ke acara apa pun. Ubah tamu untuk memilih acara.</Alert>
       ) : (
@@ -86,6 +81,8 @@ function SendBody({
           {invitations.map(({ invitation, event }) => (
             <TabsContent key={event.id} value={event.id}>
               <EventMessage
+                // Alamat situs bisa datang setelah dialog terbuka: pesannya disusun ulang.
+                key={settings?.publicBaseUrl ?? ""}
                 guest={guest}
                 event={event}
                 sentAt={invitation.sentAt}
@@ -118,6 +115,7 @@ function EventMessage({
   const refresh = useRefresh();
   const [text, setText] = useState(initialText);
   const [notice, setNotice] = useState<string | null>(null);
+  const noLink = lacksLink(text);
 
   const mark = useMutation({
     mutationFn: (input: { sent: boolean; via?: "whatsapp" | "instagram" | "other" }) =>
@@ -154,17 +152,18 @@ function EventMessage({
 
   return (
     <div className="grid gap-4">
+      {noLink && <NoSiteAlert />}
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor={`pesan-${event.id}`} className="text-sm leading-none font-medium">
             Isi pesan
           </label>
           {sentAt ? (
-            <Badge variant="secondary">
+            <span className="text-sm text-muted-foreground">
               Terkirim via {viaLabel[sentVia ?? "other"]} · {formatDateTime(sentAt)}
-            </Badge>
+            </span>
           ) : (
-            <Badge variant="outline">Belum dikirim</Badge>
+            <span className="text-sm text-muted-foreground">Belum dikirim</span>
           )}
         </div>
         <Textarea
@@ -172,28 +171,29 @@ function EventMessage({
           spellCheck={false}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="min-h-44 font-mono text-sm"
+          className="min-h-44 text-base md:text-sm"
         />
-        <p className="text-sm text-muted-foreground">
-          Pesan bisa disunting dulu.{" "}
-          {notice ?? "Anda sendiri yang menekan tombol kirim di aplikasinya."}
-        </p>
+        {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {guest.phone && (
-          <Button onClick={sendWhatsApp}>
+          <Button onClick={sendWhatsApp} disabled={noLink}>
             <MessageCircle aria-hidden />
             Buka WhatsApp
           </Button>
         )}
         {guest.instagram && (
-          <Button variant={guest.phone ? "outline" : "default"} onClick={sendInstagram}>
+          <Button
+            variant={guest.phone ? "outline" : "default"}
+            onClick={sendInstagram}
+            disabled={noLink}
+          >
             <Send aria-hidden />
             Salin &amp; buka DM Instagram
           </Button>
         )}
-        <Button variant="outline" onClick={copy}>
+        <Button variant="outline" onClick={copy} disabled={noLink}>
           <Copy aria-hidden />
           Salin pesan
         </Button>

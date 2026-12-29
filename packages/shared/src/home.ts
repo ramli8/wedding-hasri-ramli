@@ -4,13 +4,23 @@ import { groupSideSchema } from "./groups.js";
 import { receivedGiftSummarySchema } from "./received-gifts.js";
 import { dueStateSchemaValues, vendorSummarySchema } from "./vendors.js";
 
+/** HP pintu biasanya mengirim data tiap beberapa detik; selama ini berarti mati atau tanpa sinyal. */
+export const DEVICE_STALE_MINUTES = 10;
+
 /** Ringkasan Beranda admin: angka penting dan bahan daftar "perlu dikerjakan". */
 export const homeResponseSchema = z.object({
   /** Acara yang bertanggal, urut waktu: hitung mundur dan tahap (persiapan, hari-H, selesai). */
-  events: z.array(z.object({ name: z.string(), startsAt: z.string() })),
+  events: z.array(
+    z.object({
+      name: z.string(),
+      startsAt: z.string(),
+      endsAt: z.string().nullable(),
+      venueName: z.string().nullable(),
+    }),
+  ),
   guests: z.object({
     total: z.number(),
-    /** Tamu yang belum pernah ditandai dikirimi undangan ke acara mana pun. */
+    /** Sama dengan tab "Belum dikirim" di daftar tamu. */
     neverSent: z.number(),
   }),
   /** Tamu yang undangannya sudah ditandai terkirim: berapa yang sudah membuka tautannya. */
@@ -54,6 +64,7 @@ export const homeResponseSchema = z.object({
       hadirPax: z.number(),
       tidakHadir: z.number(),
       ragu: z.number(),
+      /** Sudah dikirimi undangan tetapi belum menjawab (tab "Belum jawab"). */
       belum: z.number(),
     })
     .nullable(),
@@ -62,9 +73,18 @@ export const homeResponseSchema = z.object({
       eventName: z.string(),
       invited: z.number(),
       arrived: z.number(),
-      needsReview: z.number(),
+      /** Jumlah orang yang sudah masuk. */
+      pax: z.number(),
+      /** Tamu yang terakhir masuk. */
+      last: z.object({ name: z.string(), at: z.string() }).nullable(),
+      /** Tamu yang tercatat dua kali dan belum diperiksa, terbaru dulu. */
+      review: z.array(z.object({ name: z.string(), at: z.string() })),
     })
     .nullable(),
+  /** Kegiatan rundown dari acara hari ini (WIB), urut jam. Kosong di hari lain. */
+  rundown: z.array(
+    z.object({ time: z.string(), durationMin: z.number().nullable(), title: z.string() }),
+  ),
   vendors: z.object({
     summary: vendorSummarySchema,
     /** Nama kategori yang belum punya vendor dipesan. */
@@ -89,7 +109,13 @@ export const homeResponseSchema = z.object({
   }),
   gifts: receivedGiftSummarySchema,
   /** Perangkat hari-H: terpasang, terlihat aktif 2 menit terakhir, dan yang belum dipasang. */
-  devices: z.object({ active: z.number(), online: z.number(), pending: z.number() }),
+  devices: z.object({
+    active: z.number(),
+    online: z.number(),
+    pending: z.number(),
+    /** HP pintu dan meja buwuh yang sudah DEVICE_STALE_MINUTES menit tidak mengirim data. */
+    stale: z.array(z.object({ name: z.string(), lastSeenAt: z.string() })),
+  }),
   /** Rekap meja buwuh: total uang, banyak pemberi, dan total per barang. */
   buwuh: buwuhSummarySchema,
   guestbookUnreplied: z.number(),

@@ -2,6 +2,7 @@ import type {
   AdminGuestbookEntry,
   Dashboard,
   GuestbookEntry,
+  GuestListResponse,
   RsvpListResponse,
   TicketResponse,
 } from "@wedding/shared";
@@ -355,6 +356,12 @@ describe("ucapan publik", () => {
     // Admin melihat balasan beserta nama yang dibalas; menghapus ucapan utama ikut menghapus balasannya.
     const admin = await read<{ items: AdminGuestbookEntry[] }>(await api.get("/guestbook"));
     expect(admin.items.find((e) => e.id === reply2.id)?.parentName).toBe("Sari");
+    // Pencarian mencocokkan nama dan isi ucapan; tanda % dibaca apa adanya.
+    const found = await read<{ items: AdminGuestbookEntry[] }>(
+      await api.get(`/guestbook?q=${encodeURIComponent(root.message.slice(0, 6).toUpperCase())}`),
+    );
+    expect(found.items.map((e) => e.id)).toContain(root.id);
+    expect((await read<{ total: number }>(await api.get("/guestbook?q=%25"))).total).toBe(0);
     expect((await api.delete(`/guestbook/${root.id}`)).status).toBe(200);
     expect((await read<{ total: number }>(await api.get("/guestbook"))).total).toBe(0);
   });
@@ -810,5 +817,67 @@ describe("pengingat RSVP", () => {
     const ticket = JSON.stringify(await (await pub.get(`/ticket/${world.sari.code}`)).json());
     expect(ticket).not.toContain("remindedAt");
     expect(ticket).not.toContain("0813");
+  });
+});
+
+describe("tab daftar tamu", () => {
+  type List = GuestListResponse;
+  const list = async (query = "") => read<List>(await api.get(`/guests${query}`));
+  const names = async (tab: string) =>
+    (await list(`?tab=${tab}`)).items.map((guest) => guest.displayName);
+  const sent = (id: string, eventId: string) => api.post(`/guests/${id}/sent`, { eventId });
+  const answer = (id: string, body: Record<string, unknown>) =>
+    api.put("/rsvps", { guestId: id, eventId: world.resepsi.id, ...body });
+
+  it("membagi tamu menurut undangan terkirim dan jawabannya, dengan jumlah tiap tab", async () => {
+    const { budi, sari, outsider, akad, resepsi } = world;
+    expect(await names("belum_dikirim")).toEqual(["Bpk. Budi & Keluarga", "Hanya Akad", "Sari"]);
+
+    await sent(outsider.id, akad.id);
+    await sent(sari.id, resepsi.id);
+    // Menjawab tanpa ditandai terkirim: tautannya jelas sudah diterima.
+    await answer(budi.id, { status: "hadir", pax: 4 });
+
+    const all = await list();
+    expect(all.rsvpEvent).toMatchObject({ id: resepsi.id, name: "Resepsi" });
+    expect(all.counts).toEqual({
+      semua: 3,
+      belum_dikirim: 0,
+      belum_jawab: 1,
+      hadir: 1,
+      ragu: 0,
+      tidak_hadir: 0,
+    });
+    expect(await names("belum_jawab")).toEqual(["Sari"]);
+    const [guest] = (await list("?tab=hadir")).items;
+    expect(guest?.events.find((e) => e.eventId === resepsi.id)?.rsvp).toMatchObject({
+      status: "hadir",
+      pax: 4,
+    });
+    // Saringan lain ikut menyempitkan jumlah tab.
+    expect((await list("?q=sari&tab=hadir")).counts).toMatchObject({ semua: 1, hadir: 0 });
+  });
+
+  it("menghapus jawaban mengembalikan tamu ke belum jawab, dan bisa diurungkan", async () => {
+    const { sari, resepsi } = world;
+    await sent(sari.id, resepsi.id);
+    await answer(sari.id, { status: "ragu" });
+    expect(await names("ragu")).toEqual(["Sari"]);
+
+    const path = `/rsvps/${sari.id}/${resepsi.id}`;
+    const { undoId } = await read<{ undoId: string }>(await api.delete(path));
+    expect(await names("belum_jawab")).toEqual(["Sari"]);
+    expect((await api.delete(path)).status).toBe(404);
+
+    expect((await api.post(`/undo/${undoId}`)).status).toBe(200);
+    expect(await names("ragu")).toEqual(["Sari"]);
+  });
+
+  it("tanpa acara RSVP, tab jawaban kosong dan acaranya null", async () => {
+    await api.put(`/events/${world.resepsi.id}`, { name: "Resepsi", hasRsvp: false });
+    const body = await list("?tab=hadir");
+    expect(body.rsvpEvent).toBeNull();
+    expect(body.items).toEqual([]);
+    expect(body.counts).toMatchObject({ semua: 3, hadir: 0, belum_jawab: 0 });
   });
 });

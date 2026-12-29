@@ -17,7 +17,7 @@ import {
 import { adminApi } from "../../../lib/admin-api.js";
 import { publicApi } from "../../../lib/public-api.js";
 import { useUndangan } from "./data.js";
-import { Kepala, Lbl, setNamaTamu, useCode, useNamaTamu } from "./kit.js";
+import { Foto, Kepala, Lbl, setNamaTamu, useCode, useNamaTamu } from "./kit.js";
 import { RekamSuara } from "./rekam-suara.js";
 import { ticketQuery } from "./rsvp.js";
 
@@ -485,10 +485,17 @@ export function Ucapan({ admin = false }: { admin?: boolean }) {
   const first = q.data?.pages[0]?.items ?? [];
   const total = q.data?.pages[0]?.total ?? 0;
   const [all, setAll] = useState(false);
-  const { texts } = useUndangan();
+  const { texts, gallery } = useUndangan();
+  // Foto keempat di galeri; admin menggantinya dengan mengatur urutan galeri.
+  const foto = gallery[3]?.photo;
 
   return (
     <div className="u-uc7 u-sec u-wrap">
+      {foto && (
+        <div className="u-uc-foto">
+          <Foto id={1} media={foto} className="u-cover" />
+        </div>
+      )}
       {all && (
         <SemuaUcapan
           items={items}

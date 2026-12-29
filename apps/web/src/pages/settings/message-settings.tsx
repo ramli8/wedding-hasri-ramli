@@ -17,21 +17,28 @@ import { type FormEvent, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { Field } from "@/components/kit/field";
+import { Panel } from "@/components/kit/panel";
+import { Select } from "@/components/kit/select";
+import { TabBar } from "@/components/kit/tab-bar";
+import { useUnsaved } from "@/components/kit/unsaved";
 import { useCaretInsert, VariableChips } from "@/components/kit/variable-chips";
 import { MessagePreview } from "@/components/message-preview";
 import { Textarea } from "@/components/ui/textarea";
 import { adminApi } from "../../lib/admin-api.js";
 import { coupleNames, MESSAGE_KINDS } from "../../lib/message.js";
 import { eventsQuery, settingsQuery, thanksTemplateQuery, useRefresh } from "../../lib/queries.js";
-import { ContentSection } from "./settings-layout.js";
+import { SettingsPage } from "./settings-layout.js";
+
+/** Laptop: isi pesan dan pratinjaunya berdampingan. */
+const EDITOR = "grid items-start gap-4 @5xl/content:grid-cols-2";
 
 const SAMPLE_GUEST = "Bpk. Budi & Keluarga";
 
 type Kind = GuestMessageKind | "terima-kasih";
 
-const TABS: { kind: Kind; label: string }[] = [
-  ...GUEST_MESSAGE_KINDS.map((kind) => ({ kind, label: MESSAGE_KINDS[kind].label })),
-  { kind: "terima-kasih", label: "Terima kasih" },
+const TABS: { value: Kind; label: string }[] = [
+  ...GUEST_MESSAGE_KINDS.map((kind) => ({ value: kind, label: MESSAGE_KINDS[kind].label })),
+  { value: "terima-kasih", label: "Terima kasih" },
 ];
 
 /**
@@ -62,61 +69,60 @@ export function MessageSettings() {
   };
 
   return (
-    <ContentSection title="Pesan WhatsApp">
-      <div className="grid gap-4">
-        <div
-          role="tablist"
+    <SettingsPage>
+      {/* HP: dua kotak pilih, supaya tidak ada dua baris tab bertumpuk. */}
+      <div className="flex items-center gap-2 @4xl/content:gap-6">
+        <TabBar
+          label="Jenis pesan"
+          value={kind}
+          onChange={(jenis) => go({ acara: selected?.id, jenis })}
+          items={TABS}
+          className="flex-1 @max-4xl/content:hidden"
+        />
+        <Select
           aria-label="Jenis pesan"
-          className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1"
+          value={kind}
+          onChange={(event) => go({ acara: selected?.id, jenis: event.target.value as Kind })}
+          className="min-w-0 flex-1 bg-card @4xl/content:hidden"
         >
           {TABS.map((tab) => (
-            <button
-              key={tab.kind}
-              // Di HP tabnya digulir menyamping: yang aktif dibawa ke dalam layar.
-              ref={tab.kind === kind ? showTab : undefined}
-              type="button"
-              role="tab"
-              aria-selected={tab.kind === kind}
-              onClick={() => go({ acara: selected?.id, jenis: tab.kind })}
-              className={`min-h-11 flex-1 rounded-md px-3 text-sm font-medium whitespace-nowrap ${
-                tab.kind === kind ? "bg-background shadow-sm" : "text-muted-foreground"
-              }`}
-            >
+            <option key={tab.value} value={tab.value}>
               {tab.label}
-            </button>
+            </option>
           ))}
-        </div>
-        {kind === "terima-kasih" ? (
-          <ThanksMessage settings={settings.data} />
-        ) : (
-          <EventMessages
-            kind={kind}
-            selected={selected}
-            list={list}
-            go={go}
-            settings={settings.data}
-          />
+        </Select>
+        {kind !== "terima-kasih" && selected && list.length > 1 && (
+          <Select
+            aria-label="Acara"
+            value={selected.id}
+            onChange={(event) => go({ acara: event.target.value })}
+            className="min-w-0 bg-card @max-4xl/content:flex-1 @4xl/content:w-48"
+          >
+            {list.map((event) => (
+              <option key={event.id} value={event.id}>
+                {event.name}
+              </option>
+            ))}
+          </Select>
         )}
       </div>
-    </ContentSection>
+      {kind === "terima-kasih" ? (
+        <ThanksMessage settings={settings.data} />
+      ) : (
+        <EventMessages kind={kind} selected={selected} settings={settings.data} />
+      )}
+    </SettingsPage>
   );
 }
 
-const showTab = (tab: HTMLButtonElement | null) =>
-  tab?.scrollIntoView({ block: "nearest", inline: "center" });
-
-/** Pesan per acara: pilih acara, lalu ubah pesannya. */
+/** Pesan untuk acara yang dipilih. */
 function EventMessages({
   kind,
   selected,
-  list,
-  go,
   settings,
 }: {
   kind: GuestMessageKind;
   selected: Event | undefined;
-  list: Event[];
-  go: (next: { acara?: string; jenis?: Kind }) => void;
   settings: Settings | null | undefined;
 }) {
   const events = useQuery(eventsQuery);
@@ -137,34 +143,13 @@ function EventMessages({
           </Link>
         </div>
       ) : (
-        <>
-          {list.length > 1 && (
-            <div role="tablist" aria-label="Acara" className="flex flex-wrap gap-2">
-              {list.map((event) => (
-                <button
-                  key={event.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={event.id === selected.id}
-                  onClick={() => go({ acara: event.id })}
-                  className={buttonVariants({
-                    variant: event.id === selected.id ? "default" : "outline",
-                    size: "sm",
-                  })}
-                >
-                  {event.name}
-                </button>
-              ))}
-            </div>
-          )}
-          {/* key: ganti acara/jenis = formulir baru, isian sebelumnya tidak terbawa. */}
-          <MessageForm
-            key={`${kind}:${selected.id}`}
-            kind={kind}
-            event={selected}
-            settings={settings}
-          />
-        </>
+        // key: ganti acara/jenis = formulir baru, isian sebelumnya tidak terbawa.
+        <MessageForm
+          key={`${kind}:${selected.id}`}
+          kind={kind}
+          event={selected}
+          settings={settings}
+        />
       )}
     </>
   );
@@ -194,6 +179,7 @@ function MessageForm({
     meta: { toast: "Pesan disimpan" },
     onSuccess: () => refresh("events"),
   });
+  useUnsaved(text.trim() !== saved.trim());
 
   function onSubmit(submitEvent: FormEvent) {
     submitEvent.preventDefault();
@@ -212,48 +198,42 @@ function MessageForm({
   });
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4">
-      <Field label={`Pesan ${label} untuk ${event.name}`}>
-        {(id) => (
-          <Textarea
-            id={id}
-            ref={template.ref}
-            value={text}
-            spellCheck={false}
-            className={`${kind === "undangan" ? "min-h-96" : "min-h-64"} text-sm leading-relaxed`}
-            onChange={(e) => setText(e.target.value)}
-            onSelect={template.trackCaret}
-          />
-        )}
-      </Field>
-      <div className="grid gap-2">
-        <p className="text-xs text-muted-foreground">
-          Ketuk untuk menyisipkan. Format: <code>*tebal*</code>, <code>_miring_</code>,{" "}
-          <code>~coret~</code>.
-        </p>
-        <VariableChips variables={MESSAGE_TEMPLATE_VARIABLES} onInsert={template.insert} />
-      </div>
+    <div className={EDITOR}>
+      <Panel title={label} count={event.name}>
+        <form onSubmit={onSubmit} className="grid gap-4 p-4 md:px-5">
+          <Field label="Isi pesan">
+            {(id) => (
+              <Textarea
+                id={id}
+                ref={template.ref}
+                value={text}
+                spellCheck={false}
+                className={`${kind === "undangan" ? "min-h-96" : "min-h-64"} text-sm leading-relaxed`}
+                onChange={(e) => setText(e.target.value)}
+                onSelect={template.trackCaret}
+              />
+            )}
+          </Field>
+          <VariableChips variables={MESSAGE_TEMPLATE_VARIABLES} onInsert={template.insert} />
 
-      {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={save.isPending || text === saved}>
-          Simpan
-        </Button>
-        {text !== defaultText && (
-          <Button variant="outline" onClick={() => setText(defaultText)}>
-            <RotateCcw aria-hidden />
-            Kembalikan ke contoh bawaan
-          </Button>
-        )}
-      </div>
-
-      <div className="grid gap-1.5 border-t pt-4">
-        <p className="text-sm font-medium">
-          Pratinjau untuk tamu <span className="text-muted-foreground">({SAMPLE_GUEST})</span>
-        </p>
+          {save.error && <Alert tone="error">{save.error.message}</Alert>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={save.isPending || text === saved}>
+              Simpan
+            </Button>
+            {text !== defaultText && (
+              <Button variant="outline" onClick={() => setText(defaultText)}>
+                <RotateCcw aria-hidden />
+                Kembalikan ke contoh bawaan
+              </Button>
+            )}
+          </div>
+        </form>
+      </Panel>
+      <Panel title="Pratinjau" padded>
         <MessagePreview text={preview} guestName={SAMPLE_GUEST} />
-      </div>
-    </form>
+      </Panel>
+    </div>
   );
 }
 
@@ -282,6 +262,7 @@ function ThanksForm({ saved, settings }: { saved: string; settings: Settings | n
     meta: { toast: "Pesan disimpan" },
     onSuccess: () => refresh("received-gifts"),
   });
+  useUnsaved(text.trim() !== saved.trim());
 
   function onSubmit(submitEvent: FormEvent) {
     submitEvent.preventDefault();
@@ -295,47 +276,41 @@ function ThanksForm({ saved, settings }: { saved: string; settings: Settings | n
   });
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4">
-      <Field label="Isi pesan terima kasih">
-        {(id) => (
-          <Textarea
-            id={id}
-            ref={template.ref}
-            value={text}
-            spellCheck={false}
-            className="min-h-48 text-sm leading-relaxed"
-            onChange={(e) => setText(e.target.value)}
-            onSelect={template.trackCaret}
-          />
-        )}
-      </Field>
-      <div className="grid gap-2">
-        <p className="text-xs text-muted-foreground">
-          Ketuk untuk menyisipkan. Format: <code>*tebal*</code>, <code>_miring_</code>,{" "}
-          <code>~coret~</code>.
-        </p>
-        <VariableChips variables={THANKS_TEMPLATE_VARIABLES} onInsert={template.insert} />
-      </div>
+    <div className={EDITOR}>
+      <Panel title="Terima kasih">
+        <form onSubmit={onSubmit} className="grid gap-4 p-4 md:px-5">
+          <Field label="Isi pesan">
+            {(id) => (
+              <Textarea
+                id={id}
+                ref={template.ref}
+                value={text}
+                spellCheck={false}
+                className="min-h-48 text-sm leading-relaxed"
+                onChange={(e) => setText(e.target.value)}
+                onSelect={template.trackCaret}
+              />
+            )}
+          </Field>
+          <VariableChips variables={THANKS_TEMPLATE_VARIABLES} onInsert={template.insert} />
 
-      {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={save.isPending || text === saved}>
-          Simpan
-        </Button>
-        {text !== DEFAULT_THANKS_TEMPLATE && (
-          <Button variant="outline" onClick={() => setText(DEFAULT_THANKS_TEMPLATE)}>
-            <RotateCcw aria-hidden />
-            Kembalikan ke contoh bawaan
-          </Button>
-        )}
-      </div>
-
-      <div className="grid gap-1.5 border-t pt-4">
-        <p className="text-sm font-medium">
-          Pratinjau untuk pemberi <span className="text-muted-foreground">({SAMPLE_GIVER})</span>
-        </p>
+          {save.error && <Alert tone="error">{save.error.message}</Alert>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={save.isPending || text === saved}>
+              Simpan
+            </Button>
+            {text !== DEFAULT_THANKS_TEMPLATE && (
+              <Button variant="outline" onClick={() => setText(DEFAULT_THANKS_TEMPLATE)}>
+                <RotateCcw aria-hidden />
+                Kembalikan ke contoh bawaan
+              </Button>
+            )}
+          </div>
+        </form>
+      </Panel>
+      <Panel title="Pratinjau" padded>
         <MessagePreview text={preview} guestName={SAMPLE_GIVER} />
-      </div>
-    </form>
+      </Panel>
+    </div>
   );
 }

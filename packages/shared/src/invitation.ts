@@ -299,19 +299,6 @@ export const SECTION_KEYS = [
 export const sectionKeySchema = z.enum(SECTION_KEYS);
 export type SectionKey = z.infer<typeof sectionKeySchema>;
 
-export const SECTION_LABEL: Record<SectionKey, string> = {
-  mempelai: "Mempelai",
-  cerita: "Cerita kami",
-  galeri: "Galeri",
-  acara: "Waktu dan tempat",
-  rsvp: "Konfirmasi kehadiran",
-  foto: "Foto dari tamu",
-  amplop: "Amplop digital",
-  wishlist: "Wishlist hadiah",
-  faq: "Tanya jawab",
-  ucapan: "Ucapan",
-};
-
 export const sectionSchema = z.object({ key: sectionKeySchema, visible: z.boolean() });
 export type Section = z.infer<typeof sectionSchema>;
 

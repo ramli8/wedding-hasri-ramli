@@ -1,26 +1,16 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Doorprize, DoorprizeDrawResponse, DoorprizeWinner } from "@wedding/shared";
-import {
-  Gift,
-  Loader2,
-  PartyPopper,
-  Plus,
-  RotateCcw,
-  SquarePen,
-  Trash2,
-  Undo2,
-  X,
-} from "lucide-react";
+import { Loader2, PartyPopper, RotateCcw, SquarePen, Trash2, Undo2, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
+import { FlatList } from "@/components/kit/flat-list";
 import { FormFooter } from "@/components/kit/invitation-kit";
-import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Panel } from "@/components/kit/panel";
+import { AddButton, PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
@@ -51,116 +41,37 @@ export function DoorprizePage() {
     <>
       <PageHeader
         title="Doorprize"
-        actions={
-          <Button onClick={() => setEditing({ kind: "new" })}>
-            Tambah hadiah
-            <Plus aria-hidden />
-          </Button>
+        summary={
+          data && (
+            <>
+              <b className="font-semibold text-foreground">{data.poolSize} tamu</b> ikut undian
+            </>
+          )
         }
+        actions={<AddButton noun="hadiah" onClick={() => setEditing({ kind: "new" })} />}
       />
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
-      {data && (
-        <p className="text-muted-foreground">
-          <b className="text-foreground tabular-nums">{data.poolSize}</b> tamu ikut undian
-        </p>
-      )}
-      {data && prizes.length === 0 && (
-        <Card>
-          <CardContent className="text-muted-foreground">
-            Belum ada hadiah. Klik “Tambah hadiah”.
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {prizes.map((prize) => {
-          const active = activeWinners(prize);
-          const full = active.length >= prize.quantity;
-          return (
-            <Card key={prize.id} className="gap-3 py-4">
-              <CardContent className="flex flex-col gap-3 px-4">
-                <div className="flex items-start gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted">
-                    <Gift className="size-5" aria-hidden />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold break-words">{prize.name}</p>
-                    <p className="text-sm text-muted-foreground tabular-nums">
-                      {active.length} dari {prize.quantity} pemenang
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => setDrawing({ prize, round: 0 })}
-                    disabled={full || !data || data.poolSize === 0}
-                  >
-                    <PartyPopper aria-hidden />
-                    Undi
-                  </Button>
-                  <DataTableRowActions
-                    actions={[
-                      {
-                        label: "Ubah",
-                        icon: <SquarePen />,
-                        onSelect: () => setEditing({ kind: "edit", prize }),
-                      },
-                      "separator",
-                      {
-                        label: "Hapus",
-                        icon: <Trash2 />,
-                        destructive: true,
-                        onSelect: () => setDeleting(prize),
-                      },
-                    ]}
-                  />
-                </div>
-                {prize.winners.length > 0 && (
-                  <ol className="flex flex-col divide-y rounded-lg border">
-                    {prize.winners.map((winner) => (
-                      <li key={winner.id} className="flex items-center gap-3 px-3 py-2">
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={cn(
-                              "font-medium break-words",
-                              winner.forfeitedAt && "text-muted-foreground line-through",
-                            )}
-                          >
-                            {winner.guestName}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {[winner.groupName, formatClock(winner.drawnAt)]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </p>
-                        </div>
-                        {winner.forfeitedAt ? (
-                          <Badge variant="outline">Tidak maju</Badge>
-                        ) : (
-                          <DataTableRowActions
-                            actions={[
-                              {
-                                label: "Undi ulang (tidak maju)",
-                                icon: <RotateCcw />,
-                                onSelect: () => setDrawing({ prize, redrawOf: winner, round: 0 }),
-                              },
-                              "separator",
-                              {
-                                label: "Batalkan hasil",
-                                icon: <Undo2 />,
-                                destructive: true,
-                                onSelect: () => setCancelling(winner),
-                              },
-                            ]}
-                          />
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      <Panel>
+        {prizes.length === 0 ? (
+          <p className="px-4 py-8 text-center text-muted-foreground">
+            {list.isPending ? "Memuat…" : "Belum ada hadiah. Klik “Tambah hadiah”."}
+          </p>
+        ) : (
+          <FlatList>
+            {prizes.map((prize) => (
+              <PrizeRow
+                key={prize.id}
+                prize={prize}
+                canDraw={(data?.poolSize ?? 0) > 0}
+                onDraw={(redrawOf) => setDrawing({ prize, redrawOf, round: 0 })}
+                onEdit={() => setEditing({ kind: "edit", prize })}
+                onDelete={() => setDeleting(prize)}
+                onCancel={setCancelling}
+              />
+            ))}
+          </FlatList>
+        )}
+      </Panel>
 
       <Dialog
         open={editing !== null}
@@ -185,6 +96,94 @@ export function DoorprizePage() {
         />
       )}
     </>
+  );
+}
+
+/** Satu hadiah: namanya di kiri, pemenangnya di tengah (di HP di bawah), Undi di kanan. */
+function PrizeRow({
+  prize,
+  canDraw,
+  onDraw,
+  onEdit,
+  onDelete,
+  onCancel,
+}: {
+  prize: Doorprize;
+  canDraw: boolean;
+  onDraw: (redrawOf?: DoorprizeWinner) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onCancel: (winner: DoorprizeWinner) => void;
+}) {
+  const active = activeWinners(prize);
+  return (
+    <li className="row-line grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:px-5">
+      <div className="min-w-0 self-center">
+        <p className="text-[0.9375rem] font-semibold break-words md:text-base">{prize.name}</p>
+        <p className="text-[0.8125rem] text-muted-foreground tabular-nums md:text-sm">
+          {active.length} dari {prize.quantity} pemenang
+        </p>
+      </div>
+      <div className="-me-2 flex items-center gap-1 md:col-start-3 md:row-start-1">
+        {active.length < prize.quantity && (
+          <Button variant="outline" onClick={() => onDraw()} disabled={!canDraw}>
+            Undi
+          </Button>
+        )}
+        <DataTableRowActions
+          actions={[
+            { label: "Ubah", icon: <SquarePen />, onSelect: onEdit },
+            "separator",
+            { label: "Hapus", icon: <Trash2 />, destructive: true, onSelect: onDelete },
+          ]}
+        />
+      </div>
+      {prize.winners.length > 0 && (
+        <ol className="max-md:col-span-full max-md:-me-2 md:col-start-2 md:row-start-1">
+          {prize.winners.map((winner) => (
+            <li key={winner.id} className="flex min-h-11 items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p
+                  className={cn(
+                    "text-[0.9375rem] break-words",
+                    winner.forfeitedAt && "text-muted-foreground line-through",
+                  )}
+                >
+                  {winner.guestName}
+                </p>
+                <p className="text-[0.8125rem] text-muted-foreground md:text-sm">
+                  {[
+                    winner.groupName,
+                    formatClock(winner.drawnAt),
+                    winner.forfeitedAt && "tidak maju",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              {!winner.forfeitedAt && (
+                <DataTableRowActions
+                  actions={[
+                    {
+                      label: "Undi ulang (tidak maju)",
+                      icon: <RotateCcw />,
+                      onSelect: () => onDraw(winner),
+                    },
+                    "separator",
+                    {
+                      label: "Batalkan hasil",
+                      icon: <Undo2 />,
+                      destructive: true,
+                      onSelect: () => onCancel(winner),
+                    },
+                  ]}
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </li>
   );
 }
 
@@ -222,7 +221,7 @@ function DrawStage({
       role="dialog"
       aria-modal="true"
       aria-label="Undian doorprize"
-      className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950 text-neutral-50"
+      className="fixed inset-0 z-50 overflow-y-auto bg-bar text-bar-foreground"
     >
       <DrawRound
         key={`${drawing.prize.id}-${drawing.redrawOf?.id ?? "baru"}-${drawing.round}`}
@@ -289,39 +288,35 @@ function DrawRound({
 
   return (
     <div className="flex min-h-full flex-col items-center justify-between gap-6 px-6 py-10 text-center">
-      <div className="flex w-full items-start justify-between gap-4">
-        <span />
-        <p className="text-sm font-medium tracking-[0.4em] text-neutral-400 uppercase sm:text-lg">
-          Doorprize
-        </p>
+      <div className="flex w-full justify-end">
         <button
           type="button"
           onClick={close}
           aria-label="Tutup"
-          className="grid size-12 place-items-center rounded-full bg-white/10 text-neutral-300 hover:text-white"
+          className="grid size-12 place-items-center rounded-full bg-white/10 text-bar-muted hover:text-white"
         >
           <X className="size-5" aria-hidden />
         </button>
       </div>
 
       <div className="flex flex-col items-center gap-6">
-        <p className="text-3xl font-semibold text-amber-300 sm:text-5xl">{prize.name}</p>
+        <p className="text-3xl font-semibold sm:text-5xl">{prize.name}</p>
         {error ? (
-          <p className="max-w-xl text-xl text-red-300 sm:text-2xl">{error}</p>
+          <p className="max-w-xl text-xl text-[#ffb8a6] sm:text-2xl">{error}</p>
         ) : result ? (
           <div className="flex flex-col items-center gap-3 duration-700 animate-in fade-in zoom-in-90">
-            <p className="text-xl text-neutral-400 sm:text-3xl">Selamat kepada</p>
+            <p className="text-xl text-bar-muted sm:text-3xl">Selamat kepada</p>
             <h2 className="max-w-[18ch] text-[clamp(3rem,9vw,9rem)] leading-[1.05] font-bold tracking-tight break-words [overflow-wrap:anywhere]">
               {result.winner.guestName}
             </h2>
             {result.winner.groupName && (
-              <p className="text-xl text-neutral-300 sm:text-3xl">{result.winner.groupName}</p>
+              <p className="text-xl text-bar-muted sm:text-3xl">{result.winner.groupName}</p>
             )}
           </div>
         ) : (
           <p
             aria-live="off"
-            className="max-w-[18ch] text-[clamp(2.5rem,7vw,7rem)] leading-[1.05] font-bold tracking-tight break-words text-neutral-500 [overflow-wrap:anywhere]"
+            className="max-w-[18ch] text-[clamp(2.5rem,7vw,7rem)] leading-[1.05] font-bold tracking-tight break-words text-bar-muted/60 [overflow-wrap:anywhere]"
           >
             {shown}
           </p>
@@ -330,7 +325,7 @@ function DrawRound({
 
       <div className="flex min-h-14 flex-wrap justify-center gap-3">
         {rolling ? (
-          <p className="flex items-center gap-2 text-neutral-400">
+          <p className="flex items-center gap-2 text-bar-muted">
             <Loader2 className="size-5 animate-spin" aria-hidden /> Mengundi…
           </p>
         ) : (
@@ -339,7 +334,7 @@ function DrawRound({
               <button
                 type="button"
                 onClick={() => onNext({ prize, redrawOf: result.winner, round: drawing.round + 1 })}
-                className="flex min-h-12 items-center gap-2 rounded-full bg-white/10 px-5 text-base font-medium text-neutral-200 hover:text-white"
+                className="flex min-h-12 items-center gap-2 rounded-full bg-white/10 px-5 text-base font-medium text-bar-foreground hover:text-white"
               >
                 <RotateCcw className="size-4" aria-hidden />
                 Undi ulang (tidak maju)
@@ -349,7 +344,7 @@ function DrawRound({
               <button
                 type="button"
                 onClick={() => onNext({ prize, round: drawing.round + 1 })}
-                className="flex min-h-12 items-center gap-2 rounded-full bg-white px-5 text-base font-semibold text-neutral-950"
+                className="flex min-h-12 items-center gap-2 rounded-full bg-white px-5 text-base font-semibold text-[#36261c]"
               >
                 <PartyPopper className="size-4" aria-hidden />
                 Undi lagi ({remaining} tersisa)
@@ -358,7 +353,7 @@ function DrawRound({
             <button
               type="button"
               onClick={close}
-              className="flex min-h-12 items-center gap-2 rounded-full bg-white/10 px-5 text-base font-medium text-neutral-200 hover:text-white"
+              className="flex min-h-12 items-center gap-2 rounded-full bg-white/10 px-5 text-base font-medium text-bar-foreground hover:text-white"
             >
               Selesai
             </button>

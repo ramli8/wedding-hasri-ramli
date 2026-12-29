@@ -1,21 +1,25 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type AdminGuestbookEntry, GUESTBOOK_MAX_MESSAGE } from "@wedding/shared";
-import { ExternalLink, Eye, EyeOff, MessagesSquare, Reply, Trash2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { Eye, EyeOff, Reply, Trash2 } from "lucide-react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
+import { FlatList } from "@/components/kit/flat-list";
 import { Pagination } from "@/components/kit/pagination";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ListBar, Panel } from "@/components/kit/panel";
+import { SearchInput } from "@/components/kit/search-input";
+import { Select } from "@/components/kit/select";
+import { TabBar } from "@/components/kit/tab-bar";
+import { useUnsaved } from "@/components/kit/unsaved";
+import { PageHeader } from "@/components/page-header";
 import { Textarea } from "@/components/ui/textarea";
-import { getDisplayNameInitials } from "@/lib/utils";
+import { useDebounced } from "@/hooks/use-debounced";
+import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import { formatDateTime } from "../lib/datetime.js";
-import { guestbookQuery, useRefresh } from "../lib/queries.js";
+import { guestbookQuery, guestUploadsQuery, useRefresh, voiceQuery } from "../lib/queries.js";
 import { GuestUploads } from "./guest-uploads.js";
 import { VoiceMessages } from "./voice-messages.js";
 
@@ -23,90 +27,111 @@ type Visibility = "" | "shown" | "hidden";
 
 const PAGE_SIZE = 20;
 
+type Kind = "tulisan" | "suara" | "foto";
+
 /** Menu Ucapan: tulisan dari buku tamu undangan, pesan suara, dan foto dari tamu. */
 export function GuestbookPage() {
-  const [kind, setKind] = useState<"tulisan" | "suara" | "foto">("tulisan");
+  const [kind, setKind] = useState<Kind>("tulisan");
+  const written = useQuery(guestbookQuery({ page: 1 })).data?.total;
+  const voices = useQuery(voiceQuery).data?.items.length;
+  const photos = useQuery(guestUploadsQuery(1)).data?.total;
+  const tabs = (
+    <TabBar
+      label="Ucapan"
+      value={kind}
+      onChange={setKind}
+      items={[
+        { value: "tulisan", label: "Tulisan", count: written },
+        { value: "suara", label: "Pesan suara", count: voices },
+        { value: "foto", label: "Foto", count: photos },
+      ]}
+    />
+  );
   return (
     <>
-      <Tabs value={kind} onValueChange={(value) => setKind(value as typeof kind)}>
-        <TabsList>
-          <TabsTrigger value="tulisan">Tulisan</TabsTrigger>
-          <TabsTrigger value="suara">Pesan suara</TabsTrigger>
-          <TabsTrigger value="foto">Foto</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <PageHeader
+        title="Ucapan"
+        actions={
+          <Button variant="outline" size="lg" asChild>
+            <a href="/admin/lihat-undangan" target="_blank" rel="noopener">
+              Balas di undangan
+            </a>
+          </Button>
+        }
+      />
       {kind === "tulisan" ? (
-        <WrittenGuestbook />
+        <WrittenGuestbook tabs={tabs} />
       ) : kind === "suara" ? (
-        <VoiceMessages />
+        <VoiceMessages tabs={tabs} />
       ) : (
-        <GuestUploads />
+        <GuestUploads tabs={tabs} />
       )}
     </>
   );
 }
 
-function WrittenGuestbook() {
+function WrittenGuestbook({ tabs }: { tabs: ReactNode }) {
   const [visibility, setVisibility] = useState<Visibility>("");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState<AdminGuestbookEntry | null>(null);
 
   const list = useQuery(
-    guestbookQuery({ page, hidden: visibility === "" ? undefined : visibility === "hidden" }),
+    guestbookQuery({
+      page,
+      q: useDebounced(search.trim(), 300),
+      hidden: visibility === "" ? undefined : visibility === "hidden",
+    }),
   );
-  const total = list.data?.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil((list.data?.total ?? 0) / PAGE_SIZE));
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm font-medium">{total} ucapan</p>
-          <Button size="sm" variant="outline" asChild>
-            <a href="/admin/lihat-undangan" target="_blank" rel="noopener">
-              <ExternalLink aria-hidden />
-              Balas di undangan
-            </a>
-          </Button>
-        </div>
-        <Tabs
-          value={visibility === "" ? "semua" : visibility}
-          onValueChange={(value) => {
-            setVisibility(value === "semua" ? "" : (value as Visibility));
-            setPage(1);
-          }}
-        >
-          <TabsList>
-            <TabsTrigger value="semua">Semua</TabsTrigger>
-            <TabsTrigger value="shown">Tampil</TabsTrigger>
-            <TabsTrigger value="hidden">Disembunyikan</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+      <ListBar
+        tabs={tabs}
+        tools={
+          <div className="flex gap-2">
+            <SearchInput
+              placeholder="Cari nama atau isi ucapan"
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+              className="@4xl/content:w-75 @4xl/content:flex-none"
+            />
+            <Select
+              aria-label="Yang ditampilkan"
+              value={visibility}
+              onChange={(event) => {
+                setVisibility(event.target.value as Visibility);
+                setPage(1);
+              }}
+              className="h-11 w-auto shrink-0 bg-card max-md:max-w-[40%]"
+            >
+              <option value="">Semua</option>
+              <option value="shown">Tampil</option>
+              <option value="hidden">Disembunyikan</option>
+            </Select>
+          </div>
+        }
+      />
 
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
 
-      {list.data && list.data.items.length === 0 ? (
-        <Card className="items-center px-6 py-12 text-center">
-          <span className="grid size-12 place-items-center rounded-full bg-muted">
-            <MessagesSquare className="size-6" aria-hidden />
-          </span>
-          <div className="space-y-1">
-            <p className="font-semibold">Belum ada ucapan</p>
-            <p className="text-sm text-muted-foreground">
-              Ucapan muncul di sini setelah tamu menulisnya di halaman undangan.
-            </p>
-          </div>
-        </Card>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {list.data?.items.map((entry) => (
-            <li key={entry.id}>
-              <EntryCard entry={entry} onDelete={() => setDeleting(entry)} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <Panel>
+        {list.data?.items.length === 0 ? (
+          <p className="px-4 py-8 text-center text-muted-foreground">
+            {search || visibility ? "Tidak ada ucapan yang cocok." : "Belum ada ucapan."}
+          </p>
+        ) : (
+          <FlatList>
+            {list.data?.items.map((entry) => (
+              <Entry key={entry.id} entry={entry} onDelete={() => setDeleting(entry)} />
+            ))}
+          </FlatList>
+        )}
+      </Panel>
 
       {pageCount > 1 && <Pagination page={page} pageCount={pageCount} onPage={setPage} />}
 
@@ -115,7 +140,8 @@ function WrittenGuestbook() {
   );
 }
 
-function EntryCard({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: () => void }) {
+/** Satu ucapan: pengirim di kiri, isinya di tengah, Balas di kanan; di HP isinya di bawah. */
+function Entry({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: () => void }) {
   const refresh = useRefresh();
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState(entry.reply ?? "");
@@ -128,6 +154,7 @@ function EntryCard({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: 
       setReplying(false);
     },
   });
+  useUnsaved(replying && reply.trim() !== (entry.reply ?? ""));
   const toggleHidden = useMutation({
     mutationFn: () => adminApi.guestbook.hide(entry.id, !entry.isHidden),
     meta: { toast: entry.isHidden ? "Ucapan ditampilkan" : "Ucapan disembunyikan" },
@@ -140,22 +167,30 @@ function EntryCard({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: 
   }
 
   return (
-    <Card className={`gap-3 p-4 ${entry.isHidden ? "opacity-70" : ""}`}>
-      <div className="flex items-start gap-3">
-        <Avatar className="size-9">
-          <AvatarFallback>{getDisplayNameInitials(entry.name)}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 font-semibold">
-            {entry.name}
-            {entry.isHidden && <Badge variant="secondary">Disembunyikan</Badge>}
+    <li className="row-line grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-4 py-3 md:grid-cols-[13rem_minmax(0,1fr)_auto] md:px-5">
+      <div className="min-w-0">
+        <p className="text-[0.9375rem] font-semibold break-words md:text-base">{entry.name}</p>
+        <p className="text-[0.8125rem] text-muted-foreground md:text-sm">
+          {formatDateTime(entry.createdAt)}
+        </p>
+        {(entry.parentName || entry.isHidden) && (
+          <p className="text-[0.8125rem] text-muted-foreground md:text-sm">
+            {[
+              entry.parentName && `Membalas ${entry.parentName}`,
+              entry.isHidden && (entry.parentName ? "disembunyikan" : "Disembunyikan"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {formatDateTime(entry.createdAt)}
-            {entry.parentName && ` · membalas ${entry.parentName}`}
-          </p>
-        </div>
-        {!replying && (
+        )}
+      </div>
+      {!replying && (
+        <div className="-me-2 flex items-center gap-1 self-start md:col-start-3 md:row-start-1">
+          {!entry.reply && !entry.parentId && (
+            <Button variant="outline" onClick={() => setReplying(true)}>
+              Balas
+            </Button>
+          )}
           <DataTableRowActions
             actions={[
               {
@@ -172,60 +207,51 @@ function EntryCard({ entry, onDelete }: { entry: AdminGuestbookEntry; onDelete: 
               { label: "Hapus", icon: <Trash2 />, destructive: true, onSelect: onDelete },
             ]}
           />
+        </div>
+      )}
+      <div className="col-span-full grid gap-2 text-[0.9375rem] md:col-span-1 md:col-start-2 md:row-start-1 md:py-0.5">
+        <p
+          className={cn(
+            "max-w-prose break-words whitespace-pre-wrap",
+            entry.isHidden && "text-muted-foreground",
+          )}
+        >
+          {entry.message}
+        </p>
+        {entry.reply && !replying && (
+          <p className="max-w-prose break-words whitespace-pre-wrap text-muted-foreground">
+            Dibalas: {entry.reply}
+          </p>
         )}
+        {replying && (
+          <form onSubmit={onSubmit} className="flex flex-col gap-2">
+            <Textarea
+              aria-label="Balasan"
+              autoFocus
+              maxLength={GUESTBOOK_MAX_MESSAGE}
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+            />
+            {saveReply.error && <Alert tone="error">{saveReply.error.message}</Alert>}
+            <div className="flex gap-2">
+              <Button type="submit" disabled={saveReply.isPending}>
+                Simpan balasan
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setReplying(false);
+                  setReply(entry.reply ?? "");
+                }}
+              >
+                Batal
+              </Button>
+            </div>
+          </form>
+        )}
+        {toggleHidden.error && <Alert tone="error">{toggleHidden.error.message}</Alert>}
       </div>
-      <p className="break-words whitespace-pre-wrap">{entry.message}</p>
-
-      {entry.reply && !replying && (
-        <div className="rounded-lg border-s-4 bg-muted/50 p-3 text-sm">
-          <p className="mb-1 text-xs font-medium text-muted-foreground">
-            Balasan Anda · {formatDateTime(entry.repliedAt)}
-          </p>
-          <p className="break-words whitespace-pre-wrap">{entry.reply}</p>
-        </div>
-      )}
-
-      {replying && (
-        <form onSubmit={onSubmit} className="flex flex-col gap-2">
-          <Textarea
-            aria-label="Balasan"
-            autoFocus
-            maxLength={GUESTBOOK_MAX_MESSAGE}
-            value={reply}
-            onChange={(e) => setReply(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            Kosongkan lalu simpan untuk menghapus balasan.
-          </p>
-          {saveReply.error && <Alert tone="error">{saveReply.error.message}</Alert>}
-          <div className="flex gap-2">
-            <Button size="sm" type="submit" disabled={saveReply.isPending}>
-              Simpan balasan
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setReplying(false);
-                setReply(entry.reply ?? "");
-              }}
-            >
-              Batal
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {toggleHidden.error && <Alert tone="error">{toggleHidden.error.message}</Alert>}
-      {!replying && !entry.reply && !entry.parentId && (
-        <div>
-          <Button size="sm" variant="outline" onClick={() => setReplying(true)}>
-            <Reply aria-hidden />
-            Balas
-          </Button>
-        </div>
-      )}
-    </Card>
+    </li>
   );
 }
 

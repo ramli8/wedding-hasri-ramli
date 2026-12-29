@@ -38,7 +38,8 @@ export type Outcome =
     }
   /** Tamu rombongan yang belum tercatat: penjaga harus mengisi jumlah orang dulu. */
   | { status: "need_pax"; view: GuestView; method: CheckinMethod }
-  | { status: "invalid"; code: string };
+  /** `foreign`: isinya bukan kode undangan sama sekali; `unknown`: tidak ada di data HP ini. */
+  | { status: "invalid"; code: string; reason: "unknown" | "foreign" };
 
 function toResolver(e: StoredEvent | OutboxEvent): ResolverEvent {
   return {
@@ -163,9 +164,12 @@ export async function checkIn(
 
 export async function handleScan(raw: string, method: CheckinMethod = "qr"): Promise<Outcome> {
   const code = extractCode(raw);
-  if (!code) return { status: "invalid", code: raw.trim().slice(0, 40) };
+  if (!code) {
+    const reason = method === "qr" ? "foreign" : "unknown";
+    return { status: "invalid", code: raw.trim().slice(0, 40), reason };
+  }
   const guest = await db.guests.where("code").equals(code).first();
-  if (!guest) return { status: "invalid", code };
+  if (!guest) return { status: "invalid", code, reason: "unknown" };
   return checkIn(guest, method);
 }
 
@@ -268,10 +272,11 @@ export async function addWalkin(input: WalkinInput): Promise<Outcome> {
   return checkIn(walkinToGuest(walkin), "walkin", input.pax);
 }
 
-/** Apakah tamu sudah tercatat masuk (menurut data yang diketahui perangkat ini). */
-export async function isCheckedIn(guestId: string): Promise<boolean> {
+/** Waktu tamu tercatat masuk menurut data yang diketahui perangkat ini; null = belum masuk. */
+export async function checkedInAt(guestId: string): Promise<string | null> {
   const event = await getMeta("event");
-  return event ? (await currentState(guestId, event.id)) !== null : false;
+  if (!event) return null;
+  return (await currentState(guestId, event.id))?.primary.scannedAt ?? null;
 }
 
 export type RecentCheckin = GuestView & {

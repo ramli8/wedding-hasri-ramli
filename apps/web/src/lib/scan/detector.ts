@@ -55,7 +55,9 @@ async function createWasmDetector(): Promise<(source: Source) => Promise<string[
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
 
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
-    const results = await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 1 });
+    // Beberapa sekaligus: dua HP tamu bisa terlihat bersamaan, dan yang sudah dibaca tidak boleh
+    // menutupi yang belum (lihat RecentCodes).
+    const results = await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 4 });
     return results.filter((r) => r.isValid).map((r) => r.text);
   };
 }

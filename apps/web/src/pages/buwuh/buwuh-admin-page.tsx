@@ -7,19 +7,7 @@ import {
   DEFAULT_BUWUH_CATALOG,
   formatBuwuhItems,
 } from "@wedding/shared";
-import {
-  Download,
-  Ellipsis,
-  ListPlus,
-  MapPin,
-  Package,
-  Plus,
-  SquarePen,
-  Trash2,
-  Users,
-  Wallet,
-  X,
-} from "lucide-react";
+import { Download, ListPlus, MapPin, Plus, SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import {
   BuwuhFields,
@@ -28,6 +16,7 @@ import {
   buwuhPayload,
 } from "@/components/buwuh/buwuh-fields";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
+import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
@@ -36,16 +25,10 @@ import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FormFooter } from "@/components/kit/invitation-kit";
 import { ReorderButtons } from "@/components/kit/reorder-buttons";
+import { MoreMenu } from "@/components/more-menu";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { adminApi, downloads } from "../../lib/admin-api.js";
 import { formatRupiah } from "../../lib/format.js";
 import {
@@ -80,6 +63,12 @@ export function BuwuhAdminPage() {
   const list = useQuery(buwuhQuery);
   const items = list.data?.items ?? [];
   const summary = list.data?.summary;
+  const isMobile = useIsMobile();
+  const goods = summary?.goods
+    .map((good) =>
+      [good.name.toLowerCase(), formatQty(good.quantity), good.unit].filter(Boolean).join(" "),
+    )
+    .join(", ");
 
   const columns: ColumnDef<BuwuhEntry, unknown>[] = [
     {
@@ -94,47 +83,64 @@ export function BuwuhAdminPage() {
           text?.toLowerCase().includes(needle),
         );
       },
-      cell: ({ row }) => (
-        <div className="max-w-64">
-          <p className="truncate font-medium">{row.original.name}</p>
-          {row.original.address && (
-            <p className="truncate text-xs text-muted-foreground">{row.original.address}</p>
-          )}
-        </div>
-      ),
+      cell: ({ row, table }) => {
+        const entry = row.original;
+        if (isMobile)
+          return (
+            <CompactRow
+              row={row}
+              table={table}
+              title={entry.name}
+              lead={entry.address ?? "Alamat belum diisi"}
+              details={[]}
+              end={
+                <span className="block max-w-40 font-semibold tabular-nums">
+                  {entry.amount > 0 ? formatRupiah(entry.amount) : formatBuwuhItems(entry.items)}
+                </span>
+              }
+              onOpen={() => setEditing(entry)}
+            />
+          );
+        return (
+          <TitleCell title={entry.name} note={entry.address} onOpen={() => setEditing(entry)} />
+        );
+      },
     },
     {
       id: "uang",
+      meta: { card: "hidden", className: "pe-10 text-end" },
       accessorFn: (entry) => entry.amount,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Uang" />,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Uang" className="justify-end" />
+      ),
       cell: ({ row }) =>
         row.original.amount > 0 ? (
-          <span className="font-medium tabular-nums">{formatRupiah(row.original.amount)}</span>
-        ) : (
-          <span className="text-muted-foreground">–</span>
-        ),
+          <span className="font-semibold tabular-nums">{formatRupiah(row.original.amount)}</span>
+        ) : null,
     },
     {
       id: "barang",
+      meta: { card: "hidden" },
       accessorFn: (entry) => formatBuwuhItems(entry.items),
       header: ({ column }) => <DataTableColumnHeader column={column} title="Barang" />,
       cell: ({ row }) => (
         <div className="max-w-72">
-          <p className="text-sm">{formatBuwuhItems(row.original.items) || "–"}</p>
+          <p className="truncate font-semibold">{formatBuwuhItems(row.original.items)}</p>
           {row.original.note && (
-            <p className="truncate text-xs text-muted-foreground">{row.original.note}</p>
+            <p className="truncate text-sm text-muted-foreground">{row.original.note}</p>
           )}
         </div>
       ),
     },
     {
       id: "meja",
+      meta: { card: "hidden" },
       accessorFn: (entry) => entry.deviceName ?? "Admin",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Dicatat" />,
       cell: ({ row }) => (
-        <div className="text-sm">
+        <div>
           <p>{timeFmt.format(new Date(row.original.recordedAt))}</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {row.original.deviceName ?? "Admin"}
             {row.original.deviceName && row.original.editedAt && " · diubah admin"}
           </p>
@@ -143,6 +149,7 @@ export function BuwuhAdminPage() {
     },
     {
       id: "aksi",
+      meta: { card: "hidden" },
       cell: ({ row }) => (
         <div className="flex justify-end">
           <DataTableRowActions
@@ -172,88 +179,33 @@ export function BuwuhAdminPage() {
     <>
       <PageHeader
         title="Buwuh"
+        summary={
+          summary &&
+          summary.count > 0 && (
+            <>
+              <b className="font-semibold text-foreground">{formatRupiah(summary.amountTotal)}</b>
+              {goods && ` · ${goods}`}
+            </>
+          )
+        }
         actions={
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="Lainnya">
-                <Ellipsis aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onSelect={() => setCatalogOpen(true)}>
-                <ListPlus />
-                Atur daftar barang
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setAddressesOpen(true)}>
-                <MapPin />
-                Atur daftar alamat
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href={downloads.buwuhXlsx}>
-                  <Download />
-                  Ekspor Excel
-                </a>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <MoreMenu
+            items={[
+              {
+                label: "Atur daftar barang",
+                icon: <ListPlus />,
+                onSelect: () => setCatalogOpen(true),
+              },
+              {
+                label: "Atur daftar alamat",
+                icon: <MapPin />,
+                onSelect: () => setAddressesOpen(true),
+              },
+              { label: "Ekspor Excel", icon: <Download />, href: downloads.buwuhXlsx },
+            ]}
+          />
         }
       />
-
-      {summary && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="gap-0">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total uang</CardTitle>
-              <Wallet className="h-4 w-4 text-muted-foreground" aria-hidden />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold break-words">
-                {formatRupiah(summary.amountTotal)}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {items.filter((entry) => entry.amount > 0).length} amplop
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="gap-0">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pemberi</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" aria-hidden />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{summary.count}</div>
-              <p className="text-xs text-muted-foreground">
-                {items.filter((entry) => entry.items.length > 0).length} membawa barang
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="gap-0">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Barang</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" aria-hidden />
-            </CardHeader>
-            <CardContent>
-              {summary.goods.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Belum ada barang.</p>
-              ) : (
-                <ul className="flex flex-wrap gap-1.5" aria-label="Rekap barang">
-                  {summary.goods.map((good) => (
-                    <li key={`${good.name}|${good.unit}`}>
-                      <Badge variant="secondary" className="font-normal">
-                        {good.name}{" "}
-                        <b className="tabular-nums">
-                          {formatQty(good.quantity)}
-                          {good.unit && ` ${good.unit}`}
-                        </b>
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
 
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
 
@@ -263,6 +215,13 @@ export function BuwuhAdminPage() {
         getRowId={(entry) => entry.id}
         searchPlaceholder="Cari nama, alamat, atau barang"
         searchKey="pemberi"
+        tabs={{
+          label: "Buwuh",
+          items: [
+            { value: "uang", label: "Uang", match: (entry) => entry.amount > 0 },
+            { value: "barang", label: "Barang", match: (entry) => entry.items.length > 0 },
+          ],
+        }}
         emptyText={
           list.isPending
             ? "Memuat…"
@@ -276,7 +235,16 @@ export function BuwuhAdminPage() {
         title="Ubah catatan buwuh"
         wide
       >
-        {editing && <EntryForm entry={editing} onDone={() => setEditing(null)} />}
+        {editing && (
+          <EntryForm
+            entry={editing}
+            onDone={() => setEditing(null)}
+            onDelete={() => {
+              setDeleting(editing);
+              setEditing(null);
+            }}
+          />
+        )}
       </Dialog>
       <Dialog open={addressesOpen} onClose={() => setAddressesOpen(false)} title="Daftar alamat">
         {addressesOpen && <AddressesForm onDone={() => setAddressesOpen(false)} />}
@@ -289,7 +257,15 @@ export function BuwuhAdminPage() {
   );
 }
 
-function EntryForm({ entry, onDone }: { entry: BuwuhEntry; onDone: () => void }) {
+function EntryForm({
+  entry,
+  onDone,
+  onDelete,
+}: {
+  entry: BuwuhEntry;
+  onDone: () => void;
+  onDelete: () => void;
+}) {
   const refresh = useRefresh();
   const catalog = useQuery(buwuhCatalogQuery);
   const list = useQuery(buwuhQuery);
@@ -365,7 +341,7 @@ function EntryForm({ entry, onDone }: { entry: BuwuhEntry; onDone: () => void })
         )}
       </Field>
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter onCancel={onDone} pending={save.isPending} />
+      <FormFooter onCancel={onDone} pending={save.isPending} onDelete={onDelete} />
     </form>
   );
 }

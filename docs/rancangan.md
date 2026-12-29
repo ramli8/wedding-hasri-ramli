@@ -608,7 +608,7 @@ Tamu desa (umumnya orang tua) menyumbang uang dan/atau barang (buwuh, nyumbang, 
 
 - **Perangkat jenis ketiga `buwuh`** (selain `scanner` dan `booth`): dipasangkan dengan kode sekali pakai di `/buwuh/pasang`, hanya boleh memakai `/api/v1/buwuh/*` (`GET /config` = daftar barang, `POST /push`). Tidak pernah menerima data tamu.
 - **Satu pemberi = uang ATAU barang**, tidak pernah keduanya (kebiasaan di desa mempelai). Dijaga di skema shared, server (check `buwuh_entries_satu_jenis`, migrasi 0041) dan UI.
-- **Halaman isi sendiri `/buwuh`** (seperti `/scan` dan `/booth`, khusus mengisi), bergaya kasir dan memakai warna admin (token shadcn, ikut terang/gelap). Saat pertama dibuka HP memilih **Uang** atau **Barang** (penjaga uang dan penjaga barang dibedakan); pilihan disimpan di HP dan bisa diganti dari menu. Uang: delapan tombol pecahan besar dua kolom (100rb, 50rb, 20rb, 10rb, 5rb, 2rb, 1rb, 500) berwarna dominan uang TE 2022 (1rb hijau kebiruan agar beda dari 20rb, 500 perak) dan satu tombol Kosongkan; tanpa papan angka karena isi amplop selalu kelipatan pecahan. Barang: baris dengan tombol − jumlah + besar (− sampai 0 = hapus), ketuk angka untuk pecahan atau ganti satuan, "Barang lain" untuk di luar daftar. Lalu Lanjut → lembar nama + alamat (tombol alamat tersering di HP itu) → Simpan. Riwayat bergaya buku buwuh (nomor urut, cari, ketuk untuk ubah/hapus) dengan total uang di HP itu. Ide "ganti petugas/mulai hitungan baru" ditolak pemilik.
+- **Halaman isi sendiri `/buwuh`** (seperti `/scan` dan `/booth`, khusus mengisi), bergaya kasir dan memakai warna yang sama dengan admin (token shadcn, ikut terang/gelap; tampilannya diperbarui, lihat "Alat hari-H dan admin senada undangan"). Saat pertama dibuka HP memilih **Uang** atau **Barang** (penjaga uang dan penjaga barang dibedakan); pilihan disimpan di HP dan bisa diganti dari menu. Uang: delapan tombol pecahan besar dua kolom (100rb, 50rb, 20rb, 10rb, 5rb, 2rb, 1rb, 500) berupa kartu putih dengan gambar lembar kecil berwarna uang TE 2022 (500 berbentuk koin) dan hitungan lembar yang sudah diketuk; tombol bergradasi warna uang ditolak pemilik (29 Des 2026) dan satu tombol Kosongkan; tanpa papan angka karena isi amplop selalu kelipatan pecahan. Barang: baris dengan tombol − jumlah + besar (− sampai 0 = hapus), ketuk angka untuk pecahan atau ganti satuan, "Barang lain" untuk di luar daftar. Lalu Lanjut → lembar nama + alamat (tombol alamat tersering di HP itu) → Simpan. Riwayat bergaya buku buwuh (nomor urut, cari, ketuk untuk ubah/hapus) dengan total uang di HP itu. Ide "ganti petugas/mulai hitungan baru" ditolak pemilik.
 - **Lembar nama:** nama diketik langsung (tanpa tombol sapaan; pemilik menolaknya). Alamat dipilih dari tombol **daftar alamat yang diatur admin** (`buwuh_config.addresses`, migrasi 0042, menu Buwuh → Atur daftar alamat; ikut `GET /buwuh/config`), alamat lain lewat "Lainnya"; selama daftar kosong dipakai alamat tersering di HP itu. Lembar naik di atas keyboard (visualViewport) dan Simpan menempel di dasarnya.
 - **Ubah di HP dibatasi 10 menit** setelah mencatat (`BUWUH_EDIT_WINDOW_MS`, tombol Ubah dengan sisa menit di Riwayat); sesudahnya lewat admin. Catatan yang ditolak server selalu boleh diperbaiki. Batas ini hanya di HP, tidak dicek server (kiriman offline bisa terlambat).
 - **Barang bawaan:** Gula (kg), Beras (kg), Mi kuning kecil, Mi kuning besar, Bihun (bungkus); admin bisa mengubahnya.
@@ -918,23 +918,135 @@ Palet krem dan espresso diganti cokelat gelap, putih, dan hijau, mengikuti foto 
 
 Undangan digambar ulang di FigCraft bagian demi bagian, disetujui pemilik di sana, baru dipindah ke kode. Susunan bagian, garis waktu cerita, dan galeri bento tetap. Entri ini menggantikan warna, sudut kartu, dan kalender di dua entri 25 Des 2026.
 
-- **Dua nada:** bagian bergantian putih hangat (`u-terang`, `#f8f5f1`) dan cokelat (`u-gelap`, `#36261c`) supaya halaman tidak cokelat terus. Gilirannya dihitung dari bagian yang benar-benar tampil, jadi tetap berselang-seling untuk pengunjung umum dan saat admin menyembunyikan bagian. Karena itu `bagian()` di `invitation-page.tsx` mengembalikan null untuk bagian kosong, termasuk tanda kasih (`isiKado`).
-- **Token:** `u-terang` dan `u-kartu` memakai nilai token yang sama (di atas latar terang). Hijau tombol `#4f6b3d` di atas putih dan `#a5bd8c` di atas cokelat.
-- **Ornamen** hanya di bagian cokelat; lihat "Ornamen pernikahan" di bawah.
-- **Dihapus atas permintaan pemilik:** ayat, perkenalan (pekerjaan) mempelai, dan siaran langsung. Pembuka kini salam dan satu kalimat, "Berawal dari pinjam catatan, berlanjut selamanya.", yang bisa diganti di admin **Teks** (satu frasa per baris, baris terakhir ditulis tangan). Kolom `couple_profiles.bio`, `invitation_cover.greeting`, `live_url`, dan `live_note` dibiarkan di database dan tidak dipakai lagi.
+- **Dua nada:** bagian bergantian putih hangat (`#f8f5f1`) dan cokelat (`#36261c`) supaya halaman tidak cokelat terus. Sejak 29 Des 2026 seluruh latar cokelat, lihat "Latar cokelat menyatu". Supaya bagian kosong tidak meninggalkan sambungan, `bagian()` di `invitation-page.tsx` mengembalikan null untuk bagian kosong, termasuk tanda kasih (`isiKado`).
+- **Token:** `u-kartu` memakai nilai token untuk di atas latar terang. Hijau tombol `#4f6b3d` di atas putih dan `#a5bd8c` di atas cokelat.
+- **Ornamen** kini hanya di Cerita dan e-tiket; lihat "Ornamen pernikahan" di bawah.
+- **Dihapus atas permintaan pemilik:** ayat, perkenalan (pekerjaan) mempelai, judul bagian mempelai ("Kami yang berbahagia"; fotonya langsung menyusul kalimat pembuka), dan siaran langsung. Pembuka kini salam dan satu kalimat, "Berawal dari pinjam catatan, berlanjut selamanya.", yang bisa diganti di admin **Teks** (satu frasa per baris, baris terakhir ditulis tangan). Kolom `couple_profiles.bio`, `invitation_cover.greeting`, `live_url`, dan `live_note` dibiarkan di database dan tidak dipakai lagi.
 - **Komponen:** sampul punya tombol "Buka undangan" (geser dan gulir tetap jalan); acara satu kartu per tanggal dengan tombol "Simpan tanggal", menggantikan kalender yang tanggalnya diketuk; kehadiran tiga pilihan berikon; tiket seperti karcis sobek; ucapan satu kotak dengan tab Tulis dan Rekam suara; galeri layar penuh punya deretan foto kecil.
 - **Logo bank** (BNI, BRI, Mandiri, GoPay) dari [idn-finlogos](https://github.com/hafidznoor/idn-finlogos), lisensi CC BY-NC 4.0; sumbernya dicatat di `assets/bank/SUMBER.md`. Logo dipilih dari nama bank yang diketik admin (`bank.ts`); bank lain tampil sebagai nama.
 - **Jarak:** HP tepi 16, judul 64 dari atas, judul ke isi 32, bawah 80, isi kartu 20. Laptop 140, 56, 140, dan 24. Antarkartu 12.
 - **Bingkai photobooth** tidak ikut berubah: warnanya disalin ke `lib/booth/warna.ts` selama photobooth ditahan.
 
-### Ornamen pernikahan (28 Des 2026)
+### Ornamen pernikahan (28 Des 2026, disusun ulang 29 Des 2026)
 
-Bunga garis, cahaya jendela, lipatan kain, lalu motif batik masing-masing hanya bertahan beberapa jam. Pemilik ingin ornamen yang bercerita tentang pernikahan Jawa, boleh samar dan tidak harus utuh.
+Bunga garis, cahaya jendela, lipatan kain, lalu motif batik masing-masing hanya bertahan beberapa jam. Versi 28 Des (janur kuning sebagai bawaan, ornamen menempel di pojok, hanya di bagian cokelat) diganti sehari kemudian: pemilik ingin tiap ornamen muncul sekali saja, menyatu dengan isi bagiannya, dan punya filosofi yang cocok.
 
-- **Satu ornamen per bagian cokelat, dipilih menurut artinya** (`ORNAMEN` di `invitation-page.tsx`): wayang Kamajaya dan Dewi Ratih, pasangan lambang cinta, di cerita; padi dan uang logam dari prosesi kacar-kucur, lambang nafkah, di tanda kasih; kembar mayang, yang tiap hiasannya berisi doa, di ucapan. Bagian lain memakai janur kuning, penanda tempat pernikahan: waktu dan tempat, bagian yang kebetulan cokelat, serta panel sampul dan penutup pada layar lebar.
-- **Bukan Rama dan Shinta**, karena kisahnya memuat penculikan dan kesetiaan yang diragukan. Parang, gunungan, melati, dan ukiran gebyok tetap tidak dipakai.
-- **Garis emas yang samar** (kepekatan 0,28 sampai 0,42) di belakang judul dan kartu. Di HP judul diturunkan supaya ornamennya punya tempat. Bagian bawah Ucapan polos, supaya sambungannya ke foto penutup bersih.
-- **Kode:** `undangan/ornamen.css` dan WebP satu warna di `assets/ornamen/` (asalnya di `SUMBER.md`). Gambar kiri dan kanan terpisah dan menempel di tepi layar, jadi pas di lebar berapa pun. Totalnya sekitar 240 KB di HP.
+| Bagian | Ornamen | Alasan |
+|---|---|---|
+| Sampul | Foto saja | Batik kawung dihapus: di HP menimpa jas dan tangan, di laptop menjadi pita yang memotong foto dari nama |
+| Pembuka | Foto saja | Fotonya sudah penuh |
+| Mempelai | Kata "dan" bertulisan tangan | Menyambung kedua nama menjadi "Hasri dan Ramli", seukuran namanya. Sulur sirih dihapus: di laptop kedua sulurnya terpisah dan terpotong tepi foto. Tanda "&" Corinthia juga diganti: bentuknya mirip huruf E |
+| Cerita | Wayang Kamajaya dan Dewi Ratih | Pasangan lambang cinta |
+| Potret | Foto saja | Pita batik sekar jagad memotong Cerita dari Potret; kamera studio berkain batik juga dicoba dan ditolak |
+| Waktu & tempat | Tanpa ornamen | Janur kuning dihapus: tertancap di sudut kartu, berebut perhatian dengan tanggal, dan mendorong kartunya turun sekitar 190px |
+| Kehadiran | Batik grompol di tepi tiket | "Berkumpul": rezeki dan kerabat yang datang |
+| Tanda kasih | Tanpa ornamen | Seikat padi dihapus. Bunga dari simpul ekor dua naga (naskah Keraton Yogyakarta, 1803) juga dicoba dan ditolak: terlalu besar dan menyaingi wayang |
+| Perlu diketahui | Tanpa ornamen | Batik truntum dihapus: pita selebar layar yang memotong halaman |
+| Ucapan | Foto di atas judul, hanya di HP | Foto keempat di galeri, melebur ke latar (`u-uc-foto`), memberi jeda di antara deretan kartu putih. Di layar lebar tidak tampil: foto 900px belum cukup tajam. Kembar mayang dihapus: terjepit di antara judul dan kotak ucapan |
+| Penutup | Foto saja | Gong dihapus |
+
+- **Bukan Rama dan Shinta**, karena kisahnya memuat penculikan dan kesetiaan yang diragukan. Parang, gunungan, melati, ukiran gebyok, kain batik gelap di belakang foto mempelai, dan tumpukan uang logam juga tidak dipakai.
+- **Aksara Jawa dicoba lalu dihapus.** Kata seperti tresna dan pangèstu dicoba di atas judul (hanya pratinjau), samar di seluruh latar (terlalu ramai), lalu samar di belakang empat judul (jelek, seperti noda). Latarnya kembali cokelat polos. Tokoh wayang lain (Dewi Sri, Semar, kereta Kresna) tidak dipakai karena wayang sudah ada di Cerita.
+- **Warna krem** (`#e8c49e`). Emas tua sudah dicoba; pemilik memilih krem.
+- **Kode:** `undangan/ornamen.css` dan komponen `Ornamen` di `kit.tsx`; gambar di `assets/ornamen/` (WebP) dan `assets/batik/` (SVG), asalnya di `SUMBER.md`. Gambarnya dipakai sebagai mask, jadi warnanya diatur di CSS. Tempat ornamen ada di komponen bagiannya, bukan menurut urutan, sehingga tetap benar saat Susunan diubah.
+- **Gambar tiket unduhan** juga memakai pita grompol; bila motifnya gagal dimuat, tiketnya tetap jadi.
+
+### Latar cokelat menyatu (29 Des 2026)
+
+Pemilik ingin perpindahan antarbagian halus dan menyambung, tanpa apa pun yang memotong. Garis potong selalu muncul selama latarnya berganti warna, jadi seluruh halaman sekarang memakai satu latar cokelat (`#36261c`). Bagian "Undangan dua nada" di atas tidak berlaku lagi untuk latarnya.
+
+- **Tidak ada bagian yang punya latar sendiri.** Latar hanya ada di `.und`. Selingannya kartu putih (`u-kartu`): tanggal, konfirmasi, tiket, Tanda kasih, tanya jawab, dan ucapan. Ornamennya krem.
+- **Sampul, Pembuka, dan Penutup:** fotonya melebur ke latar. Kalimat Pembuka: baris awal kecil, baris terakhir besar bertulisan tangan putih seperti nama di sampul (hijau tenggelam di cokelat, dan dua baris yang sama besar saling berebut perhatian). Penutup di HP dimulai dari gong dan "Terima kasih", lalu fotonya muncul perlahan sebagai gambar terakhir.
+- **Sampul** terangkat utuh sebagai lembar bersudut bulat selama 1 detik. Dari tombol gerakannya mulai pelan, dari geseran jari langsung melaju. Versi yang memudar sambil terangkat diganti: terasa melompat, dan tulisannya sempat menimpa tulisan halaman di bawahnya.
+- **Ditolak setelah dicoba di website,** semuanya untuk menyambung bagian putih dan cokelat: garis lurus, warna seluruh layar yang ikut gulir (berkedip), gradasi panjang (berkabut), dan lembar bersudut bulat (memotong), baik yang berganti empat kali maupun dua babak.
+- **Tidak dipilih di FigCraft:** putih menyatu dengan foto berbingkai, dan foto berlangit terang sebagai penyambung putih ke cokelat (prewedding mereka di studio indoor).
+
+### Alat hari-H dan admin senada undangan (29 Des 2026)
+
+Pemilik meminta `/scan`, `/buwuh`, admin, dan halaman masuk berwarna senada dengan undangan tamu, dengan syarat utama mudah dan cepat dipakai. Digambar dulu di FigCraft (`scan-buwuh.figcraft`), disetujui, lalu dipasang.
+
+- **Warna:** token di `styles.css` diganti dari navy ke cokelat, krem, dan putih undangan (terang dan gelap), jadi semua halaman yang memakai token ikut berubah tanpa disentuh. Huruf menjadi Albert Sans. Hijau, kuning, dan merah tetap khusus untuk hasil dan status, selalu sebagai latar lembut.
+- **Komponen bersama** di `components/device/`: `AppBar` (bilah cokelat, status kiriman, menu ⋮), `controls.tsx` (tombol dan isian besar, chip, penghitung orang), `BottomSheet`, `AuthShell`/`AuthCard` (halaman masuk), `PairForm` (halaman pasang scanner, buwuh, dan layar). `buwuh.css` dihapus.
+- **Scan tanpa menutup hasil:** tamu yang berhasil masuk tampil di panel hijau di bawah kamera (HP) atau di kolom kanan (layar lebar), sementara kamera tetap membaca. QR berikutnya langsung menggantikannya. Hanya "Sudah masuk", "Tidak valid", dan jumlah rombongan yang menahan pembacaan. Karena itu kamera kini mengingat beberapa kode yang baru terbaca (`lib/scan/recent-codes.ts`): QR yang belum disingkirkan tidak dibaca dua kali, dan pembacaan berikutnya menunggu proses sebelumnya selesai.
+- **Rombongan:** jumlah 1 sampai 12 dicatat dengan satu ketukan; lebih dari itu diketik.
+- **Tamu terakhir** tetap terlihat dengan tombol Ubah selama masa koreksi 2 menit.
+- **Tamu baru** tidak lagi menanyakan nomor HP; admin bisa melengkapinya nanti.
+- **Buwuh:** kabar "tersimpan" menempati kartu jumlah (atau tombol bawah di meja barang) lengkap dengan tombol Ubah, dan mengetuk nama barang sama dengan menambah satu.
+- Yang tidak berubah: mesin offline, skema Dexie, protokol sinkron, dan photobooth (hanya ikut berganti warna).
+
+### Pembersihan pola "buatan AI" dan meja buwuh baru (29 Des 2026)
+
+Pemilik menilai penanda Hadir/Tidak hadir di admin terlihat seperti buatan AI dan meminta scan, buwuh, dan admin diperiksa seluruhnya. Rancangan halaman "Usulan baru" di FigCraft disetujui dan dipasang bersamaan.
+
+- **Dihapus dari admin:** titik dan lencana warna status, kartu angka berikon (lima bentuk berbeda menjadi satu `Summary`), ikon di dalam lingkaran, avatar inisial di ucapan, garis tebal di kutipan balasan, label huruf kapital renggang, angka monospace, bintang kuning VIP. Status kini teks biasa; warna hanya untuk yang perlu ditindak.
+- **Undangan:** ikon di Waktu & tempat, Tanda kasih, dan pesan suara tanpa kotak di belakangnya.
+- **Layar sapa, dapur, dan undian** memakai cokelat undangan, bukan hitam. Logo bawaan (merah muda) menjadi krem dan cokelat.
+- **Scan:** jumlah orang dipilih dengan satu ketukan (1 sampai 4; 5+ membuka papan 1 sampai 12, dan kamera berhenti membaca selama papan terbuka) menggantikan tombol − dan +. Suara disiapkan pada sentuhan pertama karena iPhone menolak suara tanpa sentuhan. Layar HP tidak mati sendiri di `/scan` dan `/buwuh`.
+- **Meja uang:** tombol ⌫ membatalkan ketukan terakhir, Kosongkan pindah ke bawah, dan pecahan 10.000 ke atas lebih tinggi. Bila nama yang diketik sudah tercatat di HP itu, alamat, jumlah, dan jamnya muncul di samping label Nama.
+- **Meja barang:** kartu bergambar dan papan jumlah 1 sampai 10, menggantikan baris dengan tombol − dan +. Mengetuk kartu kosong mencatat 1; "Jumlah lain" untuk pecahan dan di atas 10.
+- **Tabel di HP:** `meta.card` sebelumnya tidak pernah dipatuhi (`data-card-fixed` kosong dianggap tidak ada); sudah diperbaiki, dan sel berisi "—" tidak lagi memakan satu baris.
+
+### Tata letak admin yang lebih ringkas (29 Des 2026)
+
+Pemilik meminta tata letak admin diperiksa dengan ukuran kemudahan memakai. Empat perubahan disetujui lewat sketsa; halaman lain dinilai sudah cukup.
+
+- **Tamu dan RSVP di HP:** satu tamu dua baris (69px, sebelumnya sekitar 170px): nama, lalu kelompok dan status terakhirnya. Ketuk barisnya untuk rincian; di Tamu rinciannya memuat tombol Ubah, QR, dan Hapus, di RSVP langsung mencatat jawaban. Kotak centang muncul setelah "Pilih tamu" di menu ⋯. Perkiraan porsi di RSVP pindah ke bawah daftar (HP saja).
+- **Tugas panitia, Hadiah, dan Masuk terbaru di HP** memakai baris yang sama. Tugas dicentang langsung di kiri barisnya; tenggat di kanan, merah bila terlambat. Hadiah yang belum dibalas punya tombol Kirim, yang sudah bertuliskan "Sudah dibalas"; "Tandai dibalas" ada di ⋯ barisnya. Masuk terbaru menampilkan jam dan jumlah orang; perangkatnya terlihat saat barisnya diketuk.
+- **Status perangkat dan jenis hadiah** ditulis sebagai teks biasa, bukan lencana.
+- **Pindah halaman:** bilah bawah di HP (Beranda, Tamu, RSVP, Check-in, Menu). Bilah serupa pernah ada (lihat "Tampilan HP seperti aplikasi") dan hilang saat admin pindah ke sidebar shadcn-admin. Di laptop menu dirapatkan sehingga Buwuh sampai Perangkat terlihat pada tinggi 650px ke atas.
+- **Tombol di judul halaman (HP):** satu tombol utama, sisanya di ⋯. Di Tugas panitia daftar tugas dan anggota menjadi dua tab supaya tugas langsung terlihat. Filter menjadi satu baris yang digeser.
+- **Susunan undangan:** urutan bagian di paling atas; di laptop di kolom kiri, foto di kolom kanan.
+
+### Hasil scan dari riset (29 Des 2026)
+
+Rancangan pertama (putih bila lolos, layar penuh berwarna bila bermasalah) dibuat tanpa riset. Pemilik meminta riset dulu dengan ukuran mudah, cepat, dan informatif. Hasilnya digambar di FigCraft (halaman "Hasil scan (riset)"), disetujui, lalu dipasang. Menggantikan butir "Scan tanpa menutup hasil" di atas untuk peringatan.
+
+- **Satu bentuk untuk semua hasil:** pita status berwarna, isi putih, tombol langkah berikutnya. Warna mengikuti kebiasaan pretixSCAN: hijau masuk, kuning sudah masuk, merah tidak dikenal.
+- **Warna:** hijau kebiruan `#2B7A6A`, kuning `#E5A823`, merah jingga `#AD3111`. Hijau dan merah sebelumnya hampir sama dalam simulasi buta warna merah-hijau (jarak 15, sekarang 36). Ikon dan kata selalu menyertai warnanya.
+- **Kilat sesaat di area kamera** tiap ada hasil baru: dua tamu berurutan sama-sama hijau, dan iPhone tidak mendukung getar dari halaman web.
+- **Peringatan tidak lagi menahan kamera** dan tidak menutup sendiri: bertahan sampai ditutup atau diganti QR berikutnya (paling cepat 2 detik kemudian). Hanya jumlah rombongan yang menahan pembacaan.
+- **Mencatat, bukan menolak:** buku tamu pernikahan adalah alat pencatat, jadi tidak ada kata penolakan. "Tidak valid" dipecah menjadi "Tidak ditemukan" (kode tidak ada di data HP ini, dengan jam data terakhir diperbarui) dan "Bukan QR undangan"; keduanya memberi "Cari nama" dan "Tamu baru".
+- **Sudah masuk** menonjolkan lamanya ("35 menit lalu"), lalu jam, perangkat, dan jumlah orang. "Catat tamu lain" mencatat orang berbeda yang membawa QR sama sebagai tamu baru; ini usulan sendiri, tidak ada sumbernya.
+- **Belum diuji:** keterbacaan di bawah matahari dan kecepatan penjaga sungguhan. Rencananya 2 sampai 3 calon penerima tamu memindai sekitar 20 QR campuran.
+- Sumber: pretixSCAN, Kitaberdua (panduan buku tamu QR), MDN (penggunaan warna), Can I use (`navigator.vibrate`), studi keterbacaan sekilas MIT (PMC5213401).
+
+### Empat cacat admin (29 Des 2026)
+
+Ditemukan dengan menjalankan sekitar 40 aksi di data contoh, bukan dengan melihat halamannya. Kelima usulan redesain dari audit yang sama ada di "Admin baru" di bawah.
+
+- **Isian halaman tidak hilang diam-diam:** Mempelai, Teks, Susunan, Situs, Pesan WhatsApp, dan balasan ucapan menanyakan "Buang perubahan?" saat ditinggalkan. Sebelumnya hanya dialog yang menjaga isiannya.
+- **Pesan tanpa tautan tidak bisa dikirim:** selama alamat situs kosong, tombol WhatsApp, Instagram, dan Salin mati di Kirim, Kirim beruntun, dan Pengingat RSVP. Sebelumnya pesan berisi "(isi alamat situs di Pengaturan)" tetap terkirim dan ditandai sudah terkirim. Pesan yang memang tidak memakai `{link}` tetap bisa dikirim.
+- **Baris baru langsung kelihatan:** tamu, perangkat, seserahan, dan tugas yang baru ditambahkan naik ke paling atas. Daftar tamu menerima `fresh` (id dipisah koma, paling banyak 50) karena urutannya dibuat server.
+- **Tagihan vendor di Beranda membuka vendornya:** `/admin/vendor?tagihan=terlambat|segera` menampilkan hanya vendor yang ditagih, tanpa ringkasan angka.
+
+### Admin baru (29 Des 2026)
+
+Kelima usulan redesain dari audit digambar di FigCraft (halaman "Admin baru"), disetujui, lalu dipasang. Ukurannya: mudah, informatif, sederhana, tidak membingungkan, tanpa pola buatan AI. Menggantikan "Tata letak admin yang lebih ringkas" untuk bilah bawah, halaman RSVP, dan filter; dan "Sidebar dan Beranda dirombak" untuk isi sidebar.
+
+- **RSVP digabung ke Tamu.** Satu daftar dengan tab Semua, Belum dikirim, Belum jawab, Hadir, Ragu, Tidak hadir beserta jumlahnya. Kehadiran diubah langsung di tabel (laptop) atau di rincian tamu (HP). `/admin/rsvp` mengarah ke Tamu. Tamu biasa selalu dihitung satu orang; jumlah orang hanya diminta untuk rombongan.
+- **Isi undangan menjadi satu halaman** dengan pratinjau HP yang ikut berubah selama mengetik (sebelumnya delapan halaman tanpa pratinjau). Satu tombol Simpan untuk semua bagian. Rincian pola di `docs/design.md`.
+- **Menu:** Beranda, Tamu, Vendor, Tugas, dan Menu di bilah bawah HP; sidebar laptop memakai urutan yang sama. Menu tidak berubah sendiri menurut tahap acara.
+- **Daftar lebih dulu:** kartu angka ringkasan diganti satu kalimat di bawah judul. Vendor menjadi satu daftar per kategori menurut kemendesakannya, menggantikan papan kartu.
+- **Alat bawaan template dibuang** (gaya sidebar, arah teks, kolom tampilan). Kotak Cari sekarang menemukan tamu, vendor, dan isian, bukan hanya menu.
+- **Saringan:** tombol putus-putus bertanda ⊕ diganti tab dan kotak pilih biasa, karena tanda tambah dikira menambah data.
+- **Seret dan jatuhkan** berkas berlaku di semua tempat unggah (foto, galeri, musik, bukti bayar, impor tamu). Rekening di admin memakai logo bank yang sama dengan di undangan.
+- **Dipindah ke ⋯:** Porsi siap, Kabar VIP, dan Ekspor di Check-in; Jam datang hari-H di Vendor. Jumlah suvenir dan perbandingan RSVP tidak lagi ada di judul Check-in. Di HP Hapus dan Batalkan ada di dalam baris yang dibuka.
+- **Foto cerita di undangan** mengecil menjadi penanda 70×80 px (kanan tahun dan judul di HP, di bawah tahun di laptop); diketuk untuk membesar.
+
+### Satu gaya untuk semua halaman admin (29 Des 2026)
+
+Banyak dari "Admin baru" tidak disukai pemilik. Pemeriksaannya menemukan tiga gaya yang bercampur: baris polos di atas krem, kartu putih, dan gaya sendiri di Moodboard dan Pengaturan. Setelah riset, satu gaya digambar untuk semua halaman di FigCraft (halaman "Satu gaya"), disetujui, lalu dipasang. Susunan halaman dan menu dari "Admin baru" tetap; yang diganti bentuknya. Pola lengkapnya di `docs/design.md`.
+
+- **Lembar putih di atas krem**, sama seperti kartu putih di undangan, menggantikan baris polos tanpa kartu. Judul halaman dan dialog memakai Marcellus, huruf judul undangan. Hijau hanya untuk yang sudah dibayar atau selesai, merah hanya untuk yang terlambat.
+- **Vendor** menulis harga, yang sudah dibayar, dan sisanya dengan rupiah penuh di tiap baris, laptop dan HP (permintaan Hasri). Yang sudah dipesan dan yang belum dipisah menjadi dua lembar; tab dan kotak carinya dihapus karena isinya belasan baris dan pencarian ada di ⌘K. Tautan dari Beranda tidak lagi menyaring: yang terlambat sudah di baris teratas.
+- **Beranda** memakai foto pembuka undangan. Pencarian di HP pindah ke halaman Menu.
+- **Kelompok, Acara, dan Rundown** menjadi tabel seperti Tamu. "Kirim pesan" di Acara membuka Kirim beruntun untuk acara itu; mengubah isi pesannya ada di ⋯.
+- **Ucapan** bisa dicari menurut nama atau isi (`q` di `GET /admin/guestbook`).
+- **Moodboard** tanpa sampul besar di admin; sampul tetap tampil di halaman vendor.
+
+### Sidebar laptop baru (29 Des 2026)
+
+Pemilik kurang suka gaya menu samping yang lama: 18 halaman tampil sekaligus dengan baris rapat, dan hanya empat yang berikon sehingga tulisannya mulai dari dua garis. Warnanya tidak dipersoalkan, jadi cokelatnya tetap (versi krem sempat digambar lalu dibuang). Dipilih dari tiga gambar di FigCraft (halaman "Sidebar"): baris lega 40px, semua baris berikon, halaman yang dibuka menjadi kotak krem, dan nama pasangan memakai tulisan tangan undangan. Melipat halaman ke tiga kelompok sempat dipasang lalu dibatalkan: pemilik ingin semua menu terlihat. Sebagai gantinya tinggi baris mengikuti tinggi layar, sehingga semuanya muat tanpa menggulir mulai tinggi jendela sekitar 640px. Kelompok "Undangan" menjadi "Tamu dan undangan" dengan urutan mengisinya (Acara, Kelompok, Isi undangan, Ucapan), karena Kelompok mengatur tamu; Panduan pindah ke dasar menu di atas Pengaturan karena halaman bantuan. Di mode gelap sidebar memakai cokelat yang lebih muda (`#4a3528`), karena cokelat tua menyatu dengan latar (kontras 1,09 banding 1).
 
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 

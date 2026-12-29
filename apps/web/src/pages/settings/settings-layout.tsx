@@ -1,105 +1,63 @@
-import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { DatabaseBackup, Globe, MessageSquareText, UserRound } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { SHEET } from "@/components/kit/panel";
+import { TabBar } from "@/components/kit/tab-bar";
+import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 
-const items = [
-  { href: "/admin/pengaturan", title: "Situs", icon: <Globe size={18} /> },
-  {
-    href: "/admin/pengaturan/pesan",
-    title: "Pesan WhatsApp",
-    icon: <MessageSquareText size={18} />,
-  },
-  { href: "/admin/pengaturan/akun", title: "Akun", icon: <UserRound size={18} /> },
-  { href: "/admin/pengaturan/cadangan", title: "Cadangan", icon: <DatabaseBackup size={18} /> },
+const PAGES = [
+  { value: "/admin/pengaturan", label: "Situs" },
+  { value: "/admin/pengaturan/pesan", label: "Pesan WhatsApp" },
+  { value: "/admin/pengaturan/akun", label: "Akun" },
+  { value: "/admin/pengaturan/cadangan", label: "Cadangan" },
 ] as const;
 
-/** SidebarNav shadcn-admin: Select di HP, daftar tombol ghost di layar lebar. */
-function SidebarNav() {
-  const { pathname } = useLocation();
+/**
+ * Kerangka tiap halaman Pengaturan: daftar bagian di kiri (tab di HP) dan lembar isinya di kanan.
+ * `action` (Simpan) ikut terlihat selama isinya digulir.
+ */
+export function SettingsPage({ action, children }: { action?: ReactNode; children: ReactNode }) {
+  const pathname = useLocation().pathname.replace(/\/$/, "");
   const navigate = useNavigate();
+  const current = PAGES.find((page) => page.value === pathname)?.value ?? PAGES[0].value;
   return (
     <>
-      <div className="p-1 md:hidden">
-        <Select value={pathname} onValueChange={(value) => navigate({ to: value as "/admin" })}>
-          <SelectTrigger className="h-12 sm:w-48">
-            <SelectValue placeholder="Bagian" />
-          </SelectTrigger>
-          <SelectContent>
-            {items.map((item) => (
-              <SelectItem key={item.href} value={item.href}>
-                <div className="flex gap-x-4 px-2 py-1">
-                  <span className="scale-125">{item.icon}</span>
-                  <span className="text-md">{item.title}</span>
-                </div>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <nav
-        aria-label="Bagian pengaturan"
-        className="hidden w-full min-w-40 bg-background px-1 py-2 md:flex md:space-x-2 lg:flex-col lg:space-y-1 lg:space-x-0"
+      <div
+        className={cn(
+          action && "sticky top-0 z-20 -mx-4 -my-1 bg-ground px-4 py-1 md:-mx-6 md:px-6",
+        )}
       >
-        {items.map((item) => (
-          <Link
-            key={item.href}
-            to={item.href}
-            className={cn(
-              buttonVariants({ variant: "ghost" }),
-              pathname === item.href
-                ? "bg-muted hover:bg-accent"
-                : "hover:bg-accent hover:underline",
-              "justify-start",
-            )}
-          >
-            <span className="me-2">{item.icon}</span>
-            {item.title}
-          </Link>
-        ))}
-      </nav>
-    </>
-  );
-}
-
-/** Halaman Settings shadcn-admin: judul, garis, sub-menu di kiri, isi di kanan. */
-export function SettingsLayout() {
-  return (
-    <>
-      <div className="space-y-0.5">
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Pengaturan</h1>
+        <PageHeader title="Pengaturan" actions={action} />
       </div>
-      <hr className="my-4 lg:my-6" />
-      <div className="flex flex-1 flex-col space-y-2 md:space-y-2 lg:flex-row lg:space-y-0 lg:space-x-12">
-        <aside className="top-0 lg:sticky lg:w-1/5">
-          <SidebarNav />
-        </aside>
-        <div className="flex w-full p-1">
-          <Outlet />
-        </div>
+      <TabBar
+        label="Bagian pengaturan"
+        value={current}
+        onChange={(to) => void navigate({ to })}
+        items={[...PAGES]}
+        className="@4xl/content:hidden"
+      />
+      <div className="grid items-start gap-4 @4xl/content:grid-cols-[12.5rem_minmax(0,1fr)]">
+        <nav
+          aria-label="Bagian pengaturan"
+          className={cn(SHEET, "sticky top-18 grid gap-0.5 p-2 @max-4xl/content:hidden")}
+        >
+          {PAGES.map((page) => (
+            <Link
+              key={page.value}
+              to={page.value}
+              aria-current={page.value === current ? "page" : undefined}
+              className={cn(
+                "flex h-9 items-center rounded-lg px-3 text-[0.9375rem] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                page.value === current &&
+                  "bg-accent font-semibold text-accent-foreground hover:bg-accent",
+              )}
+            >
+              {page.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="grid min-w-0 gap-4">{children}</div>
       </div>
     </>
-  );
-}
-
-/** ContentSection shadcn-admin: judul bagian, garis, isi maksimal selebar `lg:max-w-xl`. */
-export function ContentSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex-none">
-        <h3 className="text-lg font-medium">{title}</h3>
-      </div>
-      <hr className="my-4 flex-none" />
-      <div className="w-full pe-4 pb-12">
-        <div className="-mx-1 px-1.5 lg:max-w-xl">{children}</div>
-      </div>
-    </div>
   );
 }

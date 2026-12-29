@@ -38,7 +38,18 @@ import {
 } from "./data.js";
 import { susunGaleri } from "./galeri.js";
 import { type AcaraKalender, pakaiApple, simpanKeKalender } from "./kalender.js";
-import { CopyBtn, Foto, Kepala, Lbl, Panah, Petak, Script, useCode, useScene } from "./kit.js";
+import {
+  CopyBtn,
+  Foto,
+  Ikon,
+  Kepala,
+  Lbl,
+  Ornamen,
+  Panah,
+  Script,
+  useCode,
+  useScene,
+} from "./kit.js";
 import { ticketQuery } from "./rsvp.js";
 
 /**
@@ -88,8 +99,8 @@ const FOTO_MEMPELAI: PhotoId[] = [4, 5];
 export function Mempelai() {
   const d = useUndangan();
   return (
+    // Tanpa judul: kalimat pembuka langsung mengantar ke foto kedua mempelai
     <div className="u-mp u-sec u-wrap">
-      <Kepala judul={d.texts.mempelaiJudul} />
       <div className="u-mp-grid">
         {[d.bride, d.groom].map((p, i) => (
           <article
@@ -98,6 +109,7 @@ export function Mempelai() {
             data-rv
             style={st({ "--d": i * 2 })}
           >
+            {i === 1 && <Script className="u-mp-dan">dan</Script>}
             <div className="u-mp-photo">
               <Foto id={FOTO_MEMPELAI[i] ?? 4} media={p.photo} alt={p.full} className="u-cover" />
               <Script className="u-mp-name">{p.short}</Script>
@@ -136,12 +148,23 @@ const paras = (body: string) =>
 /**
  * Satu cerita di garis waktu. `--p` (useScene) berjalan 0..1 selama garis baca melewati barisnya:
  * titiknya terisi, lalu garis menuju cerita berikutnya ikut hijau. Baris terakhir berhenti di titiknya.
+ * Fotonya kecil supaya garis waktunya tetap ringkas; diketuk untuk melihatnya besar.
  */
-function Perhentian({ c }: { c: Undangan["story"][number] }) {
+function Perhentian({ c, onFoto }: { c: Undangan["story"][number]; onFoto: () => void }) {
   const ref = useScene<HTMLLIElement>();
   return (
-    <li className="u-cr-row" ref={ref}>
+    <li className={c.photo ? "u-cr-row ada-foto" : "u-cr-row"} ref={ref}>
       <span className="u-cr-dot" aria-hidden="true" />
+      {c.photo && (
+        <button
+          type="button"
+          className="u-cr-foto"
+          aria-label={`Buka foto ${c.title}`}
+          onClick={onFoto}
+        >
+          <img src={c.photo.thumb} alt="" className="u-cover" loading="lazy" decoding="async" />
+        </button>
+      )}
       <span className="u-cr-year">{c.whenLabel}</span>
       <h3>{c.title}</h3>
       {c.place && <Lbl className="u-cr-place">{c.place}</Lbl>}
@@ -156,10 +179,18 @@ function Perhentian({ c }: { c: Undangan["story"][number] }) {
 
 export function Cerita() {
   const d = useUndangan();
+  const [open, setOpen] = useState<number | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+  const fotos: G[] = d.story.flatMap((c) =>
+    c.photo
+      ? [{ k: c.id, media: c.photo, caption: [c.whenLabel, c.title].filter(Boolean).join(" · ") }]
+      : [],
+  );
   const first = d.story[0]?.whenLabel;
   const last = d.story[d.story.length - 1]?.whenLabel;
   return (
     <div className="u-cr u-sec u-wrap">
+      <Ornamen nama="wayang" />
       <Kepala judul={d.texts.ceritaJudul}>
         {first && (
           <p className="u-p u-cr-rentang">{last && last !== first ? `${first}–${last}` : first}</p>
@@ -167,7 +198,11 @@ export function Cerita() {
       </Kepala>
       <ol className="u-cr-garis">
         {d.story.map((c) => (
-          <Perhentian key={c.id} c={c} />
+          <Perhentian
+            key={c.id}
+            c={c}
+            onFoto={() => setOpen(fotos.findIndex((f) => f.k === c.id))}
+          />
         ))}
       </ol>
       {d.storyInstagram && (
@@ -188,6 +223,7 @@ export function Cerita() {
           </span>
         </a>
       )}
+      <Slider items={fotos} start={open} label="Foto cerita" onClose={close} />
     </div>
   );
 }
@@ -204,10 +240,12 @@ type G = { k: string; media: MediaRef; caption: string | null };
 function Slider({
   items: G,
   start,
+  label = "Galeri foto",
   onClose,
 }: {
   items: G[];
   start: number | null;
+  label?: string;
   onClose: () => void;
 }) {
   const track = useRef<HTMLDivElement>(null);
@@ -258,7 +296,7 @@ function Slider({
 
   if (start == null) return null;
   return (
-    <div className="u-lb" role="dialog" aria-modal="true" aria-label="Galeri foto">
+    <div className="u-lb" role="dialog" aria-modal="true" aria-label={label}>
       <div className="u-lb-bg" aria-hidden="true" />
       <div
         className="u-lb-track"
@@ -307,9 +345,11 @@ function Slider({
       >
         <ChevronRight aria-hidden />
       </button>
-      <span className="u-lb-count" aria-live="polite">
-        {cur + 1} / {G.length}
-      </span>
+      {G.length > 1 && (
+        <span className="u-lb-count" aria-live="polite">
+          {cur + 1} / {G.length}
+        </span>
+      )}
       {G.length > 1 && (
         <div className="u-lb-kecil" ref={kecil}>
           {G.map((g, i) => (
@@ -443,7 +483,7 @@ export function Acara() {
 function Baris({ ikon, utama, ket }: { ikon: LucideIcon; utama: string; ket?: string | null }) {
   return (
     <div className="u-ac-row">
-      <Petak ikon={ikon} />
+      <Ikon ikon={ikon} />
       <p>
         <b>{utama}</b>
         {ket && <span>{ket}</span>}
@@ -575,7 +615,7 @@ export function Kado() {
             aria-controls="u-kd-bank"
             onClick={() => setOpen(bank ? null : "bank")}
           >
-            <Petak ikon={Wallet} />
+            <Ikon ikon={Wallet} />
             <b>{d.texts.kadoAmplop}</b>
             <Panah />
           </button>
@@ -621,7 +661,7 @@ export function Kado() {
             aria-controls="u-kd-wish"
             onClick={() => setOpen(wish ? null : "wish")}
           >
-            <Petak ikon={Gift} />
+            <Ikon ikon={Gift} />
             <b>{d.texts.kadoWishlist}</b>
             <Panah />
           </button>
@@ -811,7 +851,7 @@ export function Penutup() {
   const { closing, texts, usai } = useUndangan();
   const teks = usai ? texts.penutupUsai : texts.penutupTeks;
   return (
-    <div className="u-pt u-orn u-orn-panel">
+    <div className="u-pt">
       <div className="u-pt-foto">
         <Foto id={1} media={closing} className="u-cover" />
       </div>

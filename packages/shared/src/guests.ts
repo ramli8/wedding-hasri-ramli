@@ -2,6 +2,7 @@ import { z } from "zod";
 import { normalizeInstagram, normalizePhone } from "./contact.js";
 import { groupSideSchema } from "./groups.js";
 import { queueKindSchema } from "./guest-messages.js";
+import { rsvpStatusSchema } from "./rsvp.js";
 
 const optionalText = z
   .string()
@@ -65,6 +66,10 @@ export const guestEventSchema = z.object({
   eventId: z.uuid(),
   sentAt: z.string().nullable(),
   sentVia: sentViaSchema.nullable(),
+  /** Jawaban kehadiran di acara ini; null = belum menjawab. */
+  rsvp: z.object({ status: rsvpStatusSchema, pax: z.number(), submittedAt: z.string() }).nullable(),
+  /** Kapan pengingat RSVP terakhir ditandai terkirim. */
+  remindedAt: z.string().nullable(),
 });
 
 /** Undangan yang terkirim lebih lama dari ini tetapi belum dibuka perlu ditindaklanjuti. */
@@ -90,6 +95,18 @@ export const guestSchema = z.object({
 });
 export type Guest = z.infer<typeof guestSchema>;
 
+/**
+ * Tab daftar tamu. "Belum dikirim" = diundang, belum ada undangan yang ditandai terkirim, dan belum
+ * menjawab (tamu yang sudah menjawab jelas sudah menerima tautannya). "Belum jawab" = sudah dikirimi
+ * tetapi belum menjawab. Jawaban dibaca dari satu acara RSVP (lihat `rsvpEventId`).
+ */
+export const GUEST_TABS = ["belum_dikirim", "belum_jawab", "hadir", "ragu", "tidak_hadir"] as const;
+export const guestTabSchema = z.enum(GUEST_TABS);
+export type GuestTab = z.infer<typeof guestTabSchema>;
+
+/** Paling banyak tamu baru yang ditahan di atas daftar. */
+export const FRESH_MAX = 50;
+
 export const guestListQuerySchema = z.object({
   q: z.string().trim().optional(),
   groupId: z.uuid().optional(),
@@ -114,7 +131,19 @@ export const guestListQuerySchema = z.object({
   noContact: z.stringbool().optional(),
   /** Hanya tamu balas kondangan. */
   balasKondangan: z.stringbool().optional(),
+  tab: guestTabSchema.optional(),
+  /** Acara yang kehadirannya dibaca tab; bawaannya acara RSVP pertama. */
+  rsvpEventId: z.uuid().optional(),
   deleted: z.stringbool().default(false),
+  /**
+   * Tamu yang baru ditambahkan (id dipisah koma): tampil di paling atas, terbaru dulu, walau tidak
+   * cocok dengan saringan lain.
+   */
+  fresh: z
+    .string()
+    .transform((value) => value.split(",").filter(Boolean))
+    .pipe(z.array(z.uuid()).max(FRESH_MAX))
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 });
@@ -123,6 +152,18 @@ export type GuestListParams = z.output<typeof guestListQuerySchema>;
 
 export const guestListResponseSchema = z.object({
   items: z.array(guestSchema),
+  /** Acara yang jawabannya dipakai tab; null bila tidak ada acara dengan RSVP. */
+  rsvpEvent: z
+    .object({ id: z.uuid(), name: z.string(), startsAt: z.string().nullable() })
+    .nullable(),
+  /** Jumlah tamu tiap tab dengan saringan lain yang sama. */
+  counts: z.object({
+    semua: z.number(),
+    ...(Object.fromEntries(GUEST_TABS.map((tab) => [tab, z.number()])) as Record<
+      GuestTab,
+      z.ZodNumber
+    >),
+  }),
   total: z.number(),
   page: z.number(),
   pageSize: z.number(),

@@ -20,26 +20,27 @@ import {
   ArrowUp,
   Copy,
   ExternalLink,
-  ImagePlus,
   KeyRound,
   Link2,
   Loader2,
-  Plus,
   SquarePen,
   Trash2,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { DataTableRowActions } from "@/components/data-table/row-actions";
+import { DataTableRowActions, type RowAction } from "@/components/data-table/row-actions";
 import { ImageField, uploadSizeError } from "@/components/image-field";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
+import { useFileDrop } from "@/components/kit/file-drop";
 import { FormFooter } from "@/components/kit/invitation-kit";
+import { Panel } from "@/components/kit/panel";
 import { Select } from "@/components/kit/select";
 import { toast } from "@/components/kit/toast";
-import { MoodboardView } from "@/components/moodboard/moodboard-view";
-import { PageHeader } from "@/components/page-header";
+import { Palette, SectionContent } from "@/components/moodboard/moodboard-view";
+import { MoreMenu } from "@/components/more-menu";
+import { AddButton, PageHeader } from "@/components/page-header";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,7 +66,8 @@ function progressLabel(p: Progress) {
   return `Mengunggah${of} · ${Math.round(p.sent * 100)}%`;
 }
 
-const isImage = (file: File) => /^image\/(jpeg|png|webp)$/.test(file.type);
+const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+const isImage = (file: File) => PHOTO_ACCEPT.split(",").includes(file.type);
 
 /**
  * Moodboard untuk vendor: palet warna dan bagian-bagian berisi foto referensi, catatan, dan lagu
@@ -85,7 +87,6 @@ export function MoodboardPage() {
   const [linkFor, setLinkFor] = useState<MoodboardSection | null>(null);
   /** Bagian tujuan foto yang ditempel (Ctrl+V): yang terakhir diklik. */
   const [active, setActive] = useState<string | null>(null);
-  const [dragOver, setDragOver] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
 
   const base = settings.data?.publicBaseUrl?.replace(/\/+$/, "") || window.location.origin;
@@ -194,6 +195,8 @@ export function MoodboardPage() {
   });
 
   const data = board.data;
+  const moments = data?.sections.filter((s) => s.kind === "momen") ?? [];
+  const ordered = [...(data?.sections.filter((s) => s.kind !== "momen") ?? []), ...moments];
   const moveSection = (section: MoodboardSection, delta: -1 | 1) => {
     if (!data) return;
     const ids = data.sections.filter((s) => s.kind === section.kind).map((s) => s.id);
@@ -218,12 +221,12 @@ export function MoodboardPage() {
     <>
       <PageHeader
         title="Moodboard"
+        summary={data?.concept && <span className="line-clamp-2">{data.concept}</span>}
         actions={
           <>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" disabled={!shareLink}>
-                  <Link2 aria-hidden />
+                <Button variant="outline" size="lg" className="max-md:hidden" disabled={!shareLink}>
                   Tautan vendor
                 </Button>
               </DropdownMenuTrigger>
@@ -245,10 +248,43 @@ export function MoodboardPage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button onClick={() => setSectionEditing({ kind: "new" })} disabled={!data}>
-              Tambah bagian
-              <Plus aria-hidden />
-            </Button>
+            <AddButton
+              noun="bagian"
+              onClick={() => setSectionEditing({ kind: "new" })}
+              disabled={!data}
+            />
+            <MoreMenu
+              items={[
+                {
+                  label: "Ubah konsep dan sampul",
+                  icon: <SquarePen />,
+                  disabled: !data,
+                  onSelect: () => setConceptOpen(true),
+                },
+                { phone: true, heading: "Tautan vendor" },
+                {
+                  phone: true,
+                  label: "Salin tautan",
+                  icon: <Copy />,
+                  disabled: !shareLink,
+                  onSelect: () => void copyLink(),
+                },
+                {
+                  phone: true,
+                  label: "Buka",
+                  icon: <ExternalLink />,
+                  disabled: !shareLink,
+                  href: shareLink ?? "#",
+                  newTab: true,
+                },
+                {
+                  phone: true,
+                  label: "Ganti tautan",
+                  icon: <KeyRound />,
+                  onSelect: () => resetToken.mutate(),
+                },
+              ]}
+            />
           </>
         }
       />
@@ -261,153 +297,145 @@ export function MoodboardPage() {
       )}
 
       {data && (
-        <MoodboardView
-          board={data}
-          slots={{
-            concept: (
-              <div>
-                <Button size="sm" variant="outline" onClick={() => setConceptOpen(true)}>
-                  <SquarePen aria-hidden />
-                  Ubah konsep & sampul
-                </Button>
-              </div>
-            ),
-            palette: (
-              <div>
-                <Button size="sm" variant="ghost" onClick={() => setColorEditing({ kind: "new" })}>
-                  <Plus aria-hidden />
-                  Warna
-                </Button>
-              </div>
-            ),
-            onColor: (id) => {
-              const color = data.colors.find((c) => c.id === id);
-              if (color) setColorEditing({ kind: "edit", color });
-            },
-            sectionActions: (section, index, count) => (
-              <DataTableRowActions
-                actions={[
-                  {
-                    label: "Ubah",
-                    icon: <SquarePen />,
-                    onSelect: () => setSectionEditing({ kind: "edit", section }),
-                  },
-                  {
-                    label: "Naikkan",
-                    icon: <ArrowUp />,
-                    disabled: index === 0 || reorderSections.isPending,
-                    onSelect: () => moveSection(section, -1),
-                  },
-                  {
-                    label: "Turunkan",
-                    icon: <ArrowDown />,
-                    disabled: index === count - 1 || reorderSections.isPending,
-                    onSelect: () => moveSection(section, 1),
-                  },
-                  "separator",
-                  {
-                    label: "Hapus",
-                    icon: <Trash2 />,
-                    destructive: true,
-                    onSelect: () => setDeletingSection(section),
-                  },
-                ]}
-              />
-            ),
-            photosWrapper: (section, children) => (
-              // biome-ignore lint/a11y/noStaticElementInteractions: tempat jatuhkan berkas; tombol tambah tetap bisa dipakai dengan papan ketik
-              <div
-                className={cn(
-                  "rounded-lg p-1 outline-offset-2 transition-colors",
-                  active === section.id && "outline-2 outline-ring/60 outline-dashed",
-                  dragOver === section.id && "bg-muted",
-                )}
-                onPointerDown={() => setActive(section.id)}
-                onDragOver={(event) => {
-                  if (!event.dataTransfer.types.includes("Files")) return;
-                  event.preventDefault();
-                  setDragOver(section.id);
-                }}
-                onDragLeave={() => setDragOver(null)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragOver(null);
-                  setActive(section.id);
-                  const files = Array.from(event.dataTransfer.files).filter(isImage);
-                  if (files.length > 0) upload.mutate({ sectionId: section.id, files });
-                }}
-              >
-                {children}
-              </div>
-            ),
-            addPhoto: (section) => (
-              <AddPhotoTile
-                busy={busySection === section.id}
-                busyLabel={
-                  upload.isPending && progress
-                    ? progressLabel(progress)
-                    : "Mengambil dari Pinterest…"
-                }
-                onFiles={(files) => {
-                  setActive(section.id);
-                  upload.mutate({ sectionId: section.id, files });
-                }}
-                onLink={() => {
-                  setActive(section.id);
-                  setLinkFor(section);
-                }}
-                disabled={upload.isPending || fromUrl.isPending}
-              />
-            ),
-            addNote: (section) => (
-              <Button
-                variant="outline"
-                className="justify-start border-dashed text-muted-foreground"
-                onClick={() => setSectionEditing({ kind: "edit", section })}
-              >
-                <Plus aria-hidden />
-                Catatan
-              </Button>
-            ),
-            photoActions: (photo, index, section) => (
-              <DataTableRowActions
-                actions={[
-                  {
-                    label: "Geser kiri",
-                    icon: <ArrowLeft />,
-                    disabled: index === 0 || reorderPhotos.isPending,
-                    onSelect: () => movePhoto(section, index, -1),
-                  },
-                  {
-                    label: "Geser kanan",
-                    icon: <ArrowRight />,
-                    disabled: index === section.photos.length - 1 || reorderPhotos.isPending,
-                    onSelect: () => movePhoto(section, index, 1),
-                  },
-                  "separator",
-                  {
-                    label: "Hapus",
-                    icon: <Trash2 />,
-                    destructive: true,
-                    onSelect: () => setDeletingPhoto({ photo, section }),
-                  },
-                ]}
-              />
-            ),
-            footer: (
-              <div className="mt-8 px-1">
+        <div className="grid items-start gap-4 @5xl/content:grid-cols-[minmax(0,1fr)_21.625rem]">
+          <div className="grid min-w-0 gap-4">
+            {data.sections.length === 0 && (
+              <Panel padded>
+                <p className="py-4 text-center text-muted-foreground">
+                  Belum ada bagian. Klik “Tambah bagian”.
+                </p>
+              </Panel>
+            )}
+            {ordered.map((section) => {
+              const siblings = data.sections.filter((s) => s.kind === section.kind);
+              const index = siblings.findIndex((s) => s.id === section.id);
+              return (
+                <SectionPanel
+                  key={section.id}
+                  section={section}
+                  active={active === section.id}
+                  busy={upload.isPending || fromUrl.isPending}
+                  progress={
+                    busySection !== section.id
+                      ? null
+                      : upload.isPending && progress
+                        ? progressLabel(progress)
+                        : "Mengambil dari Pinterest…"
+                  }
+                  onActivate={() => setActive(section.id)}
+                  onFiles={(files) => {
+                    setActive(section.id);
+                    upload.mutate({ sectionId: section.id, files });
+                  }}
+                  actions={[
+                    {
+                      label: "Ubah",
+                      icon: <SquarePen />,
+                      onSelect: () => setSectionEditing({ kind: "edit", section }),
+                    },
+                    {
+                      label: "Foto dari Pinterest",
+                      icon: <Link2 />,
+                      disabled: upload.isPending || fromUrl.isPending,
+                      onSelect: () => {
+                        setActive(section.id);
+                        setLinkFor(section);
+                      },
+                    },
+                    {
+                      label: "Naikkan",
+                      icon: <ArrowUp />,
+                      disabled: index === 0 || reorderSections.isPending,
+                      onSelect: () => moveSection(section, -1),
+                    },
+                    {
+                      label: "Turunkan",
+                      icon: <ArrowDown />,
+                      disabled: index === siblings.length - 1 || reorderSections.isPending,
+                      onSelect: () => moveSection(section, 1),
+                    },
+                    "separator",
+                    {
+                      label: "Hapus",
+                      icon: <Trash2 />,
+                      destructive: true,
+                      onSelect: () => setDeletingSection(section),
+                    },
+                  ]}
+                  photoActions={(photo, photoIndex) => (
+                    <DataTableRowActions
+                      actions={[
+                        {
+                          label: "Geser kiri",
+                          icon: <ArrowLeft />,
+                          disabled: photoIndex === 0 || reorderPhotos.isPending,
+                          onSelect: () => movePhoto(section, photoIndex, -1),
+                        },
+                        {
+                          label: "Geser kanan",
+                          icon: <ArrowRight />,
+                          disabled:
+                            photoIndex === section.photos.length - 1 || reorderPhotos.isPending,
+                          onSelect: () => movePhoto(section, photoIndex, 1),
+                        },
+                        "separator",
+                        {
+                          label: "Hapus",
+                          icon: <Trash2 />,
+                          destructive: true,
+                          onSelect: () => setDeletingPhoto({ photo, section }),
+                        },
+                      ]}
+                    />
+                  )}
+                />
+              );
+            })}
+          </div>
+          <div className="grid gap-4 @5xl/content:sticky @5xl/content:top-4">
+            <Panel
+              title="Warna"
+              action={
                 <Button
                   variant="outline"
-                  className="w-full border-dashed text-muted-foreground"
-                  onClick={() => setSectionEditing({ kind: "new" })}
+                  aria-label="Tambah warna"
+                  onClick={() => setColorEditing({ kind: "new" })}
                 >
-                  <Plus aria-hidden />
-                  Tambah bagian
+                  Tambah
                 </Button>
-              </div>
-            ),
-          }}
-        />
+              }
+            >
+              {data.colors.length > 0 && (
+                <Palette
+                  colors={data.colors}
+                  onColor={(id) => {
+                    const color = data.colors.find((c) => c.id === id);
+                    if (color) setColorEditing({ kind: "edit", color });
+                  }}
+                />
+              )}
+            </Panel>
+            {moments.length > 0 && (
+              <Panel title="Momen" className="@max-5xl/content:hidden">
+                <ul>
+                  {moments.map((section) => (
+                    <li key={section.id} className="row-line">
+                      <a
+                        href={`#bagian-${section.id}`}
+                        className="flex min-h-13 items-center gap-3 px-5 text-[0.9375rem] outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                      >
+                        <span className="min-w-0 flex-1 truncate font-semibold">
+                          {section.title}
+                        </span>
+                        <span className="text-sm text-muted-foreground">{section.time}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
+          </div>
+        </div>
       )}
 
       <Dialog open={conceptOpen} onClose={() => setConceptOpen(false)} title="Konsep & sampul">
@@ -479,60 +507,85 @@ export function MoodboardPage() {
   );
 }
 
-function AddPhotoTile({
+/** Satu bagian: foto, catatan, dan lagunya. Foto bisa dijatuhkan di mana pun di lembarnya. */
+function SectionPanel({
+  section,
+  active,
   busy,
-  busyLabel,
-  disabled,
+  progress,
+  onActivate,
   onFiles,
-  onLink,
+  actions,
+  photoActions,
 }: {
+  section: MoodboardSection;
+  /** Tujuan foto yang ditempel (Ctrl+V). */
+  active: boolean;
   busy: boolean;
-  busyLabel: string;
-  disabled: boolean;
+  /** Bagian ini sedang menerima foto: kemajuannya. */
+  progress: string | null;
+  onActivate: () => void;
   onFiles: (files: File[]) => void;
-  onLink: () => void;
+  actions: RowAction[];
+  photoActions: (photo: MoodboardPhoto, index: number) => ReactNode;
 }) {
   const picker = useRef<HTMLInputElement>(null);
+  const { over, drop } = useFileDrop({
+    accept: PHOTO_ACCEPT,
+    multiple: true,
+    disabled: busy,
+    onFiles,
+    onReject: (file) => toast(`“${file.name}” bukan foto JPG, PNG, atau WebP`, { tone: "error" }),
+  });
+  const empty = !(section.photos.length || section.notes || section.songTitle || section.sources);
   return (
-    <div className="flex aspect-[4/5] flex-col items-stretch justify-center gap-2 rounded-md border-2 border-dashed p-2 text-center text-xs text-muted-foreground">
+    <div {...drop} id={`bagian-${section.id}`} onPointerDown={onActivate} className="scroll-mt-4">
       <input
         ref={picker}
         type="file"
         multiple
-        accept="image/jpeg,image/png,image/webp"
+        accept={PHOTO_ACCEPT}
         className="sr-only"
-        aria-label="Pilih foto"
+        tabIndex={-1}
+        aria-label={`Pilih foto untuk ${section.title}`}
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = "";
           if (files.length > 0) onFiles(files);
         }}
       />
-      {busy ? (
-        <span className="flex flex-col items-center gap-2">
-          <Loader2 className="size-5 animate-spin" aria-hidden />
-          <span aria-live="polite" className="tabular-nums">
-            {busyLabel}
-          </span>
-        </span>
-      ) : (
-        <>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => picker.current?.click()}
-            disabled={disabled}
-          >
-            <ImagePlus aria-hidden />
-            Foto
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onLink} disabled={disabled}>
-            <Link2 aria-hidden />
-            Pinterest
-          </Button>
-          <span className="hidden md:block">atau tempel / seret</span>
-        </>
-      )}
+      <Panel
+        title={section.title}
+        count={
+          [section.time, section.match === "mirip" && "harus mirip"].filter(Boolean).join(" · ") ||
+          undefined
+        }
+        className={cn(active && "border-ring", over && "bg-accent ring-2 ring-primary")}
+        action={
+          <div className="-me-2 flex shrink-0 items-center gap-1">
+            <Button
+              variant="outline"
+              aria-label={progress ?? `Tambah foto ke ${section.title}`}
+              disabled={busy}
+              onClick={() => picker.current?.click()}
+              className="tabular-nums"
+            >
+              {progress ?? (
+                <span>
+                  Tambah<span className="max-md:sr-only"> foto</span>
+                </span>
+              )}
+            </Button>
+            <DataTableRowActions actions={actions} />
+          </div>
+        }
+      >
+        {!empty && (
+          <div className="grid gap-4 p-4 md:px-5">
+            <SectionContent section={section} photoActions={photoActions} />
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

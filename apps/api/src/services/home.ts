@@ -1,4 +1,5 @@
 import {
+  DEVICE_STALE_MINUTES,
   DUE_SOON_DAYS,
   daysUntil,
   GROUP_SIDES,
@@ -6,14 +7,23 @@ import {
   type HomeResponse,
   UPCOMING_DAYS,
 } from "@wedding/shared";
-import { and, asc, count, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { devices, events, guestbook, guestGroups, guests, panitiaTasks } from "../db/schema.js";
+import {
+  devices,
+  events,
+  guestbook,
+  guestGroups,
+  guests,
+  panitiaTasks,
+  rundownItems,
+} from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 import { listBuwuh } from "./buwuh.js";
-import { buildDashboard } from "./checkin-admin.js";
+import { buildDashboard, reviewQueue } from "./checkin-admin.js";
 import { listRsvps } from "./engage.js";
 import { queued } from "./guest-messages.js";
+import { neverSent, tabFilter } from "./guests.js";
 import { getCouple } from "./invitation.js";
 import { openSummary } from "./invitation-opens.js";
 import { receivedGiftSummary } from "./received-gifts.js";
@@ -61,17 +71,25 @@ async function sideTotals(
   }));
 }
 
-type DatedEvent = { id: string; name: string; startsAt: string };
+type DatedEvent = HomeResponse["events"][number] & { id: string };
 
 /** Acara yang punya tanggal, urut waktu. */
 async function datedEvents(db: Db): Promise<DatedEvent[]> {
   const rows = await db
-    .select({ id: events.id, name: events.name, startsAt: events.startsAt })
+    .select({
+      id: events.id,
+      name: events.name,
+      startsAt: events.startsAt,
+      endsAt: events.endsAt,
+      venueName: events.venueName,
+    })
     .from(events)
     .where(isNotNull(events.startsAt))
     .orderBy(asc(events.startsAt), asc(events.name));
   return rows.flatMap((e) =>
-    e.startsAt ? [{ id: e.id, name: e.name, startsAt: e.startsAt.toISOString() }] : [],
+    e.startsAt
+      ? [{ ...e, startsAt: e.startsAt.toISOString(), endsAt: e.endsAt?.toISOString() ?? null }]
+      : [],
   );
 }
 
@@ -113,24 +131,58 @@ async function upcomingMessages(db: Db, dated: DatedEvent[]): Promise<HomeRespon
   return upcoming;
 }
 
+/** Rundown acara hari ini, untuk "Sedang berlangsung". */
+async function todayRundown(db: Db, dated: DatedEvent[]): Promise<HomeResponse["rundown"]> {
+  const today = dated.filter((e) => daysUntil(e.startsAt) === 0).map((e) => e.id);
+  if (today.length === 0) return [];
+  return db
+    .select({
+      time: rundownItems.time,
+      durationMin: rundownItems.durationMin,
+      title: rundownItems.title,
+    })
+    .from(rundownItems)
+    .where(inArray(rundownItems.eventId, today))
+    .orderBy(asc(rundownItems.time), asc(rundownItems.createdAt));
+}
+
+/** HP pintu dan meja buwuh yang terpasang tetapi sudah lama tidak mengirim data. */
+async function staleDevices(db: Db): Promise<HomeResponse["devices"]["stale"]> {
+  const rows = await db
+    .select({ name: devices.name, lastSeenAt: devices.lastSeenAt })
+    .from(devices)
+    .where(
+      and(
+        eq(devices.status, "active"),
+        inArray(devices.kind, ["scanner", "buwuh"]),
+        lt(devices.lastSeenAt, sql`now() - make_interval(mins => ${DEVICE_STALE_MINUTES})`),
+      ),
+    )
+    .orderBy(asc(devices.lastSeenAt));
+  return rows.flatMap((d) =>
+    d.lastSeenAt ? [{ name: d.name, lastSeenAt: d.lastSeenAt.toISOString() }] : [],
+  );
+}
+
 export async function getHome(db: Db): Promise<HomeResponse> {
   const dated = await datedEvents(db);
 
   const [total] = await db.select({ n: count() }).from(guests).where(isNull(guests.deletedAt));
-  // Diundang ke setidaknya satu acara, tetapi tidak ada satu pun undangan yang ditandai terkirim.
-  const [neverSent] = await db
+  const [unsent] = await db
     .select({ n: count() })
     .from(guests)
-    .where(
-      and(
-        isNull(guests.deletedAt),
-        sql`exists (select 1 from guest_events ge where ge.guest_id = ${guests.id})`,
-        sql`not exists (select 1 from guest_events ge where ge.guest_id = ${guests.id} and ge.sent_at is not null)`,
-      ),
-    );
+    .where(and(isNull(guests.deletedAt), neverSent));
 
   const rsvp = await optional(() => listRsvps(db));
+  const [waiting] = rsvp
+    ? await db
+        .select({ n: count() })
+        .from(guests)
+        .where(and(isNull(guests.deletedAt), tabFilter("belum_jawab", rsvp.event.id)))
+    : [];
   const dashboard = await optional(() => buildDashboard(db));
+  const review = dashboard?.totals.needsReview ? await reviewQueue(db) : [];
+  const last = dashboard?.recent[0];
   const sides = await sideTotals(db, rsvp, dashboard);
   const vendors = await getOverview(db);
   const categoryName = new Map(vendors.categories.map((c) => [c.id, c.name]));
@@ -150,8 +202,8 @@ export async function getHome(db: Db): Promise<HomeResponse> {
     .from(devices);
 
   return {
-    events: dated.map(({ name, startsAt }) => ({ name, startsAt })),
-    guests: { total: total?.n ?? 0, neverSent: neverSent?.n ?? 0 },
+    events: dated.map(({ id: _id, ...event }) => event),
+    guests: { total: total?.n ?? 0, neverSent: unsent?.n ?? 0 },
     invitations: await openSummary(db),
     upcoming: await upcomingMessages(db, dated),
     sides,
@@ -164,7 +216,7 @@ export async function getHome(db: Db): Promise<HomeResponse> {
           hadirPax: rsvp.totals.hadirPax,
           tidakHadir: rsvp.totals.tidakHadir,
           ragu: rsvp.totals.ragu,
-          belum: rsvp.totals.belum,
+          belum: waiting?.n ?? 0,
         }
       : null,
     checkin: dashboard
@@ -172,9 +224,17 @@ export async function getHome(db: Db): Promise<HomeResponse> {
           eventName: dashboard.event.name,
           invited: dashboard.totals.invited,
           arrived: dashboard.totals.arrived,
-          needsReview: dashboard.totals.needsReview,
+          pax: dashboard.totals.arrivedPax,
+          last: last ? { name: last.displayName, at: last.scannedAt } : null,
+          review: review
+            .map((item) => ({
+              name: item.displayName,
+              at: item.duplicates.at(-1)?.scannedAt ?? item.primary.scannedAt,
+            }))
+            .sort((a, b) => b.at.localeCompare(a.at)),
         }
       : null,
+    rundown: await todayRundown(db, dated),
     vendors: {
       summary: vendors.summary,
       unbooked: vendors.categories.filter((c) => !booked.has(c.id)).map((c) => c.name),
@@ -198,7 +258,10 @@ export async function getHome(db: Db): Promise<HomeResponse> {
     panitia: await panitiaSummary(db),
     gifts: await receivedGiftSummary(db),
     buwuh: (await listBuwuh(db)).summary,
-    devices: deviceCounts ?? { active: 0, online: 0, pending: 0 },
+    devices: {
+      ...(deviceCounts ?? { active: 0, online: 0, pending: 0 }),
+      stale: await staleDevices(db),
+    },
     guestbookUnreplied: unreplied?.n ?? 0,
     coupleFilled: !!couple.groom && !!couple.bride,
   };

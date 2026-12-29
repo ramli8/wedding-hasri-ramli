@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getMeta, setMeta } from "./db.js";
 import { createQrDetector, type QrDetector } from "./detector.js";
+import { RecentCodes } from "./recent-codes.js";
 
 export type CameraState = "idle" | "starting" | "running" | "error";
 export type CameraFacing = "environment" | "user";
 
-const SAME_CODE_COOLDOWN_MS = 3_000;
 const SCAN_INTERVAL_MS = 120;
 
 function describeError(err: unknown): string {
@@ -32,10 +32,12 @@ export function facingFromLabel(label: string): CameraFacing | null {
 }
 
 /**
- * Kamera belakang + pemindai QR. `paused` menahan pembacaan (mis. saat hasil sedang tampil)
- * tanpa mematikan kamera, supaya scan berikutnya langsung siap.
+ * Kamera belakang + pemindai QR. `paused` menahan pembacaan (mis. saat penjaga harus mengisi jumlah
+ * rombongan) tanpa mematikan kamera, supaya scan berikutnya langsung siap. Pembacaan berikutnya
+ * menunggu `onCode` selesai: dua tamu tidak pernah diproses bersamaan, sehingga pertanyaan jumlah
+ * rombongan tidak tertimpa hasil tamu berikutnya.
  */
-export function useCamera(onCode: (raw: string) => void, paused: boolean) {
+export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolean) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<QrDetector | null>(null);
@@ -43,7 +45,7 @@ export function useCamera(onCode: (raw: string) => void, paused: boolean) {
   const lockRef = useRef<WakeLockSentinel | null>(null);
   const pausedRef = useRef(paused);
   const onCodeRef = useRef(onCode);
-  const lastRef = useRef<{ raw: string; at: number }>({ raw: "", at: 0 });
+  const recentRef = useRef(new RecentCodes());
 
   const [state, setState] = useState<CameraState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -145,21 +147,25 @@ export function useCamera(onCode: (raw: string) => void, paused: boolean) {
         let busy = false;
         const tick = (time: number) => {
           frameRef.current = requestAnimationFrame(tick);
-          if (pausedRef.current || busy || time - last < SCAN_INTERVAL_MS) return;
+          if (busy || time - last < SCAN_INTERVAL_MS) return;
+          // Selama ditahan, kamera hanya mengikuti QR yang barusan terbaca (sampai disingkirkan),
+          // supaya hasil yang baru ditutup tidak langsung muncul lagi.
+          if (pausedRef.current && recentRef.current.size === 0) return;
           if (video.readyState < 2) return;
           last = time;
           busy = true;
           detectorRef.current
             ?.detect(video)
-            .then((values) => {
-              for (const raw of values) {
-                const now = Date.now();
-                if (raw === lastRef.current.raw && now - lastRef.current.at < SAME_CODE_COOLDOWN_MS)
-                  continue;
-                lastRef.current = { raw, at: now };
-                onCodeRef.current(raw);
-                break;
+            .then(async (values) => {
+              if (pausedRef.current) {
+                recentRef.current.refresh(values, Date.now());
+                return;
               }
+              const raw = recentRef.current.next(values, Date.now());
+              if (raw === null) return;
+              await onCodeRef.current(raw);
+              // Jeda dihitung dari selesainya proses, agar `paused` yang baru sempat berlaku.
+              last = performance.now();
             })
             .catch(() => {})
             .finally(() => {

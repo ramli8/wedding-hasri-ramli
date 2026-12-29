@@ -7,12 +7,12 @@ import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { Checkbox } from "@/components/kit/checkbox";
 import { Dialog } from "@/components/kit/dialog";
+import { NoSiteAlert } from "@/components/no-site-alert";
 import { SendQuotaNotice, useSendQuota } from "@/components/send-quota";
-import { Badge } from "@/components/ui/badge";
 import { adminApi } from "../lib/admin-api.js";
 import { formatDateTime } from "../lib/datetime.js";
-import { messageTemplate, renderGuestText } from "../lib/message.js";
-import { eventsQuery, groupsQuery, sentTodayQuery, settingsQuery } from "../lib/queries.js";
+import { lacksLink, messageTemplate, renderGuestText } from "../lib/message.js";
+import { eventsQuery, groupsQuery, settingsQuery } from "../lib/queries.js";
 
 /**
  * Pengingat RSVP: daftar tamu yang belum menjawab, masing-masing dengan tombol WhatsApp. Admin
@@ -23,11 +23,13 @@ export function ReminderDialog({
   onClose,
   eventId,
   rows,
+  loading,
 }: {
   open: boolean;
   onClose: () => void;
   eventId: string;
   rows: RsvpRow[];
+  loading?: boolean;
 }) {
   const queryClient = useQueryClient();
   const events = useQuery(eventsQuery);
@@ -52,7 +54,8 @@ export function ReminderDialog({
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ["rsvp"] }),
-        queryClient.invalidateQueries({ queryKey: sentTodayQuery.queryKey }),
+        // Rincian tamu menampilkan kapan terakhir diingatkan; hitungan pesan hari ini ikut di sini.
+        queryClient.invalidateQueries({ queryKey: ["guests"] }),
       ]),
   });
 
@@ -74,6 +77,7 @@ export function ReminderDialog({
   }
 
   const first = shown[0] ?? withPhone[0];
+  const noLink = first !== undefined && lacksLink(textFor(first));
 
   return (
     <Dialog
@@ -81,7 +85,7 @@ export function ReminderDialog({
       onClose={onClose}
       wide
       title="Kirim pengingat RSVP"
-      description={`${withPhone.length} tamu belum menjawab dan punya nomor HP; ${remindedCount} sudah diingatkan.`}
+      description={`${withPhone.length} tamu belum menjawab, ${remindedCount} sudah diingatkan`}
     >
       <div className="flex flex-col gap-2">
         {first && (
@@ -109,21 +113,20 @@ export function ReminderDialog({
       </Checkbox>
       {noPhone > 0 && (
         <p className="text-sm text-muted-foreground">
-          {noPhone} tamu lain belum menjawab tetapi tidak punya nomor HP (hanya Instagram); kirim
-          manual dari menu Tamu.
+          {noPhone} tamu lain tidak punya nomor HP; kirim lewat tombol Kirim di daftar tamu.
         </p>
       )}
       {mark.error && <Alert tone="error">{mark.error.message}</Alert>}
-      {!settings.data?.publicBaseUrl && (
-        <Alert>Isi alamat situs di Pengaturan agar tautan undangan ikut terkirim.</Alert>
-      )}
+      {noLink && <NoSiteAlert />}
 
       <SendQuotaNotice quota={quota} />
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {withPhone.length === 0
-            ? "Semua tamu sudah menjawab."
-            : "Semua tamu yang belum menjawab sudah diingatkan."}
+          {loading
+            ? "Memuat…"
+            : withPhone.length === 0
+              ? "Semua tamu sudah menjawab."
+              : "Semua tamu yang belum menjawab sudah diingatkan."}
         </p>
       ) : (
         <ul className="flex max-h-80 flex-col overflow-y-auto border">
@@ -135,7 +138,9 @@ export function ReminderDialog({
               <div className="min-w-0">
                 <p className="font-semibold break-words">{row.displayName}</p>
                 {row.remindedAt ? (
-                  <Badge variant="secondary">Diingatkan {formatDateTime(row.remindedAt)}</Badge>
+                  <span className="text-sm text-muted-foreground">
+                    Diingatkan {formatDateTime(row.remindedAt)}
+                  </span>
                 ) : (
                   <p className="text-xs text-muted-foreground">
                     {row.groupName ?? "Tanpa kelompok"}
@@ -143,7 +148,11 @@ export function ReminderDialog({
                 )}
               </div>
               <div className="flex gap-2">
-                <Button size="sm" onClick={() => send(row)} disabled={!event || quota.blocked}>
+                <Button
+                  size="sm"
+                  onClick={() => send(row)}
+                  disabled={!event || quota.blocked || noLink}
+                >
                   {row.remindedAt ? "Kirim lagi" : "Buka WhatsApp"}
                 </Button>
                 {row.remindedAt && (

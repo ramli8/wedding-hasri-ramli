@@ -14,6 +14,11 @@ import {
   type Settings,
 } from "@wedding/shared";
 
+const NO_LINK = "(isi alamat situs di Pengaturan)";
+
+/** Pesan masih berisi penanda karena alamat situs kosong: jangan dikirim ke tamu. */
+export const lacksLink = (text: string) => text.includes(NO_LINK);
+
 /** Link undangan personal tamu: alamat situs + /u/KODE. Null bila belum bisa dibuat. */
 export function guestLink(guest: Pick<Guest, "code">, settings: Settings | null | undefined) {
   return settings && guest.code ? `${settings.publicBaseUrl}/u/${guest.code}` : null;
@@ -46,7 +51,7 @@ export function renderGuestText(
   const { guest, event, group, settings } = input;
   return renderTemplate(template, {
     panggilan: guest.displayName,
-    link: guestLink(guest, settings) ?? "(isi alamat situs di Pengaturan)",
+    link: guestLink(guest, settings) ?? NO_LINK,
     acara: event.name,
     tanggal: formatEventDate(event.startsAt),
     jam_sesi: sessionLabel(event, group),

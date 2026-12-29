@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   type Event,
   formatSessionTime,
@@ -7,8 +8,10 @@ import {
   type Group,
   type GroupSide,
 } from "@wedding/shared";
-import { Plus, SquarePen, Star, Trash2, Users } from "lucide-react";
+import { SquarePen, Trash2, Users } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
@@ -18,8 +21,9 @@ import { Field } from "@/components/kit/field";
 import { SwitchRow } from "@/components/kit/form-rows";
 import { EmptyState, FormFooter } from "@/components/kit/invitation-kit";
 import { Select } from "@/components/kit/select";
-import { PageHeader } from "@/components/page-header";
+import { AddButton, PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import { isoToWibDate, isoToWibTime, wibTimeToIso } from "../lib/datetime.js";
@@ -128,65 +132,17 @@ function EventRow({
   );
 }
 
-/**
- * Satu baris kelompok di kolom pihaknya: nama (+ bintang VIP), lalu jumlah tamu dan acara yang
- * diundang. Jam hanya ditulis bila bukan jam bebas. Ketuk baris untuk mengubah.
- */
-function GroupRow({
-  group,
-  events,
-  onEdit,
-  onDelete,
-}: {
-  group: Group;
-  events: Event[];
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const navigate = useNavigate();
-  // Urut seperti daftar acara; acara yang tidak diundang tidak ditampilkan.
-  const invited = events
-    .filter((e) => group.eventIds.includes(e.id))
+/** Acara yang diundang, urut seperti daftar acara. Jam hanya ditulis bila bukan jam bebas. */
+const invitedTo = (group: Group, events: Event[]): string =>
+  events
+    .filter((event) => group.eventIds.includes(event.id))
     .map((event) => {
       const session = group.sessions.find((s) => s.eventId === event.id);
       return session
         ? `${event.name} ${formatSessionTime(session.startsAt, session.endsAt).replace(" WIB", "")}`
         : event.name;
-    });
-  return (
-    <li className="flex items-center gap-2 py-1 pe-2 ps-1">
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label={`Ubah ${group.name}`}
-        className="grid min-h-11 min-w-0 flex-1 gap-0.5 rounded-md px-3 py-2 text-start transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-medium">{group.name}</span>
-          {group.isVip && (
-            <Star className="size-3.5 shrink-0 fill-current text-amber-500" aria-label="VIP" />
-          )}
-        </span>
-        <span className="truncate text-sm text-muted-foreground tabular-nums">
-          {group.guestCount} tamu ·{" "}
-          {invited.length ? invited.join(", ") : "belum diundang ke acara"}
-        </span>
-      </button>
-      <DataTableRowActions
-        actions={[
-          {
-            label: "Lihat tamu",
-            icon: <Users />,
-            onSelect: () => void navigate({ to: "/admin/tamu", search: { kelompok: group.id } }),
-          },
-          { label: "Ubah", icon: <SquarePen />, onSelect: onEdit },
-          "separator",
-          { label: "Hapus", icon: <Trash2 />, destructive: true, onSelect: onDelete },
-        ]}
-      />
-    </li>
-  );
-}
+    })
+    .join(", ") || "Belum diundang ke acara";
 
 /** Pilihan pihak: tiga tombol berdampingan, gaya sama dengan Jam bebas / Jam tertentu. */
 function SidePicker({
@@ -222,28 +178,111 @@ function SidePicker({
 
 export function GroupsPage() {
   const labels = useSideLabels();
+  const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const groups = useQuery(groupsQuery);
-  const events = useQuery(eventsQuery);
+  const events = useQuery(eventsQuery).data ?? [];
+  const [tab, setTab] = useState("semua");
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<Group | null>(null);
+  const all = groups.data ?? [];
+  const shown = all.filter((group) => tab === "semua" || group.side === tab);
+  const edit = (group: Group) => setEditing({ kind: "edit", group });
+
+  const columns: ColumnDef<Group, unknown>[] = [
+    {
+      id: "kelompok",
+      header: "Kelompok",
+      cell: ({ row, table }) => {
+        const group = row.original;
+        return isMobile ? (
+          <CompactRow
+            row={row}
+            table={table}
+            title={group.name}
+            lead={[labels[group.side], invitedTo(group, events)].join(" · ")}
+            details={[group.isVip && "VIP"]}
+            end={<span className="font-semibold">{group.guestCount} tamu</span>}
+            onOpen={() => edit(group)}
+          />
+        ) : (
+          <TitleCell title={group.name} note={group.isVip && "VIP"} onOpen={() => edit(group)} />
+        );
+      },
+      meta: { card: "title" },
+    },
+    {
+      id: "pihak",
+      header: "Pihak",
+      cell: ({ row }) => labels[row.original.side],
+      meta: { card: "hidden" },
+    },
+    {
+      id: "acara",
+      header: "Diundang ke",
+      cell: ({ row }) => invitedTo(row.original, events),
+      meta: { card: "hidden" },
+    },
+    {
+      id: "tamu",
+      header: "Tamu",
+      cell: ({ row }) => (
+        <span className="font-semibold tabular-nums">{row.original.guestCount}</span>
+      ),
+      meta: { card: "hidden", className: "text-end" },
+    },
+    {
+      id: "aksi",
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <DataTableRowActions
+            actions={[
+              {
+                label: "Lihat tamu",
+                icon: <Users />,
+                onSelect: () =>
+                  void navigate({ to: "/admin/tamu", search: { kelompok: row.original.id } }),
+              },
+              { label: "Ubah", icon: <SquarePen />, onSelect: () => edit(row.original) },
+              "separator",
+              {
+                label: "Hapus",
+                icon: <Trash2 />,
+                destructive: true,
+                onSelect: () => setDeleting(row.original),
+              },
+            ]}
+          />
+        </div>
+      ),
+      meta: { card: "actions" },
+    },
+  ];
 
   return (
     <>
       <PageHeader
-        title="Kelompok tamu"
+        title="Kelompok"
+        summary={
+          all.length > 0 && (
+            <>
+              <b className="font-semibold text-foreground">
+                {shown.reduce((sum, group) => sum + group.guestCount, 0)} tamu
+              </b>{" "}
+              di {shown.length} kelompok
+            </>
+          )
+        }
         // Saat masih kosong, tombolnya cukup satu: yang ada di kotak "Belum ada kelompok".
         actions={
-          groups.isSuccess && groups.data.length > 0 ? (
-            <Button onClick={() => setEditing({ kind: "new" })}>
-              <Plus className="size-4" aria-hidden />
-              Tambah kelompok
-            </Button>
-          ) : undefined
+          all.length > 0 && (
+            <AddButton noun="kelompok" onClick={() => setEditing({ kind: "new" })} />
+          )
         }
       />
 
       {groups.isError && <Alert tone="error">{groups.error.message}</Alert>}
-      {groups.isSuccess && groups.data.length === 0 ? (
+      {groups.isSuccess && all.length === 0 ? (
         <EmptyState
           icon={Users}
           title="Belum ada kelompok"
@@ -251,41 +290,23 @@ export function GroupsPage() {
           onAdd={() => setEditing({ kind: "new" })}
         />
       ) : (
-        // Satu kolom per pihak (berdampingan di layar lebar, bertumpuk di HP). Kolom kosong tetap
-        // tampil agar letak tiap pihak selalu sama.
-        <div className="grid items-start gap-6 lg:grid-cols-3 lg:gap-4">
-          {GROUP_SIDES.map((side) => {
-            const list = (groups.data ?? []).filter((g) => g.side === side);
-            const guestTotal = list.reduce((sum, g) => sum + g.guestCount, 0);
-            return (
-              <section key={side} className="flex flex-col gap-2" aria-label={labels[side]}>
-                <h2 className="flex items-baseline justify-between gap-2 px-1">
-                  <span className="text-base font-semibold">{labels[side]}</span>
-                  <span className="text-sm text-muted-foreground tabular-nums">
-                    {list.length} kelompok · {guestTotal} tamu
-                  </span>
-                </h2>
-                {list.length === 0 ? (
-                  <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                    Belum ada kelompok
-                  </p>
-                ) : (
-                  <ul className="divide-y rounded-xl border bg-card">
-                    {list.map((group) => (
-                      <GroupRow
-                        key={group.id}
-                        group={group}
-                        events={events.data ?? []}
-                        onEdit={() => setEditing({ kind: "edit", group })}
-                        onDelete={() => setDeleting(group)}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
-        </div>
+        <DataTable
+          columns={columns}
+          data={all}
+          getRowId={(group) => group.id}
+          hideToolbar
+          emptyText={groups.isPending ? "Memuat…" : "Belum ada kelompok di pihak ini."}
+          tabs={{
+            label: "Kelompok menurut pihak",
+            value: tab,
+            onChange: setTab,
+            items: GROUP_SIDES.map((side) => ({
+              value: side,
+              label: labels[side],
+              match: (group: Group) => group.side === side,
+            })),
+          }}
+        />
       )}
 
       <Dialog
@@ -297,7 +318,7 @@ export function GroupsPage() {
         {editing && (
           <GroupForm
             group={editing.kind === "edit" ? editing.group : null}
-            events={events.data ?? []}
+            events={events}
             onDone={() => setEditing(null)}
           />
         )}

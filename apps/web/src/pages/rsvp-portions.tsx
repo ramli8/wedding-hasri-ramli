@@ -3,65 +3,96 @@ import {
   estimatePortions,
   type PortionConfig,
   portionConfigSchema,
+  type RsvpListResponse,
   type RsvpRow,
 } from "@wedding/shared";
-import { SquarePen } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
-import { Dialog } from "@/components/kit/dialog";
+import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FormFooter } from "@/components/kit/invitation-kit";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "../lib/admin-api.js";
 
 const number = new Intl.NumberFormat("id-ID");
 
 /** Perkiraan porsi untuk katering: dihitung dari jawaban RSVP dan tiga anggapan yang bisa diubah. */
-export function PortionsCard({ rows, config }: { rows: RsvpRow[]; config: PortionConfig }) {
+export function PortionsDialog({
+  open,
+  onClose,
+  data,
+  error,
+}: {
+  open: boolean;
+  onClose: () => void;
+  data: RsvpListResponse | undefined;
+  error: Error | null;
+}) {
   const [editing, setEditing] = useState(false);
+  const close = () => {
+    setEditing(false);
+    onClose();
+  };
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title={editing ? "Ubah perkiraan porsi" : "Perkiraan porsi"}
+    >
+      {error ? (
+        <Alert tone="error">{error.message}</Alert>
+      ) : !data ? (
+        <p className="text-muted-foreground">Memuat…</p>
+      ) : editing ? (
+        <PortionsForm config={data.portions} onDone={() => setEditing(false)} />
+      ) : (
+        <Portions rows={data.items} config={data.portions} onEdit={() => setEditing(true)} />
+      )}
+    </Dialog>
+  );
+}
+
+function Portions({
+  rows,
+  config,
+  onEdit,
+}: {
+  rows: RsvpRow[];
+  config: PortionConfig;
+  onEdit: () => void;
+}) {
   const result = estimatePortions(rows, config);
   const parts = [
     ["Menjawab hadir", result.comingPeople],
-    [`Belum menjawab atau belum pasti (${config.unansweredPercent}%)`, result.undecidedPeople],
+    [`Belum jawab atau ragu (${config.unansweredPercent}%)`, result.undecidedPeople],
     ["Panitia dan keluarga", result.extraPeople],
   ] as const;
-
   return (
-    <Card className="gap-3 py-6">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-sm font-medium">Perkiraan porsi</CardTitle>
-        <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-          <SquarePen aria-hidden />
-          Ubah
-        </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4 md:flex-row md:items-center md:gap-10">
-        <p className="shrink-0 text-2xl font-bold tabular-nums">
-          {number.format(result.total)}{" "}
-          <span className="text-sm font-normal text-muted-foreground">porsi</span>
-        </p>
-        <dl className="grid flex-1 gap-1.5 text-sm md:max-w-md">
-          {parts.map(([label, value]) => (
-            <div key={label} className="flex items-baseline justify-between gap-4">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-medium tabular-nums">{number.format(value)}</dd>
-            </div>
-          ))}
-        </dl>
-      </CardContent>
+    <>
+      <dl className="divide-y">
+        {parts.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="tabular-nums">{number.format(value)}</dd>
+          </div>
+        ))}
+        <div className="flex items-baseline justify-between gap-4 py-2.5">
+          <dt className="font-medium">Jumlah porsi</dt>
+          <dd className="text-xl font-bold tabular-nums">{number.format(result.total)}</dd>
+        </div>
+      </dl>
       {result.undecidedGroups > 0 && (
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            {result.undecidedGroups} rombongan belum menjawab; jumlah orangnya belum diketahui.
-          </p>
-        </CardContent>
+        <p className="text-sm text-muted-foreground">
+          {result.undecidedGroups} rombongan belum menjawab; jumlah orangnya belum diketahui.
+        </p>
       )}
-      <Dialog open={editing} onClose={() => setEditing(false)} title="Ubah perkiraan porsi">
-        {editing && <PortionsForm config={config} onDone={() => setEditing(false)} />}
-      </Dialog>
-    </Card>
+      <DialogActions>
+        <Button variant="outline" onClick={onEdit}>
+          Ubah perkiraan
+        </Button>
+      </DialogActions>
+    </>
   );
 }
 

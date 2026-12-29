@@ -51,8 +51,25 @@ async function rowsWhere(tx: Executor, table: string, column: string, values: un
   return Array.from(found, (r) => r.row);
 }
 
-async function capture(tx: Executor, table: string, id: string | number) {
-  const root = await rowsWhere(tx, table, "id", [id]);
+/** Kunci baris: id, atau nama kolom dan nilainya untuk tabel berkunci gabungan (mis. rsvps). */
+type RowKey = string | number | Record<string, string>;
+
+async function rowByColumns(tx: Executor, table: string, key: Record<string, string>) {
+  const same = sql.join(
+    Object.entries(key).map(([name, value]) => sql`t.${ident(name)}::text = ${value}`),
+    sql` and `,
+  );
+  const found = await tx.execute<{ row: Row }>(
+    sql`select to_jsonb(t) as row from ${ident(table)} t where ${same}`,
+  );
+  return Array.from(found, (r) => r.row);
+}
+
+async function capture(tx: Executor, table: string, id: RowKey) {
+  const root =
+    typeof id === "object"
+      ? await rowByColumns(tx, table, id)
+      : await rowsWhere(tx, table, "id", [id]);
   const [row] = root;
   if (!row) return null;
   const softColumns = SOFT_COLUMNS[table];
@@ -115,7 +132,7 @@ async function primaryKey(tx: Executor, table: string): Promise<string[]> {
 export async function withUndo<T>(
   { db, config }: Pick<AppDeps, "db" | "config">,
   table: string,
-  id: string | number,
+  id: RowKey,
   remove: (tx: Db) => Promise<T>,
 ): Promise<{ undoId: string | null; result: T }> {
   const done = await db.transaction(async (tx) => {

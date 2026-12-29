@@ -11,10 +11,10 @@ import { ApiError } from "../api.js";
 import {
   addWalkin,
   changePax,
+  checkedInAt,
   checkIn,
   extractCode,
   handleScan,
-  isCheckedIn,
   undoCheckin,
 } from "./actions.js";
 import { facingFromLabel } from "./camera.js";
@@ -169,7 +169,7 @@ describe("check-in", () => {
     const second = await handleScan("ABC234", "qr");
     expect(second).toMatchObject({ status: "already", pax: 1, by: "perangkat ini" });
     expect(await db.outbox.count()).toBe(1);
-    expect(await isCheckedIn(budi.id)).toBe(true);
+    expect(await checkedInAt(budi.id)).not.toBeNull();
   });
 
   it("tamu yang sudah diterima perangkat lain (dari server) tidak dicatat ulang", async () => {
@@ -186,7 +186,13 @@ describe("check-in", () => {
   it("kode tidak dikenal, atau bukan kode, menjadi invalid", async () => {
     await seed(guest());
     expect(await handleScan("ZZZZZZ")).toMatchObject({ status: "invalid", code: "ZZZZZZ" });
-    expect(await handleScan("ngawur")).toMatchObject({ status: "invalid" });
+    expect(await handleScan("ZZZZZZ")).toMatchObject({ reason: "unknown" });
+    // QR lain (mis. QRIS) dibedakan dari kode undangan yang tidak ada di data HP ini.
+    expect(await handleScan("https://contoh.id/bayar")).toMatchObject({
+      status: "invalid",
+      reason: "foreign",
+    });
+    expect(await handleScan("ngawur", "code")).toMatchObject({ reason: "unknown" });
     expect(await pendingCount()).toBe(0);
   });
 
@@ -223,7 +229,7 @@ describe("koreksi", () => {
     await undoCheckin(first.checkinId);
     const kinds = (await db.outbox.orderBy("createdAt").toArray()).map((e) => e.kind);
     expect(kinds).toEqual(["checkin", "undo"]);
-    expect(await isCheckedIn(budi.id)).toBe(false);
+    expect(await checkedInAt(budi.id)).toBeNull();
 
     expect((await handleScan("ABC234")).status).toBe("ok");
   });

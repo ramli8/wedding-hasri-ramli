@@ -1,8 +1,7 @@
 /*
- * Warna halaman tamu (28 Des 2026): cokelat gelap dari kayu dekor pelaminan, putih hangat, dan hijau
- * daun. Bagian undangan bergantian putih hangat (`u-terang`) dan cokelat; isi ada di kartu putih; hijau
- * hanya aksen kecil (tombol, pilihan aktif, tanda), jangan dipakai sebagai latar satu bagian penuh.
- * Keputusannya ada di docs/rancangan.md §14 "Undangan dua nada".
+ * Warna halaman tamu (28 Des 2026): cokelat gelap dari kayu dekor pelaminan untuk seluruh
+ * latar, isi di kartu putih, dan hijau daun hanya aksen kecil (tombol, pilihan aktif, tanda), jangan dipakai sebagai latar satu bagian penuh.
+ * Keputusannya ada di docs/rancangan.md §14 "Latar cokelat menyatu".
  *
  * Satu sumber untuk sampul, seluruh undangan, dan halaman foto photobooth (`.guest-photo`). QR dan
  * gambar tiket digambar di canvas yang tidak membaca token CSS, jadi nilainya disalin di warna.ts dan
@@ -25,7 +24,6 @@ body:has(:is(.und, .guest-photo)),
   /* Kartu dan tulisan di atas foto; --tinta = tulisan di atas putih */
   --paper: #ffffff;
   --tinta: #2e2018;
-  --kartu-tepi: transparent;
   /* Hijau: --daun tombol dan tanda, --daun-2 tulisan, --sage panel kecil; --di-daun = tulisan di atas --daun */
   --daun: #a5bd8c;
   --daun-2: #c3d3b0;
@@ -38,9 +36,8 @@ body:has(:is(.und, .guest-photo)),
   --galat: #ffb8a6;
 }
 
-/* Bagian putih hangat dan kartu putih: token yang sama dengan nilai untuk di atas latar terang, jadi
-   isinya tidak perlu aturan warna sendiri */
-.und .u-terang,
+/* Kartu putih: token yang sama dengan nilai untuk di atas latar terang, jadi isinya tidak perlu aturan
+   warna sendiri */
 :is(.und, .guest-photo) .u-kartu {
   --bg-2: #f3f0eb;
   --ink: var(--tinta);
@@ -56,11 +53,7 @@ body:has(:is(.und, .guest-photo)),
   --galat: #a3321f;
   color: var(--ink);
 }
-.und .u-terang {
-  --bg: #f8f5f1;
-  --kartu-tepi: #e2d9cf;
-}
 :is(.und, .guest-photo) .u-kartu {
   background: var(--paper);
-  border: 1px solid var(--kartu-tepi);
+  border: 1px solid transparent;
 }

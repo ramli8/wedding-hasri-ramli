@@ -25,6 +25,8 @@ type DialogProps = {
   description?: string;
   /** Lebar lebih besar untuk formulir panjang. */
   wide?: boolean;
+  /** Isinya langsung tersimpan atau hanya saringan: menutupnya tidak pernah ditanyakan. */
+  instant?: boolean;
   children: ReactNode;
 };
 
@@ -41,6 +43,9 @@ export function DialogActions({ children }: { children: ReactNode }) {
   );
 }
 
+/** Huruf judul yang sama dengan judul halaman (`PageHeader`). */
+export const DIALOG_TITLE = "pe-6 font-serif text-2xl leading-tight font-normal break-words";
+
 /** Berapa lama setelah Simpan ditekan pesan galat yang muncul masih dianggap hasil Simpan itu. */
 const SUBMIT_ERROR_WINDOW_MS = 15_000;
 
@@ -53,7 +58,15 @@ const SUBMIT_ERROR_WINDOW_MS = 15_000;
  * tombol X menanyakan "Buang perubahan?" bila ada isian yang berubah. Tombol Batal dan simpan yang
  * berhasil menutup langsung (pemanggil memanggil `onClose` sendiri).
  */
-export function Dialog({ open, onClose, title, description, wide, children }: DialogProps) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  description,
+  wide,
+  instant,
+  children,
+}: DialogProps) {
   const dirty = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
@@ -103,7 +116,7 @@ export function Dialog({ open, onClose, title, description, wide, children }: Di
   }, [open]);
 
   const requestClose = () => {
-    if (dirty.current) setConfirming(true);
+    if (dirty.current && !instant) setConfirming(true);
     else onClose();
   };
 
@@ -137,8 +150,8 @@ export function Dialog({ open, onClose, title, description, wide, children }: Di
             "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[92dvh] max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:pb-[max(1.5rem,env(safe-area-inset-bottom))]",
           )}
         >
-          <DialogHeader>
-            <DialogTitle>{lastTitle.current}</DialogTitle>
+          <DialogHeader className="text-start">
+            <DialogTitle className={DIALOG_TITLE}>{lastTitle.current}</DialogTitle>
             <DialogDescription className={description ? undefined : "sr-only"}>
               {description ?? lastTitle.current}
             </DialogDescription>
@@ -149,8 +162,8 @@ export function Dialog({ open, onClose, title, description, wide, children }: Di
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Buang perubahan?</AlertDialogTitle>
+          <AlertDialogHeader className="text-start">
+            <AlertDialogTitle className={DIALOG_TITLE}>Buang perubahan?</AlertDialogTitle>
             <AlertDialogDescription>
               Isian di “{title}” belum disimpan dan akan hilang bila ditutup.
             </AlertDialogDescription>

@@ -10,7 +10,7 @@ import "./sampul.css";
  * sendiri dengan huruf sambung (pola 21st.dev "Apple Hello Effect", di sini garis tepi teks SVG
  * yang lalu diisi), tanggal, sapaan tamu, dan tombol "Buka undangan" (28 Des 2026; penunjuk geser tanpa
  * teks tidak dimengerti semua tamu). Dibuka dengan tombolnya, geser ke atas (HP), gulir atau tombol panah
- * (desktop). Buka = sampul diangkat seperti lembaran: ikut jari 1:1, lalu meluncur ke atas, sementara
+ * (desktop). Buka = sampul diangkat seperti lembaran bersudut bulat: ikut jari 1:1, lalu meluncur ke atas, sementara
  * halaman di bawahnya ikut naik sedikit (paralaks). Hanya `translate`, supaya mulus di HP. Warna foto
  * hanya mengikuti tone foto fotografer, bukan tata letaknya.
  */
@@ -18,7 +18,7 @@ const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Jarak geser (px) yang membuka sampul; di bawahnya sampul kembali ke tempat. */
 const SWIPE = 70;
 /** Lama sampul meluncur ke atas saat dibuka (ms); sama dengan transisi di sampul.css. */
-const LIFT = 750;
+const LIFT = 1000;
 
 /** Batas menunggu huruf tulisan tangan (ms); lewat dari ini nama tetap ditulis dengan huruf cadangan. */
 const TUNGGU_HURUF = 5000;
@@ -53,7 +53,7 @@ export function Sampul({
   guest: string | null;
 }) {
   const d = useUndangan();
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<false | "tombol" | "geser">(false);
   const saved = useNamaTamu();
   const [nama, setNama] = useState("");
   const sapa = guest ?? (saved || null);
@@ -65,10 +65,10 @@ export function Sampul({
   const root = useRef<HTMLDivElement>(null);
   const hurufSiap = useHurufSiap();
 
-  const open = () => {
+  const open = (cara: "tombol" | "geser" = "tombol") => {
     if (opening) return;
     if (guest === null && !saved && nama.trim()) setNamaTamu(nama);
-    setOpening(true);
+    setOpening(cara);
     onOpen();
     setTimeout(onGone, reduce() ? 300 : LIFT);
   };
@@ -104,7 +104,7 @@ export function Sampul({
       el.classList.remove("drag");
       // Usapan cepat: gerakan rata-rata > 0,35 px/ms dan dilepas tanpa berhenti dulu.
       const flick = dy > 24 && dy / Math.max(1, tm - t) > 0.35 && e.timeStamp - tm < 120;
-      if (e.type === "pointerup" && (dy > SWIPE || flick)) openRef.current();
+      if (e.type === "pointerup" && (dy > SWIPE || flick)) openRef.current("geser");
       else pull(0);
     };
     const onWheel = (e: WheelEvent) => {
@@ -138,7 +138,7 @@ export function Sampul({
   return (
     <div
       ref={root}
-      className={`sampul u-orn u-orn-panel ${opening ? "out" : ""}`}
+      className={`sampul ${opening ? `out ${opening}` : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={`Undangan pernikahan ${bride} dan ${groom}`}
@@ -197,7 +197,7 @@ export function Sampul({
             />
           </form>
         )}
-        <button type="button" className="sampul-buka" onClick={open}>
+        <button type="button" className="sampul-buka" onClick={() => open()}>
           Buka undangan
         </button>
       </footer>

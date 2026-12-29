@@ -4,7 +4,6 @@ import { formatEventDate, type PublicRundown, shiftTime } from "@wedding/shared"
 import { CalendarClock, Loader2, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/kit/alert";
-import { Badge } from "@/components/ui/badge";
 import { ThemeProvider } from "@/context/theme-provider";
 import { useDocumentTitle } from "@/lib/document-title";
 import { cn } from "@/lib/utils";
@@ -111,7 +110,7 @@ export function PublicRundownPage() {
                             <div className="min-w-0 flex-1">
                               <p className="flex flex-wrap items-center gap-2 font-medium">
                                 {item.title}
-                                {isNow && <Badge>Sekarang</Badge>}
+                                {isNow && <span className="font-semibold">Sekarang</span>}
                               </p>
                               {item.pic && (
                                 <p className="text-sm text-muted-foreground">PJ: {item.pic}</p>

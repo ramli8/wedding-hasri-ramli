@@ -4,7 +4,7 @@ import { Button } from "@/components/kit/button";
 import { Field } from "@/components/kit/field";
 import { MoneyInput } from "@/components/kit/money-input";
 import { Input } from "@/components/ui/input";
-import { GoodsGrid } from "../../pages/buwuh/goods-grid.js";
+import { GoodsEditor } from "../../pages/buwuh/goods-grid.js";
 
 export type BuwuhValue = {
   /** Uang ATAU barang: yang tidak dipilih diabaikan saat disimpan. */
@@ -176,9 +176,13 @@ export function BuwuhFields({
               {errors.gift}
             </p>
           )}
-          {/* Sama dengan HP meja: baris barang dengan tombol − jumlah + (− sampai 0 = hapus). */}
-          <div className="buwuh flex flex-col gap-2.5 rounded-xl p-3">
-            <GoodsGrid catalog={catalog} items={value.items} onChange={(items) => set({ items })} />
+          {/* Sama dengan HP meja: kartu barang dan papan jumlah. */}
+          <div className="rounded-xl bg-muted p-3">
+            <GoodsEditor
+              catalog={catalog}
+              items={value.items}
+              onChange={(items) => set({ items })}
+            />
           </div>
         </fieldset>
       )}

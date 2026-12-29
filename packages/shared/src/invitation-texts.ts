@@ -9,7 +9,6 @@ export const INVITATION_TEXT_DEFAULTS = {
   sampulKepada: "Kepada Yth.",
   pembukaSalam: "Assalamu’alaikum warahmatullahi wabarakatuh",
   pembukaKalimat: "Berawal dari pinjam catatan,\nberlanjut selamanya.",
-  mempelaiJudul: "Kami yang berbahagia",
   mempelaiWanita: "Mempelai wanita",
   mempelaiPria: "Mempelai pria",
   ceritaJudul: "Cerita kami",
@@ -49,86 +48,6 @@ export const INVITATION_TEXT_LONG: InvitationTextKey[] = [
   "infoPengantar",
   "penutupTeks",
   "penutupUsai",
-];
-
-/** Kelompok isian di tab Teks: judul kelompok dan label tiap isian. */
-export const INVITATION_TEXT_GROUPS: {
-  title: string;
-  fields: { key: InvitationTextKey; label: string }[];
-}[] = [
-  {
-    title: "Sampul dan pembuka",
-    fields: [
-      { key: "sampulLabel", label: "Label sampul" },
-      { key: "sampulKepada", label: "Sapaan tamu" },
-      { key: "pembukaSalam", label: "Salam pembuka" },
-      { key: "pembukaKalimat", label: "Kalimat pembuka" },
-    ],
-  },
-  {
-    title: "Mempelai",
-    fields: [
-      { key: "mempelaiJudul", label: "Judul" },
-      { key: "mempelaiWanita", label: "Sebutan mempelai wanita" },
-      { key: "mempelaiPria", label: "Sebutan mempelai pria" },
-    ],
-  },
-  {
-    title: "Cerita dan galeri",
-    fields: [
-      { key: "ceritaJudul", label: "Judul cerita" },
-      { key: "ceritaInstagram", label: "Teks tautan Instagram" },
-      { key: "galeriJudul", label: "Judul galeri" },
-    ],
-  },
-  {
-    title: "Acara",
-    fields: [{ key: "acaraJudul", label: "Judul" }],
-  },
-  {
-    title: "Konfirmasi kehadiran",
-    fields: [{ key: "rsvpJudul", label: "Judul" }],
-  },
-  {
-    title: "Setelah acara",
-    fields: [
-      { key: "usaiJudul", label: "Judul" },
-      { key: "usaiTeks", label: "Teks" },
-      { key: "penutupUsai", label: "Teks penutup" },
-    ],
-  },
-  {
-    title: "Foto dari tamu",
-    fields: [
-      { key: "fotoJudul", label: "Judul" },
-      { key: "fotoPengantar", label: "Pengantar" },
-    ],
-  },
-  {
-    title: "Tanda kasih",
-    fields: [
-      { key: "kadoJudul", label: "Judul" },
-      { key: "kadoPengantar", label: "Pengantar" },
-      { key: "kadoAmplop", label: "Tombol amplop" },
-      { key: "kadoWishlist", label: "Tombol daftar kado" },
-    ],
-  },
-  {
-    title: "Informasi dan ucapan",
-    fields: [
-      { key: "infoJudul", label: "Judul informasi" },
-      { key: "infoPengantar", label: "Pengantar informasi" },
-      { key: "ucapanJudul", label: "Judul ucapan" },
-    ],
-  },
-  {
-    title: "Penutup",
-    fields: [
-      { key: "penutupJudul", label: "Judul" },
-      { key: "penutupTeks", label: "Teks" },
-      { key: "penutupSalam", label: "Salam" },
-    ],
-  },
 ];
 
 /**

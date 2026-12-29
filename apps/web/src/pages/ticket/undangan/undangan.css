@@ -7,15 +7,16 @@
 @import "./ornamen.css";
 
 /*
- * Halaman undangan tamu. Warna dari warna.css: bagian bergantian putih hangat (`u-terang`) dan cokelat
- * (`u-gelap`, dengan ornamen samar), isi di kartu putih (`u-kartu`), aksen hijau. Kelas berawalan `u-`.
+ * Halaman undangan tamu. Warna dari warna.css: satu latar cokelat, isi di kartu putih (`u-kartu`), aksen
+ * hijau. Ornamen hanya di Cerita dan e-tiket (ornamen.css). Kelas berawalan `u-`.
  *
  * Peran huruf: Corinthia untuk nama dan aksen, Marcellus untuk judul, nama, dan tahun, Albert Sans untuk
  * teks baca (paling kecil 16px; keterangan 15px, waktu 14px) dan semua yang bisa diketuk. Marcellus hanya
  * punya satu tebal dan tidak punya miring.
  *
- * Satu aturan jarak. HP: tepi 16, judul 64 dari atas, judul ke isi 32, isi ke bawah 80, isi kartu 20.
- * Laptop: 140, 56, 140, isi kartu 24. Antarkartu 12 di keduanya.
+ * Satu aturan jarak. HP: tepi 16, judul 44 dari atas, judul ke isi 32, isi ke bawah 80, isi kartu 20.
+ * Laptop: 64, 56, 140, isi kartu 24. Antarkartu 12 di keduanya. Bagian pertama setelah foto pembuka sedikit
+ * lebih lega (56 dan 116).
  */
 .und {
   --serif: "Marcellus", "Times New Roman", serif;
@@ -28,6 +29,7 @@
   --r-2: 16px;
   --kop: clamp(32px, 3.9vw, 56px);
   --isi: 20px;
+  --atas: clamp(44px, 4.4vw, 64px);
   min-height: 100svh;
   background: var(--bg);
   color: var(--ink);
@@ -83,18 +85,19 @@ body:has(.und) {
   padding: 0 var(--gut);
 }
 .u-sec {
-  padding-block: clamp(64px, 9.7vw, 140px) clamp(80px, 9.7vw, 140px);
+  padding-block: var(--atas) clamp(80px, 9.7vw, 140px);
 }
-.u-terang {
-  background: var(--bg);
+.und > [aria-label="Pembuka"] + section {
+  --atas: clamp(56px, 8vw, 116px);
 }
 
-/* Bagian cokelat; ornamennya di ornamen.css */
-.u-gelap {
-  position: relative;
-  background: var(--bg);
-}
-.u-gelap > * {
+/*
+ * Semua bagian berada di satu latar cokelat (.und), jadi tidak ada sambungan yang terlihat; selingannya
+ * kartu putih. Jangan memberi bagian latar sendiri: bagian putih dan cokelat sudah dicoba dengan garis
+ * lurus, warna yang ikut gulir, gradasi, dan lembar bersudut bulat, dan semuanya ditolak.
+ */
+.und > section,
+.und > section > * {
   position: relative;
 }
 
@@ -103,7 +106,7 @@ body:has(.und) {
   font: 500 15px / 1.4 var(--sans);
   color: var(--mute);
 }
-/* 34px di HP, mengecil di bawah 390px supaya "Kami yang berbahagia" tetap sebaris di HP 360px */
+/* 34px di HP, mengecil di bawah 390px supaya judul terpanjang ("Konfirmasi kehadiran") tetap sebaris di HP 360px */
 .u-h2 {
   font: 400 clamp(30px, max(min(8.7vw, 34px), 4.86vw), 70px) / 1.15 var(--serif);
   letter-spacing: -0.01em;
@@ -188,9 +191,6 @@ body:has(.und) {
   background: transparent;
   color: var(--ink);
 }
-.und .u-terang .u-btn.garis {
-  background: var(--paper);
-}
 .und .u-btn.garis:hover {
   border-color: var(--daun);
 }
@@ -230,19 +230,17 @@ body:has(.und) {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
-.u-petak {
+.u-ikon {
   flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--bg-2);
+  width: 24px;
+  height: 24px;
   color: var(--daun);
 }
-.u-petak svg {
-  width: 20px;
-  height: 20px;
+.u-ikon svg {
+  width: 22px;
+  height: 22px;
 }
 .u-panah {
   flex: none;
@@ -334,10 +332,13 @@ body:has(.und) {
   overflow: hidden;
   text-align: center;
 }
-/* Foto dipudarkan lewat mask pada fotonya sendiri (latar halaman sudah --bg), bukan lapisan di atasnya:
-   lapisan terpisah bisa dibulatkan ke piksel berbeda sehingga baris terakhir foto lolos sebagai garis tipis. */
+/* Foto berhenti sebelum tepi bawah layar dan melebur ke latar, supaya kalimatnya berada di atas cokelat,
+   bukan di atas gaun. Dipudarkan lewat mask pada fotonya sendiri (latar
+   halaman sudah --bg), bukan lapisan di atasnya: lapisan terpisah bisa dibulatkan ke piksel berbeda
+   sehingga baris terakhir foto lolos sebagai garis tipis. */
 .u-pb > .u-cover {
-  mask-image: linear-gradient(180deg, #000 48%, rgb(0 0 0 / 0.14) 73%, transparent 86%);
+  height: 86%;
+  mask-image: linear-gradient(#000 40%, rgb(0 0 0 / 0.5) 64%, rgb(0 0 0 / 0.1) 82%, transparent);
 }
 .u-pb::before {
   content: "";
@@ -358,27 +359,31 @@ body:has(.und) {
   position: absolute;
   z-index: 2;
   inset: max(24px, env(safe-area-inset-top)) var(--gut) auto;
+  color: var(--paper);
   font: 400 clamp(14px, max(min(3.85vw, 15px), 1.1vw), 16px) / 1.6 var(--sans);
 }
+/* Baris awal kecil sebagai pengantar, baris terakhir besar dan putih seperti nama mempelai di sampul */
 .u-pb-kalimat {
   position: absolute;
   z-index: 2;
-  inset: auto var(--gut) clamp(48px, 8.4svh, 96px);
+  inset: auto var(--gut) clamp(44px, 7.5svh, 76px);
   display: grid;
-  gap: 6px;
-  font: 400 clamp(21px, max(min(6.4vw, 30px), 2.9vw), 42px) / 1.4 var(--serif);
+  gap: clamp(10px, 0.9vw, 14px);
+  color: var(--ink-2);
+  font: 400 clamp(18px, max(min(5vw, 24px), 1.9vw), 28px) / 1.4 var(--serif);
 }
 .u-pb-kalimat .u-script {
-  font-size: 2.45em;
-  line-height: 1.1;
-  color: var(--daun-2);
+  font-size: clamp(54px, max(min(16.8vw, 100px), 8.8vw), 130px);
+  line-height: 0.95;
+  word-spacing: 0.1em;
+  color: var(--ink);
 }
 
 /* ================= mempelai ================= */
 
 .u-mp-grid {
   display: grid;
-  gap: 52px;
+  gap: 40px;
   grid-template-columns: minmax(0, 1fr);
   max-width: 880px;
   margin: 0 auto;
@@ -390,6 +395,7 @@ body:has(.und) {
   }
 }
 .u-mp-card {
+  position: relative;
   display: grid;
   align-content: start;
   gap: 18px;
@@ -420,6 +426,25 @@ body:has(.und) {
   inset: auto 0 24px;
   font-size: clamp(72px, 7vw, 88px);
   color: var(--paper);
+}
+/* "dan" di antara kedua nama, seukuran .u-mp-name supaya terbaca satu tulisan. HP: di antara kedua foto.
+   Mulai 700px: di celah kedua foto, segaris dengan namanya (tinggi foto = 4/3 lebar kartu). */
+.u-mp-dan {
+  margin: 2px 0 4px;
+  font-size: clamp(72px, 7vw, 88px);
+  line-height: 0.87;
+  color: var(--paper);
+}
+@media (min-width: 700px) {
+  .u-mp-dan {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: -14px;
+    margin: calc(400% / 3 - 24px) 0 0;
+    line-height: 0.9;
+    transform: translate(-50%, -100%);
+  }
 }
 .u-mp-info {
   display: grid;
@@ -523,6 +548,37 @@ body:has(.und) {
 .u-cr-body p + p {
   margin-top: 0.7em;
 }
+/* Cerita yang punya foto: penanda kecil, diketuk untuk melihatnya besar. Di HP di kanan tahun dan
+   judul, teksnya mengalir di sekelilingnya; di layar lebar di bawah tahun. */
+.u-cr-row.ada-foto {
+  display: block;
+  padding-left: 38px;
+}
+.ada-foto .u-cr-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.ada-foto :is(.u-cr-year, .u-cr-place) {
+  display: block;
+}
+.und .u-cr-foto {
+  float: right;
+  width: 70px;
+  height: 80px;
+  margin: 4px 0 8px 16px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+.u-cr-foto img {
+  transition: transform 0.4s ease;
+}
+.u-cr-foto:hover img {
+  transform: scale(1.04);
+}
 @media (min-width: 860px) {
   .u-cr-garis {
     max-width: 858px;
@@ -537,6 +593,26 @@ body:has(.und) {
   .u-cr-row:nth-child(even) {
     grid-template-areas: "year dot title" "place dot body";
     text-align: left;
+  }
+  .u-cr-row.ada-foto {
+    display: grid;
+    grid-template: "title dot year" auto "body dot place" auto "body dot foto" 1fr / 1fr 18px 1fr;
+    padding-left: 0;
+  }
+  .u-cr-row.ada-foto:nth-child(even) {
+    grid-template-areas: "year dot title" "place dot body" "foto dot body";
+  }
+  .ada-foto .u-cr-dot {
+    position: relative;
+  }
+  .und .u-cr-foto {
+    grid-area: foto;
+    align-self: start;
+    justify-self: start;
+    margin: 12px 0 0;
+  }
+  .und .u-cr-row:nth-child(even) .u-cr-foto {
+    justify-self: end;
   }
   .u-cr-row :is(.u-cr-year, .u-cr-place) {
     text-align: left;
@@ -729,6 +805,13 @@ body:has(.und) {
   max-height: calc(100svh - 200px);
   border-radius: 6px;
   object-fit: contain;
+}
+/* Ruang untuk keterangan di bawah foto */
+.u-lb-slide:has(.u-lb-cap) {
+  padding-bottom: 150px;
+}
+.u-lb-slide:has(.u-lb-cap) .u-lb-img {
+  max-height: calc(100svh - 234px);
 }
 .und .u-lb :is(.u-lb-x, .u-lb-nav) {
   position: absolute;
@@ -1105,7 +1188,7 @@ body:has(.und) {
 .u-tk {
   --lekuk: 22px;
   display: grid;
-  grid-template: "lbl kode" auto "qr qr" auto "tamu tamu" auto "simpan simpan" auto / 1fr auto;
+  grid-template: "kain kain" auto "lbl kode" auto "qr qr" auto "tamu tamu" auto "simpan simpan" auto / 1fr auto;
   align-items: center;
   padding: var(--isi);
   border-radius: var(--r);
@@ -1136,6 +1219,9 @@ body:has(.und) {
   font: 400 28px / 1.3 var(--serif);
   overflow-wrap: anywhere;
 }
+.u-tk-tamu b.panjang {
+  font-size: 22px;
+}
 .u-tk-tamu span {
   font: 400 15px / 1.5 var(--sans);
   color: var(--mute);
@@ -1162,7 +1248,7 @@ body:has(.und) {
   top: calc(var(--lekuk) / -2 - 0.75px);
   width: var(--lekuk);
   height: var(--lekuk);
-  border: 1px solid var(--kartu-tepi);
+  border: 1px solid transparent;
   border-radius: 50%;
   background: var(--bg);
 }
@@ -1176,11 +1262,11 @@ body:has(.und) {
 }
 @media (min-width: 860px) {
   .u-rv {
-    max-width: 800px;
+    max-width: 880px;
     gap: 40px;
   }
   .u-tk {
-    grid-template: "qr lbl kode simpan" auto "qr tamu tamu simpan" 1fr / 200px 1fr auto auto;
+    grid-template: "kain qr lbl kode simpan" auto "kain qr tamu tamu simpan" 1fr / 52px 184px 1fr auto auto;
     column-gap: 24px;
   }
   .u-tk-qr {
@@ -1196,7 +1282,10 @@ body:has(.und) {
     text-align: left;
   }
   .u-tk-tamu b {
-    font-size: 32px;
+    font-size: 30px;
+  }
+  .u-tk-tamu {
+    margin-top: 10px;
   }
   .u-tk-simpan {
     align-self: stretch;
@@ -1835,9 +1924,6 @@ body:has(.und) {
   font: 400 15px / 1.5 var(--sans);
   color: var(--daun-2);
 }
-.u-terang .u-uc-admin {
-  color: var(--daun);
-}
 .u-uc-more {
   display: flex;
   justify-content: center;
@@ -1895,24 +1981,28 @@ body:has(.und) {
 
 /* ================= penutup ================= */
 
-/* HP: foto di atas yang memudar, tulisannya di latar polos. Laptop: dua kolom seperti sampul. */
+/* HP: ucapan terima kasih menyambung langsung dari Ucapan, lalu fotonya muncul perlahan dari
+   latar sebagai gambar terakhir. Laptop: dua kolom seperti sampul, tepi fotonya melebur ke latar. */
 .u-pt {
   position: relative;
-  background: var(--bg);
+  display: flex;
+  flex-direction: column;
   text-align: center;
 }
 .u-pt > * {
   position: relative;
 }
 .u-pt-foto {
-  height: 66svh;
-  min-height: 400px;
-  mask-image: linear-gradient(180deg, #000 50%, rgb(0 0 0 / 0.14) 88%, transparent 99%);
+  order: 1;
+  height: 84svh;
+  min-height: 480px;
+  margin-top: 36px;
+  mask-image: linear-gradient(transparent, #000 30%);
 }
 .u-pt-txt {
   display: grid;
   justify-items: center;
-  padding: 0 var(--gut) max(72px, env(safe-area-inset-bottom));
+  padding: var(--atas) var(--gut) 0;
 }
 .u-pt-s {
   font-size: clamp(68px, 8.3vw, 120px);
@@ -1935,16 +2025,36 @@ body:has(.und) {
     min-height: 560px;
   }
   .u-pt-foto {
+    order: 0;
     height: 100%;
     min-height: 0;
-    mask-image: none;
+    margin: 0;
+    mask-image:
+      linear-gradient(transparent, #000 32%), linear-gradient(90deg, #000 56%, transparent);
+    mask-composite: intersect;
   }
   .u-pt-txt {
     align-content: center;
-    padding-bottom: 0;
+    padding-top: 0;
   }
   .u-pt-txt p {
     margin-top: 32px;
+  }
+}
+
+/* Foto di atas judul Ucapan, hanya HP: tepi atas dan bawahnya melebur ke latar supaya deretan kartu putih
+   ada jedanya. Di layar lebar foto galeri (900px) belum cukup tajam. */
+.u-uc-foto {
+  height: 400px;
+  margin: calc(var(--atas) * -1) calc(var(--gut) * -1) -6px;
+  mask-image: linear-gradient(transparent, #000 34%, #000 66%, transparent);
+}
+.u-uc-foto .u-cover {
+  object-position: 50% 78%;
+}
+@media (min-width: 700px) {
+  .u-uc-foto {
+    display: none;
   }
 }
 

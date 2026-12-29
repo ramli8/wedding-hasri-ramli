@@ -65,6 +65,13 @@ export const guestsQuery = (query: GuestQuery) =>
     placeholderData: (previous) => previous,
   });
 
+/** Satu tamu, untuk dialog yang tetap terbuka walau tamunya pindah tab setelah diubah. */
+export const guestQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["guests", "one", id],
+    queryFn: async () => (await adminApi.guests.get(id)).guest,
+  });
+
 /** Pesan WhatsApp hari ini. Kuncinya di bawah "guests" agar ikut segar setiap pesan ditandai. */
 export const sentTodayQuery = queryOptions({
   queryKey: ["guests", "sent-today"],
@@ -90,6 +97,8 @@ export function useRefresh() {
       | "guest-uploads"
       | "seo"
       | "events"
+      | "home"
+      | "rsvp"
       | "groups"
       | "guests"
       | "devices"
@@ -124,7 +133,7 @@ export const boothPhotosQuery = (page: number) =>
     refetchInterval: 30_000,
   });
 
-export const guestbookQuery = (query: { page: number; hidden?: boolean }) =>
+export const guestbookQuery = (query: { page: number; hidden?: boolean; q?: string }) =>
   queryOptions({
     queryKey: ["guestbook", query],
     queryFn: () => adminApi.guestbook.list(query),

@@ -1,6 +1,7 @@
-import { Check, Loader2, Plus } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { BottomSheet } from "./bottom-sheet.js";
+import { BottomSheet } from "@/components/device/bottom-sheet";
+import { BIG_INPUT, BigButton, ChoiceChip } from "@/components/device/controls";
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -14,6 +15,7 @@ export function NameSheet({
   open,
   onClose,
   summary,
+  known,
   name,
   address,
   onNameChange,
@@ -27,6 +29,8 @@ export function NameSheet({
   open: boolean;
   onClose: () => void;
   summary: string;
+  /** Catatan lain di HP ini dengan nama yang sama. */
+  known: string | null;
   name: string;
   address: string;
   onNameChange: (value: string) => void;
@@ -59,13 +63,6 @@ export function NameSheet({
     onSave();
   }
 
-  const input =
-    "h-14 w-full rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-surface)] px-4 text-lg outline-none focus:border-2 focus:border-[var(--bw-accent)]";
-  const chip =
-    "bw-press h-11 max-w-full truncate rounded-full border px-4 text-[15px] font-semibold";
-  const chipOn = "border-[var(--bw-accent)] bg-[var(--bw-accent)] text-[var(--bw-on-accent)]";
-  const chipOff = "border-[var(--bw-line-strong)] bg-[var(--bw-surface)]";
-
   return (
     <BottomSheet
       open={open}
@@ -74,9 +71,14 @@ export function NameSheet({
     >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="buwuh-nama" className="text-sm font-bold">
-            Nama
-          </label>
+          <div className="flex items-baseline justify-between gap-3">
+            <label htmlFor="buwuh-nama" className="shrink-0 font-semibold">
+              Nama
+            </label>
+            <span role="status" className="min-w-0 truncate text-sm font-medium text-warning-ink">
+              {known && `Sudah ada: ${known}`}
+            </span>
+          </div>
           <input
             id="buwuh-nama"
             ref={nameRef}
@@ -97,47 +99,42 @@ export function NameSheet({
               if (showInput) document.getElementById("buwuh-alamat")?.focus();
               else e.currentTarget.blur();
             }}
-            className={`${input} font-semibold ${showError && missingName ? "border-2 border-[var(--bw-danger)]" : ""}`}
+            className={`${BIG_INPUT} font-medium`}
           />
           {showError && missingName && (
-            <span className="text-sm font-semibold text-[var(--bw-danger)]">Nama wajib diisi</span>
+            <span className="font-semibold text-destructive-ink">Nama wajib diisi</span>
           )}
         </div>
 
         <fieldset className="flex min-w-0 flex-col gap-3">
-          <legend className="mb-1.5 text-sm font-bold">Alamat</legend>
+          <legend className="mb-1.5 font-semibold">Alamat</legend>
           {addresses.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {addresses.map((value) => {
                 const on = sameText(value, address);
                 return (
-                  <button
+                  <ChoiceChip
                     key={value}
-                    type="button"
-                    aria-pressed={on}
+                    selected={on}
                     onClick={() => {
                       setTyping(false);
                       onAddressChange(on ? "" : value);
                     }}
-                    className={`${chip} ${on ? chipOn : chipOff}`}
                   >
                     {value}
-                  </button>
+                  </ChoiceChip>
                 );
               })}
-              <button
-                type="button"
-                aria-pressed={showInput}
+              <ChoiceChip
+                selected={showInput}
                 onClick={() => {
                   setTyping(true);
                   if (inList) onAddressChange("");
                   requestAnimationFrame(() => document.getElementById("buwuh-alamat")?.focus());
                 }}
-                className={`${chip} flex items-center gap-1 border-dashed ${showInput ? chipOn : chipOff}`}
               >
-                <Plus className="size-4" aria-hidden />
                 Lainnya
-              </button>
+              </ChoiceChip>
             </div>
           )}
           {showInput && (
@@ -151,30 +148,22 @@ export function NameSheet({
               spellCheck={false}
               enterKeyHint="done"
               onChange={(e) => onAddressChange(e.target.value)}
-              className={`${input} mt-1`}
+              className={`${BIG_INPUT} font-medium`}
             />
           )}
         </fieldset>
 
         {/* Menempel di dasar lembar: tetap terlihat walau isi lembar lebih tinggi dari layar. */}
-        <div className="sticky -bottom-4 -mx-4 mt-1 flex flex-col gap-1 bg-[var(--bw-surface)] px-4 pt-1 pb-1">
-          <button
-            type="submit"
-            disabled={busy}
-            className="bw-press flex h-14 items-center justify-center gap-2 rounded-2xl bg-[var(--bw-accent)] text-[17px] font-extrabold text-[var(--bw-on-accent)] disabled:opacity-60"
-          >
-            {busy ? (
-              <Loader2 className="size-5 animate-spin" aria-hidden />
-            ) : (
-              <Check className="size-5" strokeWidth={2.5} aria-hidden />
-            )}
+        <div className="sticky -bottom-4 -mx-4 mt-1 flex flex-col gap-1 bg-background px-4 pt-1 pb-1">
+          <BigButton type="submit" disabled={busy}>
+            {busy && <Loader2 className="size-5 animate-spin" aria-hidden />}
             {editing ? "Simpan perubahan" : "Simpan"}
-          </button>
+          </BigButton>
           {onDelete && (
             <button
               type="button"
               onClick={onDelete}
-              className="h-11 text-sm font-bold text-[var(--bw-danger)]"
+              className="h-12 text-base font-semibold text-destructive-ink"
             >
               Hapus catatan ini
             </button>

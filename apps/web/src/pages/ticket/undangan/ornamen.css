@@ -1,96 +1,62 @@
 /*
- * Ornamen pernikahan Jawa di latar cokelat (28 Des 2026): gambar garis emas yang samar, satu macam per
- * bagian menurut artinya (docs/rancangan.md §14 "Ornamen pernikahan"). Asal gambar: assets/ornamen/SUMBER.md.
+ * Ornamen Jawa di undangan (29 Des 2026), hanya dua: wayang di atas judul cerita dan batik grompol di tepi
+ * e-tiket. Bagian lain sengaja polos; ornamen lain sudah dicoba dan dihapus (docs/rancangan.md §14
+ * "Ornamen pernikahan"). Asal gambar di assets/ornamen/SUMBER.md.
  *
- * Tiap ornamen terdiri atas gambar kiri dan kanan yang menempel di tepi layar, jadi pas di lebar berapa
- * pun; pudarnya ke bawah sudah ada di gambar. Di HP bagian diberi ruang di atas judul untuk ornamennya.
- * Digambar di ::before tanpa z-index supaya panel layar penuh di dalam bagian (semua ucapan, galeri)
- * tetap berada di atas halaman; wadah dan isinya cukup diberi `position` (u-gelap, u-pt, sampul).
+ * Gambarnya dipakai sebagai mask, jadi warnanya diatur di sini: krem (emas tua sudah dicoba, Ramli
+ * memilih krem).
  */
+.u-orn {
+  --orn-warna: #e8c49e;
+}
 .u-orn::before {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: var(--orn-hp);
-  background-position:
-    left top,
-    right top;
-  background-repeat: no-repeat;
-  background-size: min(50%, 270px) auto;
-  opacity: 0.42;
+  background: var(--orn-warna);
+  mask: var(--orn) center / 100% 100% no-repeat;
+  opacity: var(--orn-pekat, 0.6);
   pointer-events: none;
 }
-/* Kamajaya dan Dewi Ratih, pasangan lambang cinta. Gambarnya lebih padat, jadi lebih samar. */
+
+/* ---------- Gambar garis ---------- */
+
+/* Kamajaya dan Dewi Ratih, pasangan lambang cinta, berhadapan di atas judul; badannya memudar ke judul */
 .u-wayang {
-  --orn-ruang: min(32.8vw, 177px);
-  --orn-hp:
-    url("../../../assets/ornamen/wayang-hp-kiri.webp"),
-    url("../../../assets/ornamen/wayang-hp-kanan.webp");
-  --orn-laptop:
-    url("../../../assets/ornamen/wayang-laptop-kiri.webp"),
-    url("../../../assets/ornamen/wayang-laptop-kanan.webp");
+  --orn: url("../../../assets/ornamen/wayang-temu.webp");
+  position: relative;
+  width: min(100vw, 620px);
+  aspect-ratio: 1240 / 741;
+  margin: -32px 0 -36px 50%;
+  transform: translateX(-50%);
 }
-.u-wayang::before {
-  opacity: 0.3;
-}
-/* Janur kuning, penanda tempat pernikahan dan sambutan untuk tamu */
-.u-janur {
-  --orn-ruang: min(28.7vw, 155px);
-  --orn-hp:
-    url("../../../assets/ornamen/janur-hp-kiri.webp"),
-    url("../../../assets/ornamen/janur-hp-kanan.webp");
-  --orn-laptop:
-    url("../../../assets/ornamen/janur-laptop-kiri.webp"),
-    url("../../../assets/ornamen/janur-laptop-kanan.webp");
-}
-/* Padi dan uang logam dari prosesi kacar-kucur; satu gambar di sisi kanan */
-.u-padi {
-  --orn-ruang: min(26.7vw, 144px);
-  --orn-hp: url("../../../assets/ornamen/padi-hp.webp");
-  --orn-laptop: url("../../../assets/ornamen/padi-laptop.webp");
-}
-.u-padi::before {
-  background-position: right top;
-  background-size: min(100%, 540px) auto;
-}
-/* Kembar mayang; tiap hiasannya berisi doa untuk pengantin */
-.u-mayang {
-  --orn-ruang: min(28.7vw, 155px);
-  --orn-hp:
-    url("../../../assets/ornamen/mayang-hp-kiri.webp"),
-    url("../../../assets/ornamen/mayang-hp-kanan.webp");
-  --orn-laptop:
-    url("../../../assets/ornamen/mayang-laptop-kiri.webp"),
-    url("../../../assets/ornamen/mayang-laptop-kanan.webp");
-}
-@media (max-width: 859.98px) {
-  .u-orn .u-sec {
-    padding-top: calc(64px + var(--orn-ruang));
-  }
-}
-@media (min-width: 860px) {
-  .u-orn::before {
-    background-image: var(--orn-laptop);
-    background-size: min(50%, 860px) auto;
-    opacity: 0.36;
-  }
-  .u-wayang::before {
-    opacity: 0.28;
-  }
+.u-wayang + .u-kop {
+  position: relative;
 }
 
-/* Sampul dan penutup: janur hanya di susunan dua kolom, di panel polosnya. Di HP latarnya foto. */
-.u-orn-panel::before {
-  display: none;
+/* ---------- Kain batik ----------
+   Satu ubin SVG yang diulang. Motif parang sengaja tidak dipakai: banyak yang menganggapnya tabu di
+   pernikahan. Letaknya di tepi e-tiket: di atas pada HP, di kiri pada layar lebar. */
+.u-grompol {
+  --orn: url("../../../assets/batik/grompol.svg");
+  --orn-pekat: 0.62;
+  --ubin: 104px;
+  position: relative;
+  overflow: hidden;
+  background: #36261c;
+  grid-area: kain;
+  align-self: stretch;
+  height: 52px;
+  margin: calc(var(--isi) * -1) calc(var(--isi) * -1) 18px;
+  border-radius: calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0;
 }
-@media (min-width: 900px) and (min-aspect-ratio: 1 / 1) {
-  .u-orn-panel::before {
-    display: block;
-    left: 50%;
-    background-image:
-      url("../../../assets/ornamen/janur-panel-kiri.webp"),
-      url("../../../assets/ornamen/janur-panel-kanan.webp");
-    background-size: 50% auto;
-    opacity: 0.34;
+.u-grompol::before {
+  mask: var(--orn) center / var(--ubin) auto;
+}
+@media (min-width: 860px) {
+  .u-grompol {
+    height: auto;
+    margin: calc(var(--isi) * -1) 0 calc(var(--isi) * -1) calc(var(--isi) * -1);
+    border-radius: calc(var(--r) - 1px) 0 0 calc(var(--r) - 1px);
   }
 }

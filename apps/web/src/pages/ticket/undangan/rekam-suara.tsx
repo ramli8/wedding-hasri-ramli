@@ -2,7 +2,7 @@ import { VOICE_MAX_MS } from "@wedding/shared";
 import { ArrowUp, Check, Mic, Pause, Play } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { publicApi } from "../../../lib/public-api.js";
-import { Petak } from "./kit.js";
+import { Ikon } from "./kit.js";
 import { tahanMusik } from "./musik.js";
 
 type Rekaman = { blob: Blob; url: string; durationMs: number; level: number[] };
@@ -312,7 +312,7 @@ export function RekamSuara({
     case "sent":
       isi = (
         <div className="u-rs-terkirim" role="status">
-          <Petak ikon={Check} />
+          <Ikon ikon={Check} />
           <p>Terima kasih, pesan suara Anda sudah kami terima.</p>
         </div>
       );

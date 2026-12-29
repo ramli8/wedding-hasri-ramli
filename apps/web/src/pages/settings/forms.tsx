@@ -1,10 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import { MIN_PASSWORD_LENGTH } from "@wedding/shared";
-import { Download, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { Field } from "@/components/kit/field";
+import { FlatList, FlatRow } from "@/components/kit/flat-list";
 import { Input } from "@/components/ui/input";
 import { downloads } from "../../lib/admin-api.js";
 import { api } from "../../lib/api.js";
@@ -123,26 +124,31 @@ export function PasswordForm() {
   );
 }
 
-export function ExportCard() {
-  const links = [
-    { href: downloads.dataJson, label: "Semua data (JSON)" },
-    { href: downloads.mediaZip, label: "Semua foto (ZIP)" },
-    { href: downloads.guestsXlsx, label: "Daftar tamu (Excel)" },
-  ];
+const EXPORTS = [
+  { href: downloads.dataJson, title: "Semua data", note: "JSON" },
+  { href: downloads.mediaZip, title: "Semua foto", note: "ZIP" },
+  { href: downloads.guestsXlsx, title: "Daftar tamu", note: "Excel" },
+];
+
+export function ExportList() {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {links.map((link) => (
-          <a
-            key={link.href}
-            href={link.href}
-            className={buttonVariants({ variant: "outline", className: "h-11 md:h-9" })}
-          >
-            <Download className="size-4" aria-hidden />
-            {link.label}
-          </a>
-        ))}
-      </div>
-    </div>
+    <FlatList>
+      {EXPORTS.map(({ href, title, note }) => (
+        <FlatRow
+          key={href}
+          title={title}
+          note={note}
+          action={
+            <a
+              href={href}
+              aria-label={`Unduh ${title.toLowerCase()} (${note})`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Unduh
+            </a>
+          }
+        />
+      ))}
+    </FlatList>
   );
 }

@@ -43,6 +43,7 @@ import {
   type GuestBulkRequest,
   type GuestDuplicatesQuery,
   type GuestInput,
+  type GuestTab,
   galleryItemResponseSchema,
   galleryListResponseSchema,
   giftListResponseSchema,
@@ -143,7 +144,12 @@ export type GuestQuery = {
   noContact?: boolean;
   balasKondangan?: boolean;
   rombongan?: boolean;
+  tab?: GuestTab;
+  /** Acara yang jawabannya dibaca tab. */
+  rsvpEventId?: string;
   deleted?: boolean;
+  /** Id tamu yang baru ditambahkan, dipisah koma: tampil paling atas. */
+  fresh?: string;
   page?: number;
   pageSize?: number;
 };
@@ -218,6 +224,7 @@ export const adminApi = {
   guests: {
     list: (query: GuestQuery) =>
       request(`${base}/guests${queryString(query)}`, guestListResponseSchema),
+    get: (id: string) => request(`${base}/guests/${id}`, guestResponseSchema),
     create: (input: GuestInput) =>
       request(`${base}/guests`, guestResponseSchema, withBody("POST", input)),
     update: (id: string, input: GuestInput) =>
@@ -273,6 +280,9 @@ export const adminApi = {
     /** Admin mencatat jawaban atas nama tamu. */
     record: (input: AdminRsvpRequest) =>
       request(`${base}/rsvps`, rsvpResponseSchema, withBody("PUT", input)),
+    /** Mengosongkan jawaban: tamunya kembali "belum jawab". */
+    clear: (guestId: string, eventId: string) =>
+      request(`${base}/rsvps/${guestId}/${eventId}`, deletedSchema, withBody("DELETE")),
     /** Anggapan perkiraan porsi katering. */
     savePortions: (input: PortionConfig) =>
       request(`${base}/rsvps/portions`, portionConfigResponseSchema, withBody("PUT", input)),
@@ -472,9 +482,10 @@ export const adminApi = {
   },
 
   guestbook: {
-    list: (query: { page: number; hidden?: boolean }) =>
+    list: (query: { page: number; hidden?: boolean; q?: string }) =>
       request(
         `${base}/guestbook${queryString({
+          q: query.q || undefined,
           page: query.page,
           pageSize: 20,
           hidden: query.hidden === undefined ? undefined : String(query.hidden),
@@ -685,7 +696,7 @@ export const adminApi = {
     resolve: (input: ResolveRequest) =>
       request(`${base}/checkins/resolve`, okSchema, withBody("POST", input)),
     log: (page: number) =>
-      request(`${base}/checkins/log?page=${page}&pageSize=30`, logResponseSchema),
+      request(`${base}/checkins/log?page=${page}&pageSize=25`, logResponseSchema),
     undo: (id: string) => request(`${base}/checkins/${id}/undo`, okSchema, withBody("POST", {})),
     setPax: (id: string, pax: number) =>
       request(`${base}/checkins/${id}/pax`, okSchema, withBody("POST", { pax })),

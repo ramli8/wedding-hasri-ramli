@@ -1,43 +1,9 @@
-import { type LucideIcon, Plus } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/kit/button";
 import { DialogActions } from "@/components/kit/dialog";
-import { Card } from "@/components/ui/card";
-
-/**
- * Baris atas halaman daftar: ringkasan di kiri, tombol tambah di kanan. `empty`: daftar masih
- * kosong, jadi tombolnya disembunyikan (EmptyState di bawahnya sudah punya tombol tambah sendiri).
- */
-export function Toolbar({
-  summary,
-  addLabel,
-  onAdd,
-  disabled,
-  empty,
-  children,
-}: {
-  summary: ReactNode;
-  addLabel: string;
-  onAdd: () => void;
-  disabled?: boolean;
-  empty?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm font-medium">{summary}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        {children}
-        {!empty && (
-          <Button onClick={onAdd} disabled={disabled}>
-            {addLabel}
-            <Plus aria-hidden />
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
+import { SHEET } from "@/components/kit/panel";
+import { cn } from "@/lib/utils";
 
 /**
  * Keadaan kosong: ikon, judul, dan satu tombol untuk memulai. `children` (opsional) tampil
@@ -59,25 +25,21 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <Card className="items-center px-6 py-12 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-muted">
-        <Icon className="size-6" aria-hidden />
-      </span>
+    <div className={cn(SHEET, "grid justify-items-center gap-4 px-6 py-12 text-center")}>
+      <Icon className="size-6 text-muted-foreground" aria-hidden />
       <div className="max-w-sm space-y-1">
         <p className="font-semibold">{title}</p>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
-      <Button onClick={onAdd}>
-        {addLabel}
-        <Plus aria-hidden />
-      </Button>
+      <Button onClick={onAdd}>{addLabel}</Button>
       {children}
-    </Card>
+    </div>
   );
 }
 
 /**
- * Tombol Batal dan Simpan di dasar formulir dialog (bertumpuk di HP, menempel di dasar lembar).
+ * Tombol Batal dan Simpan di dasar formulir dialog (menempel di dasar lembar di HP). `onDelete`
+ * menambah tombol Hapus di kiri untuk daftar yang barisnya tidak punya menu sendiri di HP.
  * Sengaja tanpa "Simpan & tambah lagi": pemilik ingin cukup satu tombol Simpan.
  */
 export function FormFooter({
@@ -85,14 +47,27 @@ export function FormFooter({
   pending,
   disabled,
   submitLabel = "Simpan",
+  onDelete,
+  deleteLabel = "Hapus",
 }: {
   onCancel: () => void;
+  onDelete?: () => void;
+  deleteLabel?: string;
   pending: boolean;
   disabled?: boolean;
   submitLabel?: string;
 }) {
   return (
     <DialogActions>
+      {onDelete && (
+        <Button
+          variant="ghost"
+          onClick={onDelete}
+          className="text-destructive hover:text-destructive sm:me-auto"
+        >
+          {deleteLabel}
+        </Button>
+      )}
       <Button variant="outline" onClick={onCancel}>
         Batal
       </Button>

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /** Tombol naik/turun kecil di sisi kiri kartu daftar yang bisa diurutkan. */
 export function ReorderButtons({
@@ -7,14 +8,16 @@ export function ReorderButtons({
   count,
   busy,
   onMove,
+  className,
 }: {
   index: number;
   count: number;
   busy?: boolean;
   onMove: (index: number, delta: -1 | 1) => void;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className={cn("flex flex-col gap-1", className)}>
       <Button
         type="button"
         size="icon"

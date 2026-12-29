@@ -4,7 +4,6 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Dialog } from "@/components/kit/dialog";
-import { Badge } from "@/components/ui/badge";
 
 type Props = { guest: Guest | null; group: Group | undefined; onClose: () => void };
 
@@ -50,8 +49,8 @@ function QrBody({ guest, group }: { guest: Guest; group: Group | undefined }) {
       <div className="flex flex-col items-center gap-2 text-center">
         <p className="font-mono text-3xl font-bold">{code}</p>
         <div className="flex flex-wrap justify-center gap-2">
-          {group && <Badge variant="outline">{group.name}</Badge>}
-          {guest.isRombongan && <Badge variant="outline">Rombongan</Badge>}
+          {group && <span className="text-sm text-muted-foreground">{group.name}</span>}
+          {guest.isRombongan && <span className="text-sm text-muted-foreground">Rombongan</span>}
         </div>
       </div>
       <a

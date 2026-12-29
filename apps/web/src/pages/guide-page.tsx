@@ -1,10 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, Lightbulb } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { Button } from "@/components/kit/button";
+import { Panel } from "@/components/kit/panel";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { type GuideStep, useGuideSteps } from "../lib/guide.js";
 
 const PHASES = ["Persiapan", "Undangan", "Hari-H", "Setelah acara"] as const;
@@ -25,48 +23,41 @@ const GLOSSARY = [
   ],
   [
     "Tempat sampah",
-    "Tamu yang dihapus bisa dipulihkan kapan saja dari filter “Lainnya” di daftar tamu.",
+    "Tamu yang dihapus bisa dipulihkan kapan saja dari menu ⋯ “Tamu yang dihapus” di daftar tamu.",
   ],
 ] as const;
 
-function StepItem({ step, index }: { step: GuideStep; index: number }) {
+/** Satu langkah: ketuk untuk melihat rinciannya. Langkah berikutnya sudah terbuka. */
+function StepItem({ step, next }: { step: GuideStep; next: boolean }) {
   return (
-    <li className="flex gap-4">
-      <div className="flex flex-col items-center">
-        <span
-          className={cn(
-            "grid size-8 shrink-0 place-items-center rounded-full border text-sm font-medium",
-            step.done && "border-primary bg-primary text-primary-foreground",
+    <li className="row-line">
+      <details open={next} className="group">
+        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2.5 outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:px-5 [&::-webkit-details-marker]:hidden">
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className="text-[0.9375rem] font-semibold md:text-base">{step.title}</span>
+            <span className="text-[0.8125rem] text-muted-foreground md:text-sm">{step.why}</span>
+          </span>
+          {step.done ? (
+            <span className="text-leaf">Selesai</span>
+          ) : (
+            step.optional && <span className="text-muted-foreground">Opsional</span>
           )}
-        >
-          {step.done ? <Check className="size-4" aria-label="Selesai" /> : index}
-        </span>
-        <span className="mt-2 w-px flex-1 bg-border" aria-hidden />
-      </div>
-      <div className="grid flex-1 gap-3 pb-8">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold">{step.title}</h3>
-            {step.optional && <Badge variant="outline">Opsional</Badge>}
-            {step.done && <Badge variant="secondary">Selesai</Badge>}
-          </div>
-          <p className="text-sm text-muted-foreground">{step.why}</p>
+          <ChevronDown
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div className="grid justify-items-start gap-3 px-4 pb-4 md:px-5">
+          <ul className="grid list-disc gap-1 ps-5 text-[0.9375rem] marker:text-muted-foreground">
+            {step.todo.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <Button variant={next ? "default" : "outline"} asChild>
+            <Link to={step.to as "/admin"}>{step.cta}</Link>
+          </Button>
         </div>
-        <ul className="grid list-disc gap-1 ps-5 text-sm marker:text-muted-foreground">
-          {step.todo.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-        <div>
-          <Link
-            to={step.to as "/admin"}
-            className={buttonVariants({ variant: step.done ? "outline" : "default", size: "sm" })}
-          >
-            {step.cta}
-            <ArrowRight aria-hidden />
-          </Link>
-        </div>
-      </div>
+      </details>
     </li>
   );
 }
@@ -74,80 +65,45 @@ function StepItem({ step, index }: { step: GuideStep; index: number }) {
 /** Panduan pemakaian: urutan kerja dari nol sampai hari-H, dengan status dari data yang sudah terisi. */
 export function GuidePage() {
   const { steps, doneCount, total, next, ready } = useGuideSteps();
-  const percent = total === 0 ? 0 : Math.round((doneCount / total) * 100);
-  let counter = 0;
-
   return (
     <>
-      <PageHeader title="Panduan" />
-
-      <Card className="gap-4">
-        <CardHeader>
-          <CardTitle>
-            {ready ? `${doneCount} dari ${total} langkah selesai` : "Memuat progres…"}
-          </CardTitle>
-          <CardDescription>
-            {next
-              ? `Berikutnya: ${next.title}.`
-              : ready
-                ? "Semua langkah wajib sudah selesai."
-                : ""}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div
-            role="progressbar"
-            aria-valuenow={percent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="h-2 overflow-hidden rounded-full bg-muted"
-          >
-            <div className="h-full bg-primary transition-all" style={{ width: `${percent}%` }} />
-          </div>
-          {next && (
-            <div>
-              <Link to={next.to as "/admin"} className={buttonVariants()}>
-                {next.cta}
-                <ArrowRight aria-hidden />
-              </Link>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {PHASES.map((phase) => {
-        const items = steps.filter((step) => step.phase === phase);
-        return (
-          <section key={phase} className="grid gap-4">
-            <h2 className="text-lg font-semibold">{phase}</h2>
-            <ol>
-              {items.map((step) => {
-                counter += 1;
-                return <StepItem key={step.id} step={step} index={counter} />;
-              })}
-            </ol>
-          </section>
-        );
-      })}
-
-      <Card className="gap-4">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Lightbulb className="size-4" aria-hidden />
-            Istilah dan tips
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-4 sm:grid-cols-2">
+      <PageHeader
+        title="Panduan"
+        summary={
+          ready && (
+            <>
+              <b className="font-semibold text-foreground">
+                {doneCount} dari {total}
+              </b>{" "}
+              langkah selesai
+            </>
+          )
+        }
+      />
+      <div className="grid max-w-3xl gap-4">
+        {ready &&
+          PHASES.map((phase) => (
+            <Panel key={phase} title={phase}>
+              <ol>
+                {steps
+                  .filter((step) => step.phase === phase)
+                  .map((step) => (
+                    <StepItem key={step.id} step={step} next={step.id === next?.id} />
+                  ))}
+              </ol>
+            </Panel>
+          ))}
+        <Panel title="Istilah">
+          <dl>
             {GLOSSARY.map(([term, text]) => (
-              <div key={term}>
-                <dt className="text-sm font-medium">{term}</dt>
-                <dd className="text-sm text-muted-foreground">{text}</dd>
+              <div key={term} className="row-line px-4 py-3 md:px-5">
+                <dt className="text-[0.9375rem] font-semibold">{term}</dt>
+                <dd className="text-[0.9375rem] text-muted-foreground">{text}</dd>
               </div>
             ))}
           </dl>
-        </CardContent>
-      </Card>
+        </Panel>
+      </div>
     </>
   );
 }

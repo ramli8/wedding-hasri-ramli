@@ -6,6 +6,7 @@ import {
   Outlet,
   redirect,
 } from "@tanstack/react-router";
+import { type GuestTab, guestTabSchema } from "@wedding/shared";
 import { AppLayout } from "./components/app-layout.js";
 import { getBoothMeta } from "./lib/booth/db.js";
 import { getBuwuhMeta } from "./lib/buwuh/db.js";
@@ -38,39 +39,38 @@ import { ImportPage } from "./pages/guests/import-page.js";
 import { PrintPage } from "./pages/guests/print-page.js";
 import { GuidePage } from "./pages/guide-page.js";
 import { HomePage } from "./pages/home-page.js";
-import { CouplePage } from "./pages/invitation/couple-page.js";
-import { FaqPage } from "./pages/invitation/faq-page.js";
-import { GalleryPage } from "./pages/invitation/gallery-page.js";
-import { GiftsPage } from "./pages/invitation/gifts-page.js";
-import { InvitationLayout } from "./pages/invitation/invitation-layout.js";
-import { LayoutPage } from "./pages/invitation/layout-page.js";
-import { StoryPage } from "./pages/invitation/story-page.js";
-import { TextsPage } from "./pages/invitation/texts-page.js";
-import { WishlistPage } from "./pages/invitation/wishlist-page.js";
+import { InvitationEditorPage } from "./pages/invitation/editor-page.js";
+import { type InvitationSection, isInvitationSection } from "./pages/invitation/sections.js";
 import { LayarPage } from "./pages/layar/layar-page.js";
 import { LayarPairPage } from "./pages/layar/layar-pair-page.js";
 import { LoginPage } from "./pages/login.js";
+import { MenuPage } from "./pages/menu-page.js";
 import { MoodboardPage } from "./pages/moodboard-page.js";
 import { MyTasksPage } from "./pages/my-tasks-page.js";
 import { PanitiaPage } from "./pages/panitia-page.js";
 import { PublicMoodboardPage } from "./pages/public-moodboard-page.js";
 import { PublicRundownPage } from "./pages/public-rundown-page.js";
 import { ReceivedGiftsPage } from "./pages/received-gifts-page.js";
-import { RsvpPage } from "./pages/rsvp-page.js";
 import { RundownPage } from "./pages/rundown-page.js";
 import { PairPage } from "./pages/scan/pair-page.js";
 import { ReadinessPage } from "./pages/scan/readiness-page.js";
 import { ScannerPage } from "./pages/scan/scanner-page.js";
 import { SeserahanPage } from "./pages/seserahan-page.js";
 import { MessageSettings } from "./pages/settings/message-settings.js";
-import { SettingsLayout } from "./pages/settings/settings-layout.js";
 import { AccountSettings, BackupSettings } from "./pages/settings/settings-pages.js";
 import { SiteSettings } from "./pages/settings/site-settings.js";
 import { InvitationPage, MempelaiInvitationPage } from "./pages/ticket/invitation-page.js";
+import { PreviewInvitationPage } from "./pages/ticket/preview-page.js";
 import { VendorsPage } from "./pages/vendors-page.js";
 import { VipPage } from "./pages/vip-page.js";
 
 type RouterContext = { queryClient: QueryClient };
+
+/** Parameter URL berupa teks bebas (id); kosong atau bukan teks = tidak ada. */
+const CHECKIN_TABS = ["periksa", "kelompok", "perangkat", "riwayat"] as const;
+type CheckinTab = (typeof CHECKIN_TABS)[number];
+
+const textParam = (value: unknown) => (typeof value === "string" && value ? value : undefined);
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Outlet });
 
@@ -109,6 +109,13 @@ const adminIndexRoute = createRoute({
   component: HomePage,
 });
 
+/** Semua menu selain empat halaman utama: dibuka dari bilah bawah HP. */
+const menuRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/menu",
+  component: MenuPage,
+});
+
 const guideRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/panduan",
@@ -118,19 +125,21 @@ const guideRoute = createRoute({
 const guestsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/tamu",
-  // ?acara=<id> dan ?kelompok=<id> membuka daftar tamu yang sudah disaring (dari kartu Acara /
-  // halaman Kelompok); ?kirim=antre|tanggal|jelang membuka Kirim beruntun dan ?saring=belum-dibuka(-lama)
-  // menyaring undangan yang belum dibuka (keduanya dari Beranda).
+  // Arti tiap parameter ada di GuestsPage.
   validateSearch: (
     search: Record<string, unknown>,
   ): {
+    tab?: GuestTab;
+    tamu?: string;
     acara?: string;
     kelompok?: string;
     kirim?: "antre" | "tanggal" | "jelang";
     saring?: "belum-dibuka" | "belum-dibuka-lama";
   } => ({
-    acara: typeof search.acara === "string" && search.acara ? search.acara : undefined,
-    kelompok: typeof search.kelompok === "string" && search.kelompok ? search.kelompok : undefined,
+    tab: guestTabSchema.safeParse(search.tab).data,
+    tamu: textParam(search.tamu),
+    acara: textParam(search.acara),
+    kelompok: textParam(search.kelompok),
     kirim:
       search.kirim === "antre" || search.kirim === "tanggal" || search.kirim === "jelang"
         ? search.kirim
@@ -170,6 +179,10 @@ const eventsRoute = createRoute({
 const vendorsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/vendor",
+  // ?vendor=<id> membuka rinciannya (dari pencarian).
+  validateSearch: (search: Record<string, unknown>): { vendor?: string } => ({
+    vendor: textParam(search.vendor),
+  }),
   component: VendorsPage,
 });
 
@@ -243,84 +256,51 @@ const buwuhAdminRoute = createRoute({
   component: BuwuhAdminPage,
 });
 
+// Alamat lama: RSVP digabung ke daftar tamu (29 Des 2026).
 const rsvpRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/rsvp",
-  component: RsvpPage,
-});
-
-// Isi undangan: satu kerangka dengan tab (mempelai, cerita, ucapan; bagian lain menyusul).
-const invitationRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/admin/undangan",
-  component: InvitationLayout,
-});
-
-const invitationIndexRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "/",
   beforeLoad: () => {
-    throw redirect({ to: "/admin/undangan/mempelai" });
+    throw redirect({ to: "/admin/tamu", replace: true });
   },
 });
 
-const coupleRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "mempelai",
-  component: CouplePage,
+// Isi undangan: satu halaman untuk semua bagian. Halamannya tetap terpasang saat pindah bagian,
+// sehingga isian yang belum disimpan tidak hilang.
+const invitationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/undangan",
+  component: InvitationEditorPage,
 });
 
-const storyRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "cerita",
-  component: StoryPage,
-});
+/** Alamat lama subhalaman Isi undangan dan bagian yang menggantikannya. */
+const OLD_SECTIONS: Record<string, InvitationSection> = { amplop: "kasih", wishlist: "kasih" };
 
-const galleryRoute = createRoute({
+const invitationSectionRoute = createRoute({
   getParentRoute: () => invitationRoute,
-  path: "galeri",
-  component: GalleryPage,
-});
-
-const giftsRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "amplop",
-  component: GiftsPage,
-});
-
-const faqRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "faq",
-  component: FaqPage,
-});
-
-const wishlistRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "wishlist",
-  component: WishlistPage,
-});
-
-const layoutRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "susunan",
-  component: LayoutPage,
-});
-
-const textsRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "teks",
-  component: TextsPage,
+  path: "$bagian",
+  beforeLoad: ({ params: { bagian } }) => {
+    if (isInvitationSection(bagian)) return;
+    const moved = OLD_SECTIONS[bagian];
+    throw moved
+      ? redirect({ to: "/admin/undangan/$bagian", params: { bagian: moved }, replace: true })
+      : redirect({ to: "/admin/undangan", replace: true });
+  },
 });
 
 const guestbookRoute = createRoute({
-  getParentRoute: () => invitationRoute,
-  path: "ucapan",
+  getParentRoute: () => appRoute,
+  path: "/admin/ucapan",
   component: GuestbookPage,
 });
 
 const checkinRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/checkin",
+  // ?tab=periksa membuka tamu yang tercatat dua kali (dari Beranda).
+  validateSearch: (search: Record<string, unknown>): { tab?: CheckinTab } => ({
+    tab: CHECKIN_TABS.find((tab) => tab === search.tab),
+  }),
   component: CheckinPage,
 });
 
@@ -333,7 +313,6 @@ const devicesRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/pengaturan",
-  component: SettingsLayout,
 });
 const settingsChildren = [
   createRoute({ getParentRoute: () => settingsRoute, path: "/", component: SiteSettings }),
@@ -343,7 +322,7 @@ const settingsChildren = [
     validateSearch: (
       search: Record<string, unknown>,
     ): { acara?: string; jenis?: "tanggal" | "pengingat" | "jelang" | "terima-kasih" } => ({
-      acara: typeof search.acara === "string" && search.acara ? search.acara : undefined,
+      acara: textParam(search.acara),
       jenis:
         search.jenis === "tanggal" ||
         search.jenis === "pengingat" ||
@@ -415,6 +394,17 @@ const mempelaiInvitationRoute = createRoute({
     if (!me) throw redirect({ to: "/admin/masuk" });
   },
   component: MempelaiInvitationPage,
+});
+
+// Pratinjau undangan di halaman Isi undangan (di dalam iframe): isinya dikirim halaman itu.
+const previewInvitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/pratinjau-undangan",
+  beforeLoad: async ({ context }) => {
+    const me = await context.queryClient.ensureQueryData(meQuery);
+    if (!me) throw redirect({ to: "/admin/masuk" });
+  },
+  component: PreviewInvitationPage,
 });
 
 // Foto photobooth tamu: dibuka dari QR unik di cetakan 4R, tanpa login.
@@ -521,6 +511,7 @@ const routeTree = rootRoute.addChildren([
   oldGuestInvitationRoute,
   guestInvitationRoute,
   mempelaiInvitationRoute,
+  previewInvitationRoute,
   guestPhotoRoute,
   myTasksRoute,
   publicRundownRoute,
@@ -537,6 +528,7 @@ const routeTree = rootRoute.addChildren([
   buwuhPairRoute,
   appRoute.addChildren([
     adminIndexRoute,
+    menuRoute,
     guideRoute,
     guestsRoute,
     importRoute,
@@ -552,18 +544,8 @@ const routeTree = rootRoute.addChildren([
     moodboardRoute,
     doorprizeRoute,
     vendorsRoute,
-    invitationRoute.addChildren([
-      invitationIndexRoute,
-      coupleRoute,
-      storyRoute,
-      galleryRoute,
-      giftsRoute,
-      faqRoute,
-      wishlistRoute,
-      layoutRoute,
-      textsRoute,
-      guestbookRoute,
-    ]),
+    invitationRoute.addChildren([invitationSectionRoute]),
+    guestbookRoute,
     checkinRoute,
     devicesRoute,
     boothAdminRoute,

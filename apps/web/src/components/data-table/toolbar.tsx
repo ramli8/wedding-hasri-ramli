@@ -1,81 +1,68 @@
-import { Cross2Icon } from "@radix-ui/react-icons";
 import type { Table } from "@tanstack/react-table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { DataTableFacetedFilter } from "./faceted-filter";
-import { DataTableViewOptions } from "./view-options";
+import { SearchInput } from "@/components/kit/search-input";
+import { Select } from "@/components/kit/select";
+import { SelectDone } from "./select-done";
 
-type DataTableToolbarProps<TData> = {
+export type TableFilter = {
+  columnId: string;
+  /** Yang disaring, mis. "Kategori"; pilihan pertamanya menjadi "Semua kategori". */
+  title: string;
+  options: { label: string; value: string }[];
+};
+
+/**
+ * Bilah alat tabel: kotak cari dan pilihan saringan. Tiap saringan selalu menulis nilai yang sedang
+ * berlaku ("Semua kategori", "Mahar"), jadi tidak perlu tanda lain bahwa daftarnya sedang disaring.
+ */
+export function DataTableToolbar<TData>({
+  table,
+  searchPlaceholder = "Cari",
+  searchKey,
+  filters = [],
+}: {
   table: Table<TData>;
   searchPlaceholder?: string;
   searchKey?: string;
-  filters?: {
-    columnId: string;
-    title: string;
-    options: {
-      label: string;
-      value: string;
-      icon?: React.ComponentType<{ className?: string }>;
-    }[];
-  }[];
-};
-
-export function DataTableToolbar<TData>({
-  table,
-  searchPlaceholder = "Filter...",
-  searchKey,
-  filters = [],
-}: DataTableToolbarProps<TData>) {
-  const isFiltered = table.getState().columnFilters.length > 0 || table.getState().globalFilter;
-
+  filters?: TableFilter[];
+}) {
+  const search = searchKey
+    ? (table.getColumn(searchKey)?.getFilterValue() as string | undefined)
+    : (table.getState().globalFilter as string | undefined);
   return (
-    <div className="flex items-center justify-between">
-      {/* Di HP kotak cari selebar layar (acuan shadcn-admin 150px, terpotong di 390px). */}
-      <div className="flex flex-1 flex-col-reverse items-start gap-y-2 sm:flex-row sm:items-center sm:space-x-2">
-        {searchKey ? (
-          <Input
-            placeholder={searchPlaceholder}
-            value={(table.getColumn(searchKey)?.getFilterValue() as string) ?? ""}
-            onChange={(event) => table.getColumn(searchKey)?.setFilterValue(event.target.value)}
-            className="h-8 w-full sm:w-37.5 lg:w-62.5"
-          />
-        ) : (
-          <Input
-            placeholder={searchPlaceholder}
-            value={table.getState().globalFilter ?? ""}
-            onChange={(event) => table.setGlobalFilter(event.target.value)}
-            className="h-8 w-full sm:w-37.5 lg:w-62.5"
-          />
-        )}
-        <div className="flex gap-x-2">
-          {filters.map((filter) => {
-            const column = table.getColumn(filter.columnId);
-            if (!column) return null;
-            return (
-              <DataTableFacetedFilter
-                key={filter.columnId}
-                column={column}
-                title={filter.title}
-                options={filter.options}
-              />
-            );
-          })}
-        </div>
-        {isFiltered && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              table.resetColumnFilters();
-              table.setGlobalFilter("");
-            }}
-            className="h-8 px-2 lg:px-3"
+    <div className="flex items-center gap-2">
+      <SearchInput
+        placeholder={searchPlaceholder}
+        value={search ?? ""}
+        onChange={(value) =>
+          searchKey
+            ? table.getColumn(searchKey)?.setFilterValue(value)
+            : table.setGlobalFilter(value)
+        }
+        className="@4xl/content:w-75 @4xl/content:flex-none"
+      />
+      {filters.map((filter) => {
+        const column = table.getColumn(filter.columnId);
+        const selected = column?.getFilterValue() as string[] | undefined;
+        return (
+          <Select
+            key={filter.columnId}
+            aria-label={filter.title}
+            value={selected?.[0] ?? ""}
+            onChange={(event) =>
+              column?.setFilterValue(event.target.value ? [event.target.value] : undefined)
+            }
+            className="h-11 w-auto shrink-0 bg-card max-md:max-w-[45%]"
           >
-            Atur ulang
-            <Cross2Icon className="ms-2 h-4 w-4" />
-          </Button>
-        )}
-      </div>
-      <DataTableViewOptions table={table} />
+            <option value="">Semua {filter.title.toLowerCase()}</option>
+            {filter.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        );
+      })}
+      <SelectDone table={table} />
     </div>
   );
 }

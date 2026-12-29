@@ -4,8 +4,8 @@ import { ArrowLeft, CircleAlert, CircleCheck, CircleX, RefreshCw } from "lucide-
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { applyUpdate, usePwaState } from "../../lib/pwa.js";
 import { clockOffset } from "../../lib/scan/clock.js";
 import { db, getMeta, pendingCount } from "../../lib/scan/db.js";
@@ -222,9 +222,8 @@ export function ReadinessPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 px-4 py-6">
       <PageHeader
-        tag="Hari-H"
         title="Uji kesiapan"
-        description="Jalankan di H-1 pada setiap perangkat, lalu sekali lagi sebelum pintu dibuka."
+        summary="Jalankan di H-1 pada setiap perangkat, lalu sekali lagi sebelum pintu dibuka."
         actions={
           <Link to="/scan" className={buttonVariants({ variant: "outline" })}>
             <ArrowLeft className="size-4" aria-hidden /> Scanner
@@ -259,9 +258,14 @@ export function ReadinessPage() {
                 <p className="text-sm break-words text-muted-foreground">{check.detail}</p>
               </div>
               {check.action}
-              <Badge variant={check.state === "ok" ? "secondary" : "outline"}>
+              <span
+                className={cn(
+                  "text-sm",
+                  check.state === "ok" ? "text-muted-foreground" : "font-semibold text-destructive",
+                )}
+              >
                 {check.state === "ok" ? "OK" : check.state === "warn" ? "Cek" : "Gagal"}
-              </Badge>
+              </span>
             </Card>
           </li>
         ))}

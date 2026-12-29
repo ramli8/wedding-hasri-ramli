@@ -6,9 +6,11 @@ import {
   type GuestDuplicatesResponse,
   type GuestListParams,
   type GuestListResponse,
+  type GuestTab,
   type MarkSentRequest,
   normalizeInstagram,
   normalizePhone,
+  type RsvpStatus,
   type SentVia,
 } from "@wedding/shared";
 import {
@@ -23,16 +25,17 @@ import {
   isNull,
   ne,
   or,
+  type SQL,
   sql,
 } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { isUniqueViolation } from "../db/errors.js";
-import { guestEvents, guestGroups, guests, invitationOpens } from "../db/schema.js";
+import { events, guestEvents, guestGroups, guests, invitationOpens, rsvps } from "../db/schema.js";
 import { generateCode } from "../domain/guest-code.js";
 import { AppError } from "../http/errors.js";
 import { type Executor, lockGuestRev } from "./checkin-log.js";
 import { logMessage, queued } from "./guest-messages.js";
-import { unopened } from "./invitation-opens.js";
+import { invitationSent, unopened } from "./invitation-opens.js";
 
 type GuestRow = typeof guests.$inferSelect;
 type GuestEventRow = typeof guestEvents.$inferSelect;
@@ -48,6 +51,7 @@ export function toGuest(
   row: GuestRow,
   invitations: GuestEventRow[],
   opens: (typeof invitationOpens.$inferSelect)[],
+  answers: (typeof rsvps.$inferSelect)[],
 ): Guest {
   return {
     id: row.id,
@@ -63,23 +67,70 @@ export function toGuest(
     source: row.source as GuestSource,
     events: invitations
       .filter((e) => e.guestId === row.id)
-      .map((e) => ({
-        eventId: e.eventId,
-        sentAt: e.sentAt?.toISOString() ?? null,
-        sentVia: (e.sentVia as SentVia | null) ?? null,
-      })),
+      .map((e) => {
+        const answer = answers.find((a) => a.guestId === row.id && a.eventId === e.eventId);
+        return {
+          eventId: e.eventId,
+          sentAt: e.sentAt?.toISOString() ?? null,
+          sentVia: (e.sentVia as SentVia | null) ?? null,
+          rsvp: answer
+            ? {
+                status: answer.status as RsvpStatus,
+                pax: answer.pax,
+                submittedAt: answer.submittedAt.toISOString(),
+              }
+            : null,
+          remindedAt: e.remindedAt?.toISOString() ?? null,
+        };
+      }),
     openedAt: opens.find((o) => o.guestId === row.id)?.lastAt.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     deletedAt: row.deletedAt?.toISOString() ?? null,
   };
 }
 
+// --- Tab daftar tamu (syarat untuk query yang memuat tabel `guests`) ---
+
+const invited = sql`exists (select 1 from guest_events ge where ge.guest_id = guests.id)`;
+const answered = sql`exists (select 1 from rsvps r where r.guest_id = guests.id)`;
+
+/** Diundang tetapi belum ada undangan terkirim. Yang sudah menjawab jelas sudah menerima tautannya. */
+export const neverSent = sql`(${invited} and not ${invitationSent} and not ${answered})`;
+
+/** Diundang ke acara RSVP ini; `status` null = belum menjawab. */
+const answerIs = (eventId: string, status: RsvpStatus | null) => sql`exists (
+  select 1 from guest_events ge
+  left join rsvps r on r.guest_id = ge.guest_id and r.event_id = ge.event_id
+  where ge.guest_id = guests.id and ge.event_id = ${eventId}
+    and ${status === null ? sql`r.status is null` : sql`r.status = ${status}`}
+)`;
+
+export function tabFilter(tab: GuestTab, eventId: string | undefined): SQL {
+  if (tab === "belum_dikirim") return neverSent;
+  if (!eventId) return sql`false`;
+  if (tab === "belum_jawab") {
+    return sql`(${answerIs(eventId, null)} and (${invitationSent} or ${answered}))`;
+  }
+  return answerIs(eventId, tab);
+}
+
+/** Acara yang memakai RSVP: yang diminta, atau yang pertama menurut waktu mulai. */
+export async function findRsvpEvent(db: Db, eventId?: string) {
+  const [row] = await db
+    .select({ id: events.id, name: events.name, startsAt: events.startsAt })
+    .from(events)
+    .where(and(eventId ? eq(events.id, eventId) : undefined, eq(events.hasRsvp, true)))
+    .orderBy(asc(events.startsAt), asc(events.name))
+    .limit(1);
+  return row ? { ...row, startsAt: row.startsAt?.toISOString() ?? null } : null;
+}
+
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
 export async function listGuests(db: Db, params: GuestListParams): Promise<GuestListResponse> {
   const like = params.q ? `%${escapeLike(params.q)}%` : null;
-  const where = and(
-    params.deleted ? isNotNull(guests.deletedAt) : isNull(guests.deletedAt),
+  const fresh = params.fresh?.length ? inArray(guests.id, params.fresh) : undefined;
+  const matches = and(
     params.groupId ? eq(guests.groupId, params.groupId) : undefined,
     params.side
       ? inArray(
@@ -120,13 +171,34 @@ export async function listGuests(db: Db, params: GuestListParams): Promise<Guest
         )
       : undefined,
   );
+  const alive = params.deleted ? isNotNull(guests.deletedAt) : isNull(guests.deletedAt);
+  const rsvpEvent = await findRsvpEvent(db, params.rsvpEventId);
+  const inTab = params.tab ? and(matches, tabFilter(params.tab, rsvpEvent?.id)) : matches;
+  const where = and(alive, fresh && inTab ? or(fresh, inTab) : inTab);
 
   const [totalRow] = await db.select({ total: count() }).from(guests).where(where);
+  const tabCount = (tab: GuestTab) =>
+    sql<number>`count(*) filter (where ${tabFilter(tab, rsvpEvent?.id)})::int`;
+  const [counts] = await db
+    .select({
+      semua: count(),
+      belum_dikirim: tabCount("belum_dikirim"),
+      belum_jawab: tabCount("belum_jawab"),
+      hadir: tabCount("hadir"),
+      ragu: tabCount("ragu"),
+      tidak_hadir: tabCount("tidak_hadir"),
+    })
+    .from(guests)
+    .where(and(alive, matches));
   const rows = await db
     .select()
     .from(guests)
     .where(where)
-    .orderBy(asc(guests.displayName), asc(guests.id))
+    .orderBy(
+      ...(fresh ? [sql`case when ${fresh} then ${guests.createdAt} end desc nulls last`] : []),
+      asc(guests.displayName),
+      asc(guests.id),
+    )
     .limit(params.pageSize)
     .offset((params.page - 1) * params.pageSize);
 
@@ -137,9 +209,21 @@ export async function listGuests(db: Db, params: GuestListParams): Promise<Guest
   const opens = rows.length
     ? await db.select().from(invitationOpens).where(inArray(invitationOpens.guestId, ids))
     : [];
+  const answers = rows.length
+    ? await db.select().from(rsvps).where(inArray(rsvps.guestId, ids))
+    : [];
 
   return {
-    items: rows.map((row) => toGuest(row, invitations, opens)),
+    items: rows.map((row) => toGuest(row, invitations, opens, answers)),
+    rsvpEvent,
+    counts: counts ?? {
+      semua: 0,
+      belum_dikirim: 0,
+      belum_jawab: 0,
+      hadir: 0,
+      ragu: 0,
+      tidak_hadir: 0,
+    },
     total: totalRow?.total ?? 0,
     page: params.page,
     pageSize: params.pageSize,
@@ -151,7 +235,8 @@ export async function getGuest(db: Db, id: string): Promise<Guest> {
   if (!row) throw new AppError(404, "NOT_FOUND", "Tamu tidak ditemukan");
   const invitations = await db.select().from(guestEvents).where(eq(guestEvents.guestId, id));
   const opens = await db.select().from(invitationOpens).where(eq(invitationOpens.guestId, id));
-  return toGuest(row, invitations, opens);
+  const answers = await db.select().from(rsvps).where(eq(rsvps.guestId, id));
+  return toGuest(row, invitations, opens, answers);
 }
 
 async function assertReferencesExist(db: Db, input: GuestData) {

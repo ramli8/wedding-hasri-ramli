@@ -6,11 +6,10 @@ import {
   type RsvpListResponse,
   type RsvpStatus,
 } from "@wedding/shared";
-import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.js";
 import {
-  events,
   guestbook,
   guestEvents,
   guestGroups,
@@ -21,6 +20,7 @@ import {
 } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
 import { logMessage } from "./guest-messages.js";
+import { findRsvpEvent } from "./guests.js";
 import { invitationSent } from "./invitation-opens.js";
 import { saveRsvp } from "./public.js";
 
@@ -28,20 +28,15 @@ import { saveRsvp } from "./public.js";
 
 /** Acara RSVP yang diminta, atau yang pertama (menurut waktu mulai) bila tidak disebut. */
 async function rsvpEvent(db: Db, eventId?: string) {
-  const [row] = await db
-    .select({ id: events.id, name: events.name, startsAt: events.startsAt })
-    .from(events)
-    .where(and(eventId ? eq(events.id, eventId) : undefined, eq(events.hasRsvp, true)))
-    .orderBy(asc(events.startsAt), asc(events.name))
-    .limit(1);
-  if (!row) {
+  const event = await findRsvpEvent(db, eventId);
+  if (!event) {
     throw new AppError(
       409,
       "CONFLICT",
       "Belum ada acara dengan RSVP aktif. Aktifkan 'Ada RSVP' di menu Acara.",
     );
   }
-  return { ...row, startsAt: row.startsAt?.toISOString() ?? null };
+  return event;
 }
 
 /** Admin mencatat jawaban RSVP atas nama tamu; tidak terikat batas waktu seperti halaman tamu. */
@@ -53,6 +48,15 @@ export async function recordRsvp(db: Db, input: AdminRsvpRequest) {
     .limit(1);
   if (!guest) throw new AppError(404, "NOT_FOUND", "Tamu tidak ditemukan");
   return saveRsvp(db, guest, input, "admin");
+}
+
+/** Menghapus jawaban: tamu kembali "belum jawab". */
+export async function clearRsvp(db: Db, guestId: string, eventId: string) {
+  const deleted = await db
+    .delete(rsvps)
+    .where(and(eq(rsvps.guestId, guestId), eq(rsvps.eventId, eventId)))
+    .returning({ guestId: rsvps.guestId });
+  if (deleted.length === 0) throw new AppError(404, "NOT_FOUND", "Tamu ini belum menjawab");
 }
 
 export async function listRsvps(db: Db, eventId?: string): Promise<RsvpListResponse> {
@@ -166,9 +170,13 @@ const toAdminEntry = ({
 
 export async function listGuestbookAdmin(
   db: Db,
-  params: { page: number; pageSize: number; hidden?: boolean },
+  params: { page: number; pageSize: number; hidden?: boolean; q?: string },
 ) {
-  const where = params.hidden === undefined ? undefined : eq(guestbook.isHidden, params.hidden);
+  const like = params.q ? `%${params.q.replace(/[\\%_]/g, "\\$&")}%` : null;
+  const where = and(
+    params.hidden === undefined ? undefined : eq(guestbook.isHidden, params.hidden),
+    like ? or(ilike(guestbook.name, like), ilike(guestbook.message, like)) : undefined,
+  );
   const [totalRow] = await db.select({ total: count() }).from(guestbook).where(where);
   const rows = await db
     .select(adminCols)

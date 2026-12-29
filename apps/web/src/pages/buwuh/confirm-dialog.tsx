@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 /** Konfirmasi sebelum aksi yang tidak bisa dibatalkan (hapus, lepas HP, mulai hitungan baru). */
 export function ConfirmDialog({
@@ -33,18 +34,20 @@ export function ConfirmDialog({
 }) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onCancel()}>
-      <AlertDialogContent className="buwuh !bg-[var(--bw-surface)]">
+      <AlertDialogContent className="rounded-3xl">
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription className="text-[var(--bw-muted)]">
-            {description}
-          </AlertDialogDescription>
+          <AlertDialogTitle className="text-xl">{title}</AlertDialogTitle>
+          <AlertDialogDescription className="text-base">{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && <Alert tone="error">{error}</Alert>}
         <AlertDialogFooter>
-          <AlertDialogCancel className="h-12">Batal</AlertDialogCancel>
+          <AlertDialogCancel className="h-13 rounded-[14px] text-base">Batal</AlertDialogCancel>
           <AlertDialogAction
-            className={`h-12 ${destructive ? "bg-[var(--bw-danger)] hover:bg-[var(--bw-danger)]" : "bg-[var(--bw-accent)] hover:bg-[var(--bw-accent-hover)]"} text-[var(--bw-on-accent)]`}
+            className={cn(
+              "h-13 rounded-[14px] text-base",
+              destructive &&
+                "bg-destructive text-white hover:bg-destructive/90 dark:text-[#2e2018]",
+            )}
             onClick={(event) => {
               event.preventDefault();
               void onConfirm();

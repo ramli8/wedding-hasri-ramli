@@ -12,7 +12,8 @@ Dua skrip yang menjalankan aplikasi sungguhan di Firefox tanpa tampilan (headles
 ## Prasyarat
 
 - Postgres pengembangan menyala (`pnpm dev:db`). Skrip membuat dan **mengosongkan** database terpisah
-  `wedding_e2e`; data pengembangan tidak tersentuh.
+  `wedding_e2e`; data pengembangan tidak tersentuh. Fotonya juga di folder
+  sementara sendiri (`MEDIA_DIR`), karena API menghapus folder foto yang tidak dikenal databasenya.
 - Firefox terpasang. Bila bukan di `/usr/bin/firefox`: `FIREFOX_PATH=/jalur/firefox`.
 - Port 3000 (API), 4173 (web produksi), dan 5198 (web pengembangan, hanya `e2e:qr`) kosong.
 

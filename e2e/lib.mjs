@@ -1,6 +1,9 @@
 // Pembantu bersama untuk uji menyeluruh peramban (lihat e2e/README.md).
 import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 
@@ -109,6 +112,28 @@ export const spawnTree = (command, args, options) =>
 // --- proses server ---------------------------------------------------------------------------------------
 let apiProc = null;
 let previewProc = null;
+let tempMedia = "";
+
+/**
+ * Folder foto khusus uji. API menghapus folder foto yang tidak dikenal databasenya, jadi memakai
+ * folder pengembangan dengan database uji berarti menghapus foto asli.
+ */
+function testMediaDir() {
+  const chosen = process.env.MEDIA_DIR;
+  if (!chosen) {
+    if (!tempMedia) {
+      tempMedia = mkdtempSync(join(tmpdir(), "wedding-e2e-media-"));
+      process.on("exit", () => rmSync(tempMedia, { recursive: true, force: true }));
+    }
+    return tempMedia;
+  }
+  const dir = resolve(chosen);
+  if (dir === resolve(REPO, "apps/api/data/media")) {
+    throw new Error("MEDIA_DIR uji tidak boleh folder foto pengembangan");
+  }
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
 
 export async function startApi() {
   apiProc = spawnTree(
@@ -122,6 +147,7 @@ export async function startApi() {
         ALLOWED_ORIGINS: ORIGINS,
         LOG_LEVEL: "warn",
         PORT: String(API_PORT),
+        MEDIA_DIR: testMediaDir(),
       },
       stdio: "ignore",
     },

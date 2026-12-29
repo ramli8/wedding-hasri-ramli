@@ -66,11 +66,23 @@ export function InvitationPage({ mempelai = false }: { mempelai?: boolean }) {
   );
 }
 
-function Isi({ mempelai }: { mempelai: boolean }) {
+/**
+ * Isi halaman; datanya dari `DataCtx`. `contoh` untuk pratinjau di admin (preview-page.tsx): memakai
+ * kode contoh, tombolnya mati, dan sampul hanya tampil bila diminta.
+ */
+export function Isi({
+  mempelai = false,
+  contoh,
+}: {
+  mempelai?: boolean;
+  contoh?: { kode: string; sampul: boolean };
+}) {
   const d = useUndangan();
   const { code = "" } = useParams({ strict: false });
-  const upper = code.toUpperCase();
-  const [gate, setGate] = useState<"on" | "gone">(mempelai ? "gone" : "on");
+  const upper = contoh?.kode ?? code.toUpperCase();
+  const [gate, setGate] = useState<"on" | "gone">(
+    (contoh ? !contoh.sampul : mempelai) ? "gone" : "on",
+  );
   const root = useRef<HTMLDivElement>(null);
   useReveal(root, gate);
   const ticket = useQuery(ticketQuery(upper));
@@ -82,7 +94,7 @@ function Isi({ mempelai }: { mempelai: boolean }) {
 
   // Kabari server sekali bahwa undangan tamu ini dibuka. Menunggu tiketnya termuat supaya kode
   // salah tidak ikut dikirim; gagal terkirim tidak mengganggu tamu.
-  const known = !!ticket.data;
+  const known = !!ticket.data && !contoh;
   const reported = useRef(false);
   useEffect(() => {
     if (gate !== "gone" || !known || reported.current) return;
@@ -98,6 +110,11 @@ function Isi({ mempelai }: { mempelai: boolean }) {
       el.style.overflow = "";
     };
   }, [gate]);
+
+  // Mode mempelai selalu memuat ucapan (alat balas/sembunyikan), walau disembunyikan.
+  const isi = (
+    mempelai && !d.order.includes("ucapan") ? [...d.order, "ucapan" as const] : d.order
+  ).flatMap((key) => bagian(key, d, upper, mempelai, gifts) ?? []);
 
   // Kode salah (atau tamunya sudah dihapus): lanjut sebagai pengunjung umum yang mengisi nama
   // sendiri. Gangguan jaringan dan server tidak ikut dialihkan supaya tamu asli tidak kehilangan
@@ -118,7 +135,7 @@ function Isi({ mempelai }: { mempelai: boolean }) {
         <Sampul
           guest={guest}
           onOpen={() => {
-            mulaiMusik();
+            if (!contoh) mulaiMusik();
             scrollTo(0, 0);
           }}
           onGone={() => {
@@ -127,47 +144,29 @@ function Isi({ mempelai }: { mempelai: boolean }) {
           }}
         />
       )}
-      <main className="und" ref={root} inert={gate === "on"}>
+      <main className="und" ref={root} inert={gate === "on" || !!contoh}>
         {mempelai && (
-          <a className="u-mode" href="/admin/undangan/ucapan">
+          <a className="u-mode" href="/admin/ucapan">
             Mode mempelai · Kembali ke admin
           </a>
         )}
-        <section aria-label="Pembuka">
+        <section id="pembuka" aria-label="Pembuka">
           <Pembuka />
         </section>
-        {/* Urutan dan tampil/sembunyi sesuai admin (Susunan). Latar bergantian putih hangat dan cokelat
-            menurut bagian yang benar-benar tampil, jadi tetap berselang-seling untuk pengunjung umum yang
-            tidak melihat kehadiran dan tanda kasih. */}
-        {/* Mode mempelai selalu memuat ucapan (alat balas/sembunyikan), walau disembunyikan. */}
-        {(mempelai && !d.order.includes("ucapan") ? [...d.order, "ucapan" as const] : d.order)
-          .flatMap((key) => bagian(key, d, upper, mempelai, gifts) ?? [])
-          .map((b, i) => (
-            <section
-              key={b.key}
-              id={b.key}
-              aria-label={b.nama}
-              className={i % 2 === 0 ? "u-terang" : `u-gelap u-orn u-${ORNAMEN[b.key] ?? "janur"}`}
-            >
-              {b.isi}
-            </section>
-          ))}
-        <section aria-label="Penutup">
+        {/* Urutan dan tampil/sembunyi sesuai admin (Susunan) */}
+        {isi.map((b) => (
+          <section key={b.key} id={b.key} aria-label={b.nama}>
+            {b.isi}
+          </section>
+        ))}
+        <section id="penutup" aria-label="Penutup">
           <Penutup />
         </section>
-        {d.musicUrl && !mempelai && <Musik url={d.musicUrl} tampil={gate === "gone"} />}
+        {d.musicUrl && !mempelai && !contoh && <Musik url={d.musicUrl} tampil={gate === "gone"} />}
       </main>
     </CodeCtx.Provider>
   );
 }
-
-/** Ornamen di latar bagian cokelat, dipilih menurut artinya; yang tidak disebut memakai janur. */
-const ORNAMEN: Partial<Record<SectionKey, "wayang" | "padi" | "mayang">> = {
-  cerita: "wayang",
-  amplop: "padi",
-  wishlist: "padi",
-  ucapan: "mayang",
-};
 
 type Bagian = { key: SectionKey; nama: string; isi: ReactNode };
 

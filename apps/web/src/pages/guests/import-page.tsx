@@ -9,16 +9,16 @@ import { DataTable } from "@/components/data-table/data-table";
 import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { Checkbox } from "@/components/kit/checkbox";
+import { useFileDrop } from "@/components/kit/file-drop";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { adminApi, downloads } from "../../lib/admin-api.js";
 import { groupsQuery, useRefresh } from "../../lib/queries.js";
 import { xlsxToTsv } from "../../lib/xlsx.js";
 
-const statusLabel = { ok: "Siap", duplicate: "Duplikat", error: "Error" } as const;
+const statusLabel = { ok: "Siap", duplicate: "Duplikat", error: "Bermasalah" } as const;
 
 type PreviewRow = ImportPreview["rows"][number];
 
@@ -34,9 +34,9 @@ const previewColumns: ColumnDef<PreviewRow, unknown>[] = [
     accessorFn: (row) => row.status,
     header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     cell: ({ row }) => (
-      <Badge variant={row.original.status === "ok" ? "secondary" : "outline"}>
+      <span className={row.original.status === "error" ? "text-destructive" : undefined}>
         {statusLabel[row.original.status]}
-      </Badge>
+      </span>
     ),
     filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
   },
@@ -108,11 +108,14 @@ export function ImportPage() {
     preview.mutate(text);
   }
 
-  async function onFile(event: ChangeEvent<HTMLInputElement>) {
+  function onPick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     // Dikosongkan supaya memilih berkas yang sama (setelah diperbaiki) tetap memicu pemeriksaan.
     event.target.value = "";
-    if (!file) return;
+    if (file) void onFile(file);
+  }
+
+  async function onFile(file: File) {
     setFileName(file.name);
     setFileError(null);
     // Hanya Excel (.xlsx): dibaca di peramban menjadi teks bertab untuk pratinjau yang sama.
@@ -126,6 +129,12 @@ export function ImportPage() {
       setFileError(error instanceof Error ? error.message : "Berkas Excel tidak bisa dibaca.");
     }
   }
+
+  const { over, drop } = useFileDrop({
+    accept: ".xlsx",
+    onFiles: ([file]) => file && void onFile(file),
+    onReject: (file) => void onFile(file),
+  });
 
   /** Periksa ulang: berkas harus dipilih lagi (isinya mungkin sudah diperbaiki di Excel). */
   function recheck() {
@@ -141,7 +150,6 @@ export function ImportPage() {
   return (
     <>
       <PageHeader
-        tag="Impor"
         title="Impor tamu"
         actions={
           <Link to="/admin/tamu" className={buttonVariants({ variant: "outline" })}>
@@ -150,7 +158,7 @@ export function ImportPage() {
         }
       />
 
-      <Card className="flex flex-col gap-3 px-6">
+      <section className="flex flex-col gap-3">
         <h2 className="text-base font-semibold">1. Masukkan data tamu</h2>
         <p className="text-sm text-muted-foreground">
           Kolom: {IMPORT_COLUMNS.join(", ")}. Wajib: <b>nama_undangan</b> dan <b>kelompok</b>.{" "}
@@ -172,13 +180,19 @@ export function ImportPage() {
           </TabsList>
 
           <TabsContent value="file" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-3">
+            <div
+              {...drop}
+              className={cn(
+                "flex flex-wrap items-center gap-3 rounded-lg border border-input bg-card p-4",
+                over && "border-primary bg-accent",
+              )}
+            >
               <input
                 ref={fileRef}
                 type="file"
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 aria-label="Berkas Excel"
-                onChange={onFile}
+                onChange={onPick}
                 className="sr-only"
                 tabIndex={-1}
               />
@@ -187,7 +201,12 @@ export function ImportPage() {
                 Pilih berkas Excel
               </Button>
               <span className="min-w-0 text-sm break-all text-muted-foreground">
-                {fileName ?? "Belum ada berkas dipilih"}
+                {fileName ?? (
+                  <>
+                    <span className="md:hidden">Belum ada berkas dipilih</span>
+                    <span className="max-md:hidden">atau seret berkasnya ke sini</span>
+                  </>
+                )}
               </span>
             </div>
             {fileError && <Alert tone="error">{fileError}</Alert>}
@@ -225,16 +244,11 @@ export function ImportPage() {
 
         {preview.isPending && <p className="text-muted-foreground">Memeriksa data…</p>}
         {preview.error && <Alert tone="error">{preview.error.message}</Alert>}
-      </Card>
+      </section>
 
       {data && !result && (
-        <Card className="flex flex-col gap-4 px-6">
+        <section className="flex flex-col gap-4">
           <h2 className="text-base font-semibold">2. Pratinjau</h2>
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="secondary">{data.counts.ok} siap</Badge>
-            <Badge variant="outline">{data.counts.duplicate} duplikat</Badge>
-            <Badge variant="outline">{data.counts.error} error</Badge>
-          </div>
           {data.rows.length === 0 ? (
             <Alert>
               {data.examplesSkipped > 0
@@ -270,17 +284,14 @@ export function ImportPage() {
             getRowId={(row) => String(row.line)}
             searchPlaceholder="Cari nama"
             searchKey="nama"
-            filters={[
-              {
-                columnId: "status",
-                title: "Status",
-                options: [
-                  { label: statusLabel.ok, value: "ok" },
-                  { label: statusLabel.duplicate, value: "duplicate" },
-                  { label: statusLabel.error, value: "error" },
-                ],
-              },
-            ]}
+            tabs={{
+              label: "Baris menurut hasil pemeriksaan",
+              items: (["ok", "duplicate", "error"] as const).map((status) => ({
+                value: status,
+                label: statusLabel[status],
+                match: (row: PreviewRow) => row.status === status,
+              })),
+            }}
           />
 
           {data.counts.duplicate > 0 && (
@@ -297,11 +308,11 @@ export function ImportPage() {
               {commit.isPending ? "Mengimpor…" : `Impor ${importable} tamu`}
             </Button>
           </div>
-        </Card>
+        </section>
       )}
 
       {result && (
-        <Card className="flex flex-col gap-3 px-6">
+        <section className="flex flex-col gap-3">
           <h2 className="text-base font-semibold">Selesai</h2>
           <p>
             {result.imported} tamu diimpor, {result.skipped} baris dilewati.
@@ -313,7 +324,7 @@ export function ImportPage() {
               Lihat daftar tamu
             </Link>
           </div>
-        </Card>
+        </section>
       )}
     </>
   );

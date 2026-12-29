@@ -51,49 +51,29 @@ async function checkInByCode(page, code) {
   await page.type("#cari-tamu", code);
   await sleep(400);
   await page.keyboard.press("Enter");
-  await page.waitForSelector("[role=alertdialog]", { timeout: 8000 });
+  await page.waitForSelector("[data-hasil]", { timeout: 8000 });
 }
-/** Tamu rombongan: isi jumlah orang di layar prompt (bawaan 2), lalu catat. */
+/** Tamu rombongan: ketuk jumlah orangnya, langsung tercatat. */
 async function submitPax(page, pax) {
   await page.waitForSelector('[aria-label="Jumlah orang rombongan"]');
-  await page.evaluate((target) => {
-    const root = document.querySelector('[aria-label="Jumlah orang rombongan"]');
-    const input = root.querySelector("input");
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-    setter.call(input, String(target));
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  }, pax);
-  await page.waitForFunction(
-    (label) =>
-      [...document.querySelectorAll('[aria-label="Jumlah orang rombongan"] button')].some((b) =>
-        b.textContent.includes(label),
-      ),
-    {},
-    `${pax} orang`,
-  );
   await page.evaluate((label) => {
-    [...document.querySelectorAll('[aria-label="Jumlah orang rombongan"] button')]
-      .find((b) => b.textContent.includes(label))
+    document
+      .querySelector(`[aria-label="Jumlah orang rombongan"] button[aria-label="${label}"]`)
       ?.click();
-  }, `Catat masuk · ${pax} orang`);
-  await page.waitForFunction(
-    () =>
-      !document.querySelector('[aria-label="Jumlah orang rombongan"]') &&
-      document.querySelector("[role=alertdialog]"),
-    { timeout: 8000 },
-  );
+  }, `${pax} orang`);
+  await page.waitForSelector("[data-hasil=ok]", { timeout: 8000 });
 }
 
 const overlayText = (page) =>
-  page.evaluate(() => document.querySelector("[role=alertdialog]")?.innerText ?? "");
+  page.evaluate(() => document.querySelector("[data-hasil]")?.innerText ?? "");
 async function closeOverlay(page) {
   await page.evaluate(() => {
-    const buttons = [
-      ...(document.querySelector("[role=alertdialog]")?.querySelectorAll("button") ?? []),
-    ];
-    buttons.find((b) => ["Lanjut scan", "Tutup"].includes(b.textContent.trim()))?.click();
+    const buttons = [...(document.querySelector("[data-hasil]")?.querySelectorAll("button") ?? [])];
+    buttons
+      .find((b) => b.getAttribute("aria-label") === "Tutup" || b.textContent.trim() === "Tutup")
+      ?.click();
   });
-  await page.waitForFunction(() => !document.querySelector("[role=alertdialog]"), {
+  await page.waitForFunction(() => !document.querySelector("[data-hasil]"), {
     timeout: 8000,
   });
 }
@@ -255,8 +235,16 @@ try {
   check(ov.includes("vip") && ov.includes("pemain inti"), "VIP dan catatan penjaga tampil");
   check(ov.includes("4"), "jumlah yang dicatat = 4");
   await A.screenshot({ path: `${OUT}/3-result-vip.png` });
-  await A.evaluate(() => document.querySelector('[aria-label="Kurangi satu orang"]').click());
-  await waitText(A, "3");
+  // Ketukan dalam 0,35 detik pertama sengaja diabaikan (ketuk ganda dari layar sebelumnya).
+  await sleep(400);
+  await A.evaluate(() => document.querySelector('[data-hasil] [aria-label="3 orang"]').click());
+  await A.waitForFunction(
+    () =>
+      document
+        .querySelector('[data-hasil] [aria-label="3 orang"]')
+        ?.getAttribute("aria-pressed") === "true",
+    { timeout: 5000 },
+  );
   await sleep(700);
   await closeOverlay(A);
   await openSearch(A);
@@ -283,8 +271,8 @@ try {
   await checkInByCode(A, "ZZZZZZ");
   ov = (await overlayText(A)).toLowerCase();
   check(
-    ov.includes("tidak valid") && ov.includes("kode tidak dikenal"),
-    "kode asing: layar TIDAK VALID",
+    ov.includes("tidak ditemukan") && ov.includes("zzzzzz"),
+    "kode asing: panel TIDAK DITEMUKAN",
   );
   await closeOverlay(A);
 
@@ -313,11 +301,11 @@ try {
 
   console.log("== walk-in saat offline");
   await openSearch(A);
-  await clickButton(A, "Tamu baru (tidak di daftar)");
+  await clickButton(A, "Tamu baru");
   await A.waitForSelector("[role=dialog] input");
   await A.type("[role=dialog] input", "Tamu Mendadak");
   await clickButton(A, "Catat masuk");
-  await A.waitForSelector("[role=alertdialog]");
+  await A.waitForSelector("[data-hasil]");
   ov = (await overlayText(A)).toLowerCase();
   check(
     ov.includes("tamu mendadak") && ov.includes("masuk"),
@@ -475,11 +463,11 @@ try {
   await B.goto(`${WEB}/scan`, { waitUntil: "networkidle0" });
   await openSearch(B);
   await B.setOfflineMode(true);
-  await clickButton(B, "Tamu baru (tidak di daftar)");
+  await clickButton(B, "Tamu baru");
   await B.waitForSelector("[role=dialog] input");
   await B.type("[role=dialog] input", "Tamu Tertahan");
   await clickButton(B, "Catat masuk");
-  await B.waitForSelector("[role=alertdialog]");
+  await B.waitForSelector("[data-hasil]");
   await closeOverlay(B);
   await admin("POST", `/devices/${devB.id}/revoke`, {});
   await B.setOfflineMode(false);

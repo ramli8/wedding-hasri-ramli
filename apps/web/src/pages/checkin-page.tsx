@@ -1,38 +1,27 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Dashboard, ReviewItem } from "@wedding/shared";
-import {
-  ChefHat,
-  Copy,
-  Download,
-  ExternalLink,
-  KeyRound,
-  SquarePen,
-  Star,
-  Undo2,
-} from "lucide-react";
+import { ChefHat, Copy, Download, ExternalLink, KeyRound, SquarePen, Undo2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
-import { DataTable } from "@/components/data-table/data-table";
+import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
+import { DataTable, PAGE_SIZE } from "@/components/data-table/data-table";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
+import { FlatList, FlatRow } from "@/components/kit/flat-list";
+import { FormFooter } from "@/components/kit/invitation-kit";
+import { ListBar, Panel } from "@/components/kit/panel";
+import { SearchInput } from "@/components/kit/search-input";
+import { TabBar } from "@/components/kit/tab-bar";
 import { toast } from "@/components/kit/toast";
+import { MoreMenu } from "@/components/more-menu";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { adminApi, downloads } from "../lib/admin-api.js";
 import {
   dashboardQuery,
@@ -54,11 +43,22 @@ const METHOD = {
 } as const;
 type Recent = Dashboard["recent"][number];
 
+/** Perangkat dan cara masuknya, mis. "HP Pintu Utama · QR". */
+const via = (row: Recent): string =>
+  [row.deviceName ?? "—", row.method && METHOD[row.method]].filter(Boolean).join(" · ");
+
 export function CheckinPage() {
   const dashboard = useQuery(dashboardQuery);
   const review = useQuery(reviewQuery);
+  const vip = useVipLink();
+  const portions = useQuery(layarQuery);
+  const [portionsOpen, setPortionsOpen] = useState(false);
+  const navigate = useNavigate();
+  const tab = useSearch({ from: "/app/admin/checkin" }).tab ?? "terbaru";
+  const [search, setSearch] = useState("");
   const [correcting, setCorrecting] = useState<Recent | null>(null);
   const [undoing, setUndoing] = useState<Recent | null>(null);
+  const isMobile = useIsMobile();
 
   if (dashboard.isPending) return <p className="text-muted-foreground">Memuat…</p>;
   if (dashboard.isError) {
@@ -83,48 +83,75 @@ export function CheckinPage() {
       id: "jam",
       accessorFn: (row) => row.scannedAt,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Jam" />,
-      cell: ({ row }) => <span className="font-mono">{formatClock(row.original.scannedAt)}</span>,
+      cell: ({ row }) => (
+        <span className="font-semibold tabular-nums">{formatClock(row.original.scannedAt)}</span>
+      ),
+      // Di HP jamnya di ujung kanan baris tamu.
+      meta: { card: "hidden" },
     },
     {
       id: "tamu",
+      meta: { card: "title" },
       accessorFn: (row) => row.displayName,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Tamu" />,
-      cell: ({ row }) => {
+      cell: ({ row, table }) => {
         const r = row.original;
+        if (isMobile)
+          return (
+            <CompactRow
+              row={row}
+              table={table}
+              title={r.displayName}
+              lead={r.groupName ?? "Tanpa kelompok"}
+              details={[
+                r.isVip && "VIP",
+                r.hasDuplicates && "tercatat dua kali",
+                r.outsideSession && "di luar sesi",
+              ]}
+              end={
+                <span className="font-semibold tabular-nums">
+                  {formatClock(r.scannedAt)}
+                  <span className="block text-[0.8125rem] font-normal text-muted-foreground">
+                    {r.pax} orang
+                  </span>
+                </span>
+              }
+              onOpen={() => setCorrecting(r)}
+            />
+          );
         return (
-          <div>
-            <span className="flex flex-wrap items-center gap-2 font-semibold">
-              {r.displayName}
-              {r.isVip && <Badge variant="default">VIP</Badge>}
-              {r.hasDuplicates && <Badge variant="outline">Duplikat</Badge>}
-              {r.outsideSession && <Badge variant="outline">Luar sesi</Badge>}
-            </span>
-            {r.groupName && <span className="text-xs text-muted-foreground">{r.groupName}</span>}
-          </div>
+          <TitleCell
+            title={r.displayName}
+            note={[
+              r.groupName ?? "Tanpa kelompok",
+              r.isVip && "VIP",
+              r.hasDuplicates && "tercatat dua kali",
+              r.outsideSession && "di luar sesi",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            onOpen={() => setCorrecting(r)}
+          />
         );
       },
     },
     {
       id: "orang",
+      meta: { card: "hidden" },
       accessorFn: (row) => row.pax,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Orang" />,
-      cell: ({ row }) => <span className="font-mono">{row.original.pax}</span>,
+      cell: ({ row }) => <span className="tabular-nums">{row.original.pax}</span>,
     },
     {
       id: "lewat",
+      meta: { card: "hidden" },
       accessorFn: (row) => row.deviceName ?? "",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Lewat" />,
-      cell: ({ row }) => (
-        <>
-          {row.original.deviceName ?? "—"}
-          {row.original.method && (
-            <span className="text-xs text-muted-foreground"> · {METHOD[row.original.method]}</span>
-          )}
-        </>
-      ),
+      cell: ({ row }) => via(row.original),
     },
     {
       id: "aksi",
+      meta: { card: "hidden" },
       cell: ({ row }) => (
         <DataTableRowActions
           actions={[
@@ -147,191 +174,131 @@ export function CheckinPage() {
       enableHiding: false,
     },
   ];
-  const groupColumns: ColumnDef<Dashboard["groups"][number], unknown>[] = [
-    {
-      id: "kelompok",
-      accessorFn: (group) => group.name,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Kelompok" />,
-      cell: ({ row }) => (
-        <span className="flex items-center gap-2 font-semibold">
-          {row.original.name}
-          {row.original.isVip && <Badge variant="default">VIP</Badge>}
-        </span>
-      ),
-    },
-    {
-      id: "masuk",
-      accessorFn: (group) => group.arrived,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Masuk" />,
-      cell: ({ row }) => (
-        <span className="font-mono">
-          {row.original.arrived} / {row.original.invited}
-        </span>
-      ),
-    },
-    {
-      id: "orang",
-      accessorFn: (group) => group.pax,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Orang" />,
-      cell: ({ row }) => <span className="font-mono">{row.original.pax}</span>,
-    },
-  ];
-  const deviceColumns: ColumnDef<Dashboard["devices"][number], unknown>[] = [
-    {
-      id: "nama",
-      accessorFn: (device) => device.name,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Perangkat" />,
-      cell: ({ row }) => <span className="font-semibold">{row.original.name}</span>,
-    },
-    {
-      id: "sinkron",
-      accessorFn: (device) => device.lastSyncAt ?? "",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Terakhir sinkron" />,
-      cell: ({ row }) => {
-        const device = row.original;
-        const stale = !device.lastSyncAt || Date.now() - Date.parse(device.lastSyncAt) > 60_000;
-        return (
-          <>
-            {device.lastSyncAt ? formatAgo(Date.parse(device.lastSyncAt)) : "belum pernah"}
-            {stale && (
-              <Badge variant="default" className="ms-2">
-                Lama
-              </Badge>
-            )}
-          </>
-        );
-      },
-    },
-    {
-      id: "antrean",
-      accessorFn: (device) => device.pendingOutbox,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Antrean" />,
-      cell: ({ row }) => (
-        <>
-          {row.original.pendingOutbox}
-          {row.original.pendingOutbox > 0 && (
-            <Badge variant="outline" className="ms-2">
-              menunggu
-            </Badge>
-          )}
-        </>
-      ),
-    },
-  ];
-
   return (
     <>
       <PageHeader
         title="Check-in"
-        description={d.event.name}
-        actions={
+        summary={
           <>
-            <PortionsButton />
-            <VipLinkMenu />
-            <Button variant="outline" asChild>
-              <a href={downloads.attendanceXlsx}>
-                <Download aria-hidden />
-                Ekspor Excel
-              </a>
-            </Button>
+            <b className="font-semibold text-foreground">
+              {d.totals.arrived} dari {d.totals.invited} undangan masuk
+            </b>
+            {` · ${d.totals.arrivedPax} orang`}
+            {d.totals.walkins > 0 && ` · ${d.totals.walkins} tamu baru`}
           </>
+        }
+        actions={
+          <MoreMenu
+            items={[
+              {
+                label: `Porsi siap${portions.data ? ` · ${portions.data.portionsReady.toLocaleString("id-ID")}` : ""}`,
+                icon: <ChefHat />,
+                disabled: !portions.data,
+                onSelect: () => setPortionsOpen(true),
+              },
+              { label: "Ekspor Excel", icon: <Download />, href: downloads.attendanceXlsx },
+              { separator: true },
+              { heading: `Kabar VIP${vip.count ? ` · ${vip.count} datang` : ""}` },
+              {
+                label: "Salin tautan",
+                icon: <Copy />,
+                disabled: !vip.link,
+                onSelect: () => void vip.copy(),
+              },
+              {
+                label: "Buka",
+                icon: <ExternalLink />,
+                disabled: !vip.link,
+                href: vip.link ?? "#",
+                newTab: true,
+              },
+              { label: "Ganti tautan", icon: <KeyRound />, onSelect: vip.reset },
+            ]}
+          />
         }
       />
 
-      <section aria-label="Ringkasan" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Undangan masuk" value={`${d.totals.arrived}`} of={`/ ${d.totals.invited}`} />
-        <Stat
-          label="Orang hadir"
-          value={`${d.totals.arrivedPax}`}
-          of={d.totals.rsvpPax === null ? "orang" : `/ ${d.totals.rsvpPax} RSVP hadir`}
+      <ListBar
+        tools={
+          tab === "terbaru" && (
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Cari tamu"
+              className="flex-none @4xl/content:w-75"
+            />
+          )
+        }
+        tabs={
+          <TabBar
+            label="Check-in"
+            value={tab}
+            onChange={(next) =>
+              void navigate({
+                to: "/admin/checkin",
+                search: { tab: next === "terbaru" ? undefined : next },
+                replace: true,
+              })
+            }
+            items={[
+              { value: "terbaru", label: "Terbaru" },
+              { value: "periksa", label: "Perlu diperiksa", count: items.length },
+              { value: "kelompok", label: "Per kelompok" },
+              { value: "perangkat", label: "Perangkat" },
+              { value: "riwayat", label: "Riwayat" },
+            ]}
+          />
+        }
+      />
+      {tab === "terbaru" && (
+        <DataTable
+          columns={recentColumns}
+          data={d.recent}
+          getRowId={(row) => row.checkinId}
+          hideToolbar
+          options={{
+            state: { columnFilters: search ? [{ id: "tamu", value: search }] : [] },
+          }}
+          emptyText={search ? "Tidak ada tamu yang cocok." : "Belum ada yang masuk."}
         />
-        <Stat label="Kartu souvenir" value={`${d.totals.arrivedPax}`} of="terbagi" />
-        <Stat
-          label="Perlu diperiksa"
-          value={`${d.totals.needsReview}`}
-          of="duplikat"
-          highlight={d.totals.needsReview > 0}
-        />
-      </section>
-      {(d.totals.walkins > 0 || d.totals.outsideSession > 0) && (
-        <p className="text-sm text-muted-foreground">
-          {d.totals.walkins > 0 && `${d.totals.walkins} tamu baru (walk-in). `}
-          {d.totals.outsideSession > 0 &&
-            `${d.totals.outsideSession} masuk di luar jam sesi kelompoknya (hanya catatan).`}
-        </p>
       )}
+      {tab === "periksa" && <ReviewSection items={items} />}
+      {tab === "kelompok" && (
+        <Panel>
+          <FlatList>
+            {d.groups.map((group) => (
+              <FlatRow
+                key={group.id ?? "none"}
+                title={group.name}
+                note={group.isVip && "VIP"}
+                end={`${group.arrived} dari ${group.invited}`}
+                endNote={`${group.pax} orang`}
+              />
+            ))}
+          </FlatList>
+        </Panel>
+      )}
+      {tab === "perangkat" && <DeviceRows devices={d.devices} />}
+      {tab === "riwayat" && <LogSection />}
 
-      {items.length > 0 && <ReviewSection items={items} />}
-
-      <Tabs defaultValue="terbaru" className="space-y-4">
-        <div className="w-full overflow-x-auto pb-2">
-          <TabsList>
-            <TabsTrigger value="terbaru">Masuk terbaru</TabsTrigger>
-            <TabsTrigger value="kelompok">Per kelompok</TabsTrigger>
-            <TabsTrigger value="perangkat">Perangkat</TabsTrigger>
-            <TabsTrigger value="riwayat">Riwayat lengkap</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value="terbaru">
-          <DataTable
-            columns={recentColumns}
-            data={d.recent}
-            getRowId={(row) => row.checkinId}
-            searchPlaceholder="Cari tamu"
-            searchKey="tamu"
-            emptyText="Belum ada yang masuk."
+      <Dialog open={portionsOpen} onClose={() => setPortionsOpen(false)} title="Porsi siap">
+        {portionsOpen && portions.data && (
+          <PortionsForm
+            current={portions.data.portionsReady}
+            onClose={() => setPortionsOpen(false)}
           />
-        </TabsContent>
-
-        <TabsContent value="kelompok">
-          <DataTable
-            columns={groupColumns}
-            data={d.groups}
-            getRowId={(group) => group.id ?? "none"}
-            searchPlaceholder="Cari kelompok"
-            searchKey="kelompok"
-          />
-        </TabsContent>
-
-        <TabsContent value="perangkat">
-          <DataTable
-            columns={deviceColumns}
-            data={d.devices.filter((device) => device.status === "active")}
-            getRowId={(device) => device.id}
-            hideToolbar
-            emptyText="Belum ada perangkat aktif."
-          />
-        </TabsContent>
-
-        <TabsContent value="riwayat">
-          <LogSection />
-        </TabsContent>
-      </Tabs>
-
-      <PaxDialog row={correcting} onClose={() => setCorrecting(null)} />
+        )}
+      </Dialog>
+      <PaxDialog
+        row={correcting}
+        onClose={() => setCorrecting(null)}
+        onUndo={() => {
+          setUndoing(correcting);
+          setCorrecting(null);
+        }}
+      />
       <UndoDialog row={undoing} onClose={() => setUndoing(null)} />
     </>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  of,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  of: string;
-  highlight?: boolean;
-}) {
-  return (
-    <Card className={`${highlight ? "bg-accent " : ""}flex flex-col gap-2 p-4`}>
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="font-mono text-4xl font-bold">{value}</p>
-      <p className="text-xs text-muted-foreground">{of}</p>
-    </Card>
   );
 }
 
@@ -361,61 +328,66 @@ function ReviewSection({ items }: { items: ReviewItem[] }) {
   const merge = confirming?.resolution === "merge_pax";
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Perlu diperiksa</h2>
-      <p className="text-muted-foreground">
-        Tamu yang tercatat masuk lebih dari sekali (biasanya dua gerbang menerima tamu yang sama
-        saat offline). Yang paling awal dihitung; pilih apakah sisanya diabaikan atau jumlahnya
-        digabung.
-      </p>
-      {items.map((item) => (
-        <Card key={item.guestId} className="flex flex-col gap-3 p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-xl font-bold">{item.displayName}</p>
-            <p className="text-xs">{item.groupName ?? "Tanpa kelompok"}</p>
-          </div>
-          <ul className="flex flex-col gap-1 text-sm">
-            <li>
-              <b>Dihitung:</b> {formatClock(item.primary.scannedAt)} · {item.primary.pax} orang ·{" "}
-              {item.primary.deviceName ?? "—"}
+    <>
+      <Panel>
+        {items.length === 0 && (
+          <p className="px-4 py-8 text-center text-muted-foreground">
+            Tidak ada yang perlu diperiksa.
+          </p>
+        )}
+        <FlatList>
+          {items.map((item) => (
+            <li
+              key={item.guestId}
+              className="row-line grid gap-3 px-4 py-4 md:grid-cols-[1fr_auto] md:items-center md:px-5"
+            >
+              <div className="grid gap-1">
+                <p className="text-[0.9375rem] font-semibold md:text-base">
+                  {item.displayName}
+                  <span className="font-normal text-muted-foreground">
+                    {" "}
+                    · {item.groupName ?? "Tanpa kelompok"}
+                  </span>
+                </p>
+                <ul className="grid gap-0.5 text-sm text-muted-foreground">
+                  {[item.primary, ...item.duplicates].map((entry) => (
+                    <li key={entry.id} className="tabular-nums">
+                      {formatClock(entry.scannedAt)} · {entry.pax} orang ·{" "}
+                      {entry.deviceName ?? "Admin"}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex gap-2 max-md:[&>*]:flex-1">
+                <Button
+                  variant="outline"
+                  onClick={() => setConfirming({ item, resolution: "keep_first" })}
+                >
+                  Hitung {item.primary.pax} orang
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setConfirming({ item, resolution: "merge_pax" })}
+                >
+                  Gabungkan jadi {mergedPax(item)}
+                </Button>
+              </div>
             </li>
-            {item.duplicates.map((dup) => (
-              <li key={dup.id}>
-                <b>Duplikat:</b> {formatClock(dup.scannedAt)} · {dup.pax} orang ·{" "}
-                {dup.deviceName ?? "—"}
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setConfirming({ item, resolution: "keep_first" })}
-            >
-              Abaikan duplikat → {item.primary.pax} orang
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setConfirming({ item, resolution: "merge_pax" })}
-            >
-              Gabungkan → {mergedPax(item)} orang
-            </Button>
-          </div>
-        </Card>
-      ))}
+          ))}
+        </FlatList>
+      </Panel>
 
       <Dialog
         open={confirming !== null}
         onClose={() => setConfirming(null)}
-        title={merge ? "Gabungkan jumlah orang?" : "Abaikan duplikat?"}
+        title={merge ? "Gabungkan jumlah orang?" : "Hitung sekali saja?"}
       >
         {target && (
           <>
             <p>
               {merge
                 ? `Semua check-in ${target.displayName} dijumlahkan: dihitung ${mergedPax(target)} orang.`
-                : `Hanya check-in paling awal ${target.displayName} yang dihitung: ${target.primary.pax} orang. Duplikatnya tetap tersimpan di riwayat.`}
+                : `Hanya check-in pertama ${target.displayName} yang dihitung: ${target.primary.pax} orang. Catatan lainnya tetap ada di Riwayat.`}
             </p>
             {resolve.error && <Alert tone="error">{resolve.error.message}</Alert>}
             <DialogActions>
@@ -432,13 +404,41 @@ function ReviewSection({ items }: { items: ReviewItem[] }) {
                   })
                 }
               >
-                {merge ? `Gabungkan jadi ${mergedPax(target)} orang` : "Abaikan duplikat"}
+                {merge
+                  ? `Gabungkan jadi ${mergedPax(target)} orang`
+                  : `Hitung ${target.primary.pax} orang`}
               </Button>
             </DialogActions>
           </>
         )}
       </Dialog>
-    </section>
+    </>
+  );
+}
+
+/** Kapan tiap HP terakhir mengirim data; yang tertinggal ditulis merah. */
+function DeviceRows({ devices }: { devices: Dashboard["devices"] }) {
+  const active = devices.filter((device) => device.status === "active");
+  return (
+    <Panel>
+      {active.length === 0 && (
+        <p className="px-4 py-8 text-center text-muted-foreground">Belum ada perangkat aktif.</p>
+      )}
+      <FlatList>
+        {active.map((device) => {
+          const last = device.lastSyncAt ? Date.parse(device.lastSyncAt) : null;
+          return (
+            <FlatRow
+              key={device.id}
+              title={device.name}
+              note={device.pendingOutbox > 0 && `${device.pendingOutbox} catatan belum terkirim`}
+              end={last ? formatAgo(last) : "Belum pernah"}
+              late={!last || Date.now() - last > 60_000}
+            />
+          );
+        })}
+      </FlatList>
+    </Panel>
   );
 }
 
@@ -453,24 +453,28 @@ const logColumns: ColumnDef<LogEntry, unknown>[] = [
   {
     id: "jam",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Jam" />,
-    cell: ({ row }) => <span className="font-mono">{formatClock(row.original.scannedAt)}</span>,
+    cell: ({ row }) => (
+      <span className="font-semibold tabular-nums">{formatClock(row.original.scannedAt)}</span>
+    ),
+    meta: { card: "field" },
     enableSorting: false,
   },
   {
     id: "kejadian",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Kejadian" />,
     cell: ({ row }) => (
-      <>
+      <span>
         {LOG_KIND[row.original.kind]}
         {row.original.outsideSession && (
           <span className="text-xs text-muted-foreground"> · luar sesi</span>
         )}
-      </>
+      </span>
     ),
     enableSorting: false,
   },
   {
     id: "tamu",
+    meta: { card: "title" },
     accessorFn: (entry) => entry.displayName,
     header: ({ column }) => <DataTableColumnHeader column={column} title="Tamu" />,
     enableSorting: false,
@@ -478,7 +482,7 @@ const logColumns: ColumnDef<LogEntry, unknown>[] = [
   {
     id: "orang",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Orang" />,
-    cell: ({ row }) => <span className="font-mono">{row.original.pax ?? "—"}</span>,
+    cell: ({ row }) => <span className="tabular-nums">{row.original.pax ?? "—"}</span>,
     enableSorting: false,
   },
   {
@@ -490,7 +494,7 @@ const logColumns: ColumnDef<LogEntry, unknown>[] = [
 ];
 
 function LogSection() {
-  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 30 });
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: PAGE_SIZE });
   const log = useLogEntries(pagination.pageIndex + 1);
   return (
     <DataTable
@@ -500,7 +504,7 @@ function LogSection() {
       emptyText={log.isPending ? "Memuat…" : "Belum ada riwayat."}
       options={{
         manualPagination: true,
-        pageCount: Math.max(1, Math.ceil((log.data?.total ?? 0) / 30)),
+        pageCount: Math.max(1, Math.ceil((log.data?.total ?? 0) / PAGE_SIZE)),
         state: { pagination },
         onPaginationChange: setPagination,
       }}
@@ -508,17 +512,38 @@ function LogSection() {
   );
 }
 
-function PaxDialog({ row, onClose }: { row: Recent | null; onClose: () => void }) {
+function PaxDialog({
+  row,
+  onClose,
+  onUndo,
+}: {
+  row: Recent | null;
+  onClose: () => void;
+  onUndo: () => void;
+}) {
   return (
-    <Dialog open={row !== null} onClose={onClose} title={`Ubah jumlah: ${row?.displayName ?? ""}`}>
+    <Dialog
+      open={row !== null}
+      onClose={onClose}
+      title={row?.displayName ?? ""}
+      description={row ? `Masuk ${formatClock(row.scannedAt)} · ${via(row)}` : undefined}
+    >
       {/* Formulir dibuat ulang per baris supaya isiannya selalu angka baris itu, bukan sisa
           baris yang dibuka sebelumnya. */}
-      {row && <PaxForm key={row.checkinId} row={row} onClose={onClose} />}
+      {row && <PaxForm key={row.checkinId} row={row} onClose={onClose} onUndo={onUndo} />}
     </Dialog>
   );
 }
 
-function PaxForm({ row, onClose }: { row: Recent; onClose: () => void }) {
+function PaxForm({
+  row,
+  onClose,
+  onUndo,
+}: {
+  row: Recent;
+  onClose: () => void;
+  onUndo: () => void;
+}) {
   const refresh = useRefresh();
   const [pax, setPax] = useState(String(row.pax));
   const save = useMutation({
@@ -554,14 +579,13 @@ function PaxForm({ row, onClose }: { row: Recent; onClose: () => void }) {
         )}
       </Field>
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <DialogActions>
-        <Button variant="outline" onClick={onClose}>
-          Batal
-        </Button>
-        <Button type="submit" disabled={save.isPending || !(Number(pax) >= 1)}>
-          Simpan
-        </Button>
-      </DialogActions>
+      <FormFooter
+        onCancel={onClose}
+        pending={save.isPending}
+        disabled={!(Number(pax) >= 1)}
+        onDelete={onUndo}
+        deleteLabel="Batalkan check-in"
+      />
     </form>
   );
 }
@@ -606,7 +630,7 @@ function UndoDialog({ row, onClose }: { row: Recent | null; onClose: () => void 
 }
 
 /** Tautan "Kabar VIP" untuk HP keluarga: berbunyi saat tamu VIP datang. */
-function VipLinkMenu() {
+function useVipLink() {
   const refresh = useRefresh();
   const vip = useQuery(vipQuery);
   const settings = useQuery(settingsQuery);
@@ -628,62 +652,12 @@ function VipLinkMenu() {
     }
   }
 
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" disabled={!link}>
-          <Star aria-hidden />
-          Kabar VIP
-          {vip.data && vip.data.vipCount > 0 && (
-            <span className="text-muted-foreground tabular-nums">
-              {vip.data.arrivedCount}/{vip.data.vipCount}
-            </span>
-          )}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem onSelect={() => void copy()}>
-          <Copy />
-          Salin tautan
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href={link ?? "#"} target="_blank" rel="noopener">
-            <ExternalLink />
-            Buka
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => resetToken.mutate()}>
-          <KeyRound />
-          Ganti tautan
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  const count =
+    vip.data && vip.data.vipCount > 0 ? `${vip.data.arrivedCount}/${vip.data.vipCount}` : null;
+  return { link, count, copy, reset: () => resetToken.mutate() };
 }
 
 /** Porsi makanan yang sudah siap (kabar dari dapur), ditampilkan di layar mode Dapur. */
-function PortionsButton() {
-  const portions = useQuery(layarQuery);
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)} disabled={!portions.data}>
-        <ChefHat aria-hidden />
-        Porsi siap
-        <span className="text-muted-foreground tabular-nums">
-          {portions.data?.portionsReady.toLocaleString("id-ID") ?? "–"}
-        </span>
-      </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Porsi siap">
-        {open && portions.data && (
-          <PortionsForm current={portions.data.portionsReady} onClose={() => setOpen(false)} />
-        )}
-      </Dialog>
-    </>
-  );
-}
-
 function PortionsForm({ current, onClose }: { current: number; onClose: () => void }) {
   const refresh = useRefresh();
   const [value, setValue] = useState(String(current));

@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { BOOTH_FRAME_LABELS, type BoothPhoto } from "@wedding/shared";
 import { Camera, Copy, Download, ExternalLink, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -48,14 +49,16 @@ export function BoothPhotosPage() {
       <PageHeader
         title="Foto photobooth"
         actions={
-          total > 0 ? (
+          <>
             <Button variant="outline" asChild>
-              <a href={downloads.boothPhotosZip}>
-                Unduh semua (ZIP)
-                <Download aria-hidden />
-              </a>
+              <Link to="/admin/photobooth">Bingkai</Link>
             </Button>
-          ) : undefined
+            {total > 0 && (
+              <Button variant="outline" asChild>
+                <a href={downloads.boothPhotosZip}>Unduh ZIP</a>
+              </Button>
+            )}
+          </>
         }
       />
 

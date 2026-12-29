@@ -18,10 +18,10 @@ import { Button, buttonVariants } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { Select } from "@/components/kit/select";
+import { NoSiteAlert } from "@/components/no-site-alert";
 import { SendQuotaNotice, useSendQuota } from "@/components/send-quota";
-import { Badge } from "@/components/ui/badge";
 import { adminApi } from "../../lib/admin-api.js";
-import { buildMessage, MESSAGE_KINDS } from "../../lib/message.js";
+import { buildMessage, lacksLink, MESSAGE_KINDS } from "../../lib/message.js";
 import { guestsQuery, useRefresh, useSideLabels } from "../../lib/queries.js";
 
 type Props = {
@@ -162,6 +162,7 @@ function QueueBody({
   }
 
   const example = reachable[0];
+  const noLink = example !== undefined && lacksLink(textFor(example));
 
   if (events.length === 0) {
     return <Alert>Belum ada acara. Buat acara dulu di menu Acara.</Alert>;
@@ -225,11 +226,7 @@ function QueueBody({
         </Field>
       </div>
 
-      {!settings?.publicBaseUrl && (
-        <Alert tone="error">
-          Alamat situs belum diisi, jadi link undangan belum bisa dibuat. Isi di Pengaturan → Situs.
-        </Alert>
-      )}
+      {noLink && <NoSiteAlert />}
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
       {mark.error && <Alert tone="error">{mark.error.message}</Alert>}
       {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
@@ -287,7 +284,7 @@ function QueueBody({
                   <Button
                     size="sm"
                     variant={index === 0 ? "default" : "outline"}
-                    disabled={quota.blocked}
+                    disabled={quota.blocked || noLink}
                     onClick={() => sendWhatsApp(guest)}
                   >
                     <MessageCircle aria-hidden />
@@ -297,6 +294,7 @@ function QueueBody({
                   <Button
                     size="sm"
                     variant={index === 0 ? "default" : "outline"}
+                    disabled={noLink}
                     onClick={() => sendInstagram(guest)}
                   >
                     <Send aria-hidden />
@@ -333,7 +331,7 @@ function QueueBody({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="break-words">{guest.displayName}</span>
-                  <Badge variant="secondary">Terkirim</Badge>
+                  <span className="text-sm text-muted-foreground">Terkirim</span>
                 </span>
                 <div className="flex gap-2">
                   <Button

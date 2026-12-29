@@ -19,10 +19,11 @@ type Props = {
   editing: GuestEditing;
   groups: Group[];
   events: Event[];
+  onCreated: (id: string) => void;
   onClose: () => void;
 };
 
-export function GuestFormDialog({ editing, groups, events, onClose }: Props) {
+export function GuestFormDialog({ editing, groups, events, onCreated, onClose }: Props) {
   return (
     <Dialog
       open={editing !== null}
@@ -35,6 +36,7 @@ export function GuestFormDialog({ editing, groups, events, onClose }: Props) {
           guest={editing.kind === "edit" ? editing.guest : null}
           groups={groups}
           events={events}
+          onCreated={onCreated}
           onDone={onClose}
         />
       )}
@@ -86,7 +88,7 @@ function useDuplicates(kind: "phone" | "instagram", raw: string, excludeId: stri
 function DuplicateWarning({ label, names }: { label: string; names: string[] }) {
   if (names.length === 0) return null;
   return (
-    <p className="flex items-start gap-1.5 text-sm text-amber-700 dark:text-amber-400">
+    <p className="flex items-start gap-1.5 text-sm text-warning-ink">
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
         {label} sudah dipakai: {names.join(", ")}
@@ -99,11 +101,13 @@ function GuestForm({
   guest,
   groups,
   events,
+  onCreated,
   onDone,
 }: {
   guest: Guest | null;
   groups: Group[];
   events: Event[];
+  onCreated: (id: string) => void;
   onDone: () => void;
 }) {
   const sideLabels = useSideLabels();
@@ -144,7 +148,8 @@ function GuestForm({
       return guest ? adminApi.guests.update(guest.id, body) : adminApi.guests.create(body);
     },
     meta: { toast: guest ? "Tamu diperbarui" : "Tamu ditambahkan" },
-    onSuccess: async () => {
+    onSuccess: async ({ guest: saved }) => {
+      if (!guest) onCreated(saved.id);
       await refresh("guests", "groups", "events");
       onDone();
     },

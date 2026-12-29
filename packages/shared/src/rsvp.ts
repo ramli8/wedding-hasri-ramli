@@ -162,6 +162,9 @@ export const rsvpListResponseSchema = z.object({
 });
 export type RsvpListResponse = z.infer<typeof rsvpListResponseSchema>;
 
+/** Admin menghapus jawaban (kembali "belum jawab"); jawabannya bisa diurungkan. */
+export const rsvpParamSchema = z.object({ id: z.uuid(), eventId: z.uuid() });
+
 export const markRemindedRequestSchema = z.object({
   eventId: z.uuid(),
   reminded: z.boolean().default(true),

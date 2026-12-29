@@ -51,24 +51,19 @@ export function countdownText(events: Events, now = Date.now()): string | null {
   return next.days === 1 ? `Besok ${next.name}` : `${next.days} hari lagi`;
 }
 
-const dayFormat = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    ...options,
-  });
-const longDay = dayFormat({});
-const longDayYear = dayFormat({ year: "numeric" });
+const longDay = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
-/** ["Akad Nikah Jumat, 21 Mei", "Resepsi Sabtu, 22 Mei 2027"]: tahun cukup di acara terakhir. */
-export function eventDates(events: Events): string[] {
-  return events.map((e, i) => {
-    const format = i === events.length - 1 ? longDayYear : longDay;
-    return `${e.name} ${format.format(new Date(e.startsAt))}`;
-  });
-}
+export type EventDetail = { name: string; detail: string };
+
+/** Tanggal tiap acara: "Akad Nikah", "Jumat, 21 Mei 2027". */
+export const eventDates = (events: Events): EventDetail[] =>
+  events.map((e) => ({ name: e.name, detail: longDay.format(new Date(e.startsAt)) }));
 
 function names(list: string[]): string {
   const shown = list.slice(0, NAMES_SHOWN).join(", ");
@@ -77,7 +72,7 @@ function names(list: string[]): string {
 
 /** Satu baris untuk beberapa hal bertenggat sejenis; `items` sudah urut tenggat. */
 function dueRow(
-  row: Pick<HomeTask, "key" | "to" | "urgent"> & { label: string },
+  row: Pick<HomeTask, "key" | "to" | "search" | "urgent"> & { label: string },
   items: { name: string; dueOn: string }[],
 ): HomeTask | false {
   const first = items[0];
@@ -103,6 +98,95 @@ function upcomingText(event: HomeResponse["upcoming"][number], now: number) {
   const days = daysUntil(event.startsAt, now);
   const when = days === 0 ? "acaranya hari ini" : days === 1 ? "besok" : `${days} hari lagi`;
   return `${event.count} tamu ${event.eventName} belum diingatkan, ${when}`;
+}
+
+/** Tamu yang tercatat masuk dua kali; di hari-H tampil di "Perlu diperiksa". */
+function reviewRow({ checkin }: HomeResponse): HomeTask | false {
+  const review = checkin?.review ?? [];
+  if (review.length === 0) return false;
+  return {
+    key: "review",
+    text: `${review.length} tamu tercatat dua kali`,
+    note: names(review.map((r) => r.name)),
+    to: "/admin/checkin",
+    search: { tab: "periksa" },
+    urgent: true,
+  };
+}
+
+/** "12 menit", "2 jam 5 menit" */
+function elapsed(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return hours === 0 ? `${minutes} menit` : `${hours} jam ${minutes % 60} menit`;
+}
+
+/** Hari-H: yang salah di pintu dan perlu dilihat sekarang. Kosong = semuanya berjalan. */
+export function buildChecks(home: HomeResponse, now = Date.now()): HomeTask[] {
+  return [
+    reviewRow(home),
+    ...home.devices.stale.map((device) => ({
+      key: `stale-${device.name}`,
+      text: `${device.name} belum mengirim data`,
+      note: `Terakhir ${elapsed(now - Date.parse(device.lastSeenAt))} lalu`,
+      to: "/admin/perangkat",
+    })),
+  ].filter((task) => task !== false);
+}
+
+const clock = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+/** ISO -> "11.55" menurut WIB. */
+export const clockText = (iso: string | number) => clock.format(new Date(iso)).replace(":", ".");
+
+const toMinutes = (time: string) => {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+};
+const toClock = (minutes: number) =>
+  `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}.${String(minutes % 60).padStart(2, "0")}`;
+
+/**
+ * Kegiatan rundown yang sedang berjalan dan yang berikutnya. Kegiatan tanpa lama dianggap berjalan
+ * sampai kegiatan berikutnya. Null bila rundown kosong atau semuanya sudah selesai.
+ */
+export function currentActivity(
+  rundown: HomeResponse["rundown"],
+  now = Date.now(),
+): { title: string; note?: string } | null {
+  const nowMinutes = toMinutes(clockText(now).replace(".", ":"));
+  const next = rundown.find((item) => toMinutes(item.time) > nowMinutes);
+  const current = rundown.filter((item) => toMinutes(item.time) <= nowMinutes).at(-1);
+  const end = current?.durationMin ? toMinutes(current.time) + current.durationMin : null;
+  if (current && (end === null ? next : end > nowMinutes)) {
+    const until = end ?? (next ? toMinutes(next.time) : null);
+    return {
+      title: current.title,
+      note: [until !== null && `Sampai ${toClock(until)}`, next && `berikutnya ${next.title}`]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }
+  return next ? { title: next.title, note: `Mulai ${next.time.replace(":", ".")}` } : null;
+}
+
+/** Hari-H: jam dan tempat tiap acara hari ini: "10.00 sampai 15.00 · Gedung Serbaguna". */
+export function todayDetails(events: Events, now = Date.now()): EventDetail[] {
+  return events
+    .filter((e) => daysUntil(e.startsAt, now) === 0)
+    .map((e) => ({
+      name: e.name,
+      detail: [
+        e.endsAt ? `${clockText(e.startsAt)} sampai ${clockText(e.endsAt)}` : clockText(e.startsAt),
+        e.venueName,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    }));
 }
 
 /**
@@ -144,18 +228,17 @@ export function buildTasks(
       },
       chores.filter((t) => late(t.dueOn)),
     ),
-    (home.checkin?.needsReview ?? 0) > 0 && {
-      key: "review",
-      text: `${home.checkin?.needsReview} duplikat check-in perlu diperiksa`,
-      to: "/admin/checkin",
-      urgent: true,
-    },
+    phase !== "hari-h" && reviewRow(home),
     dueRow(
-      { key: "due-soon", label: "pembayaran vendor segera jatuh tempo", to: "/admin/vendor" },
+      {
+        key: "due-soon",
+        label: "pembayaran vendor segera",
+        to: "/admin/vendor",
+      },
       payments.filter((v) => v.state === "segera"),
     ),
     dueRow(
-      { key: "chores-soon", label: "tugas panitia segera jatuh tempo", to: "/admin/panitia" },
+      { key: "chores-soon", label: "tugas panitia segera", to: "/admin/panitia" },
       chores.filter((t) => !late(t.dueOn)),
     ),
     !!setup && { key: setup.id, text: setup.title, to: setup.to },
@@ -197,10 +280,8 @@ export function buildTasks(
       home.guests.neverSent > 0 && {
         key: "unsent",
         text: `${home.guests.neverSent} tamu belum dikirimi undangan`,
-        // Daftar tamu hanya bisa menyaring "belum dikirim" per acara, sedangkan angka ini lintas
-        // acara; jadi langsung buka antrean kirim beruntun.
         to: "/admin/tamu",
-        search: { kirim: "antre" },
+        search: { tab: "belum_dikirim", kirim: "antre" },
       },
     preparing &&
       home.invitations.late > 0 && {
@@ -215,7 +296,8 @@ export function buildTasks(
       !isRsvpClosed(home.rsvp.startsAt, now) && {
         key: "rsvp",
         text: rsvpText(home.rsvp, now),
-        to: "/admin/rsvp",
+        to: "/admin/tamu",
+        search: { tab: "belum_jawab" },
       },
     preparing &&
       !home.coupleFilled && {
@@ -232,7 +314,7 @@ export function buildTasks(
     home.guestbookUnreplied > 0 && {
       key: "guestbook",
       text: `${home.guestbookUnreplied} ucapan belum dibalas`,
-      to: "/admin/undangan/ucapan",
+      to: "/admin/ucapan",
     },
   ];
 

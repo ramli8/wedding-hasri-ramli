@@ -41,7 +41,6 @@ export function PrintPage() {
     <>
       <div className="print:hidden">
         <PageHeader
-          tag="Cadangan"
           title="Daftar tamu cetak"
           actions={
             <>

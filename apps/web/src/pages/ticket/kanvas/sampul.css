@@ -4,12 +4,12 @@
 @import "@fontsource/marcellus/400.css";
 @import "@fontsource-variable/albert-sans/wght.css";
 @import "../undangan/warna.css";
-@import "../undangan/ornamen.css";
 
 /*
  * Sampul "Tulisan tangan": latar cokelat gelap (warna.css), foto prewedding yang memudar ke latar,
  * nama huruf sambung (Corinthia) yang tergores sendiri, label Albert Sans 15px, nama tamu
- * Marcellus. HP: foto di atas, isi di bawah. Desktop: foto setengah kiri, isi di kanan.
+ * Marcellus. HP: foto di atas, isi di bawah. Desktop: foto di kiri yang melebur ke latar, isi di
+ * kanan. Tanpa ornamen: fotonya sudah cukup kuat (batik kawung sempat dipakai, dihapus 29 Des 2026).
  * Kelas berawalan `sampul` (`.sp` dan `.sm` sudah dipakai kanvas.css).
  */
 .sampul {
@@ -19,14 +19,18 @@
   --s-sans: "Albert Sans Variable", system-ui, sans-serif;
   --s-script: "Corinthia", cursive;
   --s-script-size: 190px;
+  /* Sudut bawah lembar. Lembarnya dilebihkan setinggi
+     sudut itu ke bawah layar, jadi sudutnya baru terlihat saat sampul terangkat. */
+  --sudut: clamp(28px, 3.4vw, 48px);
   position: fixed;
-  inset: 0;
+  inset: 0 0 calc(var(--sudut) * -1);
   z-index: 50;
   display: grid;
   grid-template-rows: 1fr auto auto;
   gap: 16px;
   padding: max(24px, env(safe-area-inset-top)) var(--gut, 16px)
-    max(clamp(28px, 5.7svh, 48px), env(safe-area-inset-bottom));
+    calc(max(clamp(28px, 5.7svh, 48px), env(safe-area-inset-bottom)) + var(--sudut));
+  border-radius: 0 0 var(--sudut) var(--sudut);
   background: var(--bg);
   color: var(--ink);
   font-family: var(--s-sans);
@@ -247,34 +251,32 @@
   }
   .sampul {
     grid-template-rows: auto 1fr auto;
-    padding-block: 32px 64px;
+    padding-block: 32px calc(64px + var(--sudut));
   }
   .sampul-top,
   .sampul-stage,
   .sampul-bottom {
     grid-column: 2;
   }
-  /* Di antara gantungan janur dan nama; ukuran janur mengikuti lebar kolom, jadi jaraknya juga */
   .sampul-top {
     position: relative;
     inset: auto;
-    grid-row: 2;
-    place-self: start center;
-    margin-top: calc(13.4vw - 32px);
     color: var(--mute);
-  }
-  .sampul-stage {
-    grid-row: 2;
-  }
-  .sampul-bottom {
-    grid-row: 3;
   }
   .sampul-photo {
     position: absolute;
     inset: 0 auto 0 0;
-    width: 50%;
+    width: 56%;
     margin: 0;
-    mask-image: none;
+    /* Tepi kanan foto melebur ke latar tepat sebelum kolom isi */
+    mask-image: linear-gradient(
+      90deg,
+      #000 62%,
+      rgb(0 0 0 / 0.86) 70%,
+      rgb(0 0 0 / 0.5) 82%,
+      rgb(0 0 0 / 0.15) 93%,
+      transparent
+    );
   }
   .sampul-stage {
     margin-top: 0;
@@ -287,16 +289,21 @@
   }
 }
 
-/* Membuka: sampul meluncur ke atas melanjutkan geseran (ease-out, 0,75 s = LIFT di sampul.tsx),
-   halaman di bawahnya naik ke tempatnya */
+/* Membuka: sampul terangkat utuh sebagai lembar bersudut bulat (1 s = LIFT di sampul.tsx), halaman di
+   bawahnya naik ke tempatnya. Dari tombol gerakannya mulai pelan; dari geseran jari langsung melaju,
+   supaya tidak tersendat saat jari dilepas. */
 .sampul.out {
   pointer-events: none;
   translate: 0 -100%;
-  transition: translate 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: translate 1s cubic-bezier(0.6, 0, 0.2, 1);
 }
 .sampul.out ~ .und {
   translate: 0 0;
-  transition: translate 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: translate 1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.sampul.out.geser,
+.sampul.out.geser ~ .und {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes s-fade {

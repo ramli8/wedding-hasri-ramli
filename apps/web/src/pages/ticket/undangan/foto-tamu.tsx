@@ -11,7 +11,7 @@ import { Kepala, useCode } from "./kit.js";
  * Foto dari tamu, tampil mulai hari acara pertama. Berkas dikirim satu per satu dalam ukuran asli,
  * dan hanya mempelai yang melihatnya; di sini tamu hanya melihat foto yang ia kirim sendiri.
  */
-const uploadsKey = (code: string) => ["undangan-foto", code];
+export const uploadsKey = (code: string) => ["undangan-foto", code];
 
 type Hasil = { terkirim: number; pesan: string | null; ulang: File[] };
 

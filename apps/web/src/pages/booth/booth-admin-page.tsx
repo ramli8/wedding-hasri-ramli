@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BOOTH_FRAME_LABELS, BOOTH_FRAMES, type BoothFrame } from "@wedding/shared";
 import { Alert } from "@/components/kit/alert";
+import { Button } from "@/components/kit/button";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -12,7 +13,14 @@ import { FrameThumb } from "./frame-thumb.js";
 export function BoothAdminPage() {
   return (
     <>
-      <PageHeader title="Bingkai photobooth" />
+      <PageHeader
+        title="Bingkai photobooth"
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/admin/photobooth/foto">Foto</Link>
+          </Button>
+        }
+      />
       <FramesCard />
       <SetupCard />
     </>

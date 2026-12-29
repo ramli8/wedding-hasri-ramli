@@ -9,7 +9,6 @@ import {
   KeyRound,
   Link2,
   Monitor,
-  Plus,
   Printer,
   ScanLine,
   Trash2,
@@ -17,18 +16,20 @@ import {
 import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
-import { DataTable } from "@/components/data-table/data-table";
+import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
+import { DataTable, useFresh } from "@/components/data-table/data-table";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { toast } from "@/components/kit/toast";
-import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
+import { MoreMenu } from "@/components/more-menu";
+import { AddButton, PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import { devicesQuery, useRefresh } from "../lib/queries.js";
@@ -36,9 +37,9 @@ import { formatAgo } from "../lib/scan/format.js";
 import { type PairingCard, PairingCardsPreview, PrintCardsDialog } from "./devices-print.js";
 
 const STATUS = {
-  pending: { label: "Belum dipasang", variant: "outline" },
-  active: { label: "Aktif", variant: "secondary" },
-  revoked: { label: "Dicabut", variant: "outline" },
+  pending: "Belum dipasang",
+  active: "Aktif",
+  revoked: "Dicabut",
 } as const;
 
 /** Jenis perangkat: dipilih saat membuat kode, menentukan halaman pasang yang menerima kodenya. */
@@ -79,12 +80,23 @@ const KIND_DEVICE: Record<DeviceKind, string> = {
   layar: "layar",
 };
 
+const idOf = (device: Device) => device.id;
+const syncedAgo = (device: Device) => formatAgo(Date.parse(device.lastSyncAt ?? ""));
+
+/** Catatan yang masih tertahan di perangkat; perlu ditindak bila tidak berkurang. */
+const Unsent = ({ device }: { device: Device }) =>
+  device.pendingOutbox > 0 && (
+    <span className="font-medium text-destructive">{device.pendingOutbox} belum terkirim</span>
+  );
+
 type PairingCode = { name: string; kind: DeviceKind; code: string };
 
 export function DevicesPage() {
   const refresh = useRefresh();
   const devices = useQuery(devicesQuery);
   const [creating, setCreating] = useState(false);
+  const { fresh, addFresh } = useFresh();
+  const isMobile = useIsMobile();
   const [code, setCode] = useState<PairingCode | null>(null);
   const [revoking, setRevoking] = useState<Device | null>(null);
   const [deleting, setDeleting] = useState<Device | null>(null);
@@ -110,57 +122,71 @@ export function DevicesPage() {
       id: "nama",
       accessorFn: (device) => device.name,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Perangkat" />,
-      cell: ({ row }) => <span className="font-semibold">{row.original.name}</span>,
+      cell: ({ row, table }) => {
+        const device = row.original;
+        if (!isMobile) return <TitleCell title={device.name} />;
+        const active = device.status === "active";
+        return (
+          <CompactRow
+            row={row}
+            table={table}
+            title={device.name}
+            lead={KIND[device.kind].label}
+            details={[]}
+            end={
+              <span className={active ? "font-semibold" : "text-muted-foreground"}>
+                {STATUS[device.status]}
+                {active && (
+                  <span className="block text-[0.8125rem] font-normal text-muted-foreground">
+                    <Unsent device={device} /> {device.lastSyncAt && syncedAgo(device)}
+                  </span>
+                )}
+              </span>
+            }
+          />
+        );
+      },
     },
     {
       id: "jenis",
+      meta: { card: "hidden" },
       accessorFn: (device) => device.kind,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Jenis" />,
+      cell: ({ row }) => KIND[row.original.kind].label,
+      filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
+    },
+    {
+      id: "status",
+      meta: { card: "hidden" },
+      accessorFn: (device) => device.status,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
       cell: ({ row }) => {
-        const kind = KIND[row.original.kind];
+        const { status } = row.original;
         return (
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-            <kind.icon className="size-4" aria-hidden />
-            {kind.label}
+          <span className={status === "active" ? "font-semibold" : "text-muted-foreground"}>
+            {STATUS[status]}
           </span>
         );
       },
       filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
     },
     {
-      id: "status",
-      accessorFn: (device) => device.status,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      id: "sinkron",
+      meta: { card: "hidden" },
+      accessorFn: (device) => device.lastSyncAt ?? "",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Terakhir terhubung" />,
       cell: ({ row }) => {
         const device = row.original;
+        if (device.status !== "active") return null;
         return (
           <div>
-            <Badge variant={STATUS[device.status].variant}>{STATUS[device.status].label}</Badge>
+            <p>{device.lastSyncAt ? syncedAgo(device) : "Belum pernah"}</p>
+            <p className="text-sm text-muted-foreground">
+              <Unsent device={device} /> {device.appVersion && `versi ${device.appVersion}`}
+            </p>
           </div>
         );
       },
-      filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
-    },
-    {
-      id: "sinkron",
-      accessorFn: (device) => device.lastSyncAt ?? "",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Terakhir sinkron" />,
-      cell: ({ row }) =>
-        row.original.lastSyncAt ? formatAgo(Date.parse(row.original.lastSyncAt)) : "—",
-    },
-    {
-      id: "antrean",
-      accessorFn: (device) => (device.status === "active" ? device.pendingOutbox : -1),
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Antrean" />,
-      cell: ({ row }) => (row.original.status === "active" ? row.original.pendingOutbox : "—"),
-    },
-    {
-      id: "versi",
-      accessorFn: (device) => device.appVersion ?? "",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Versi" />,
-      cell: ({ row }) => (
-        <span className="font-mono text-xs">{row.original.appVersion ?? "—"}</span>
-      ),
     },
     {
       id: "aksi",
@@ -208,14 +234,25 @@ export function DevicesPage() {
         title="Perangkat"
         actions={
           <>
-            <Button variant="outline" onClick={() => setPrintPicking(true)}>
-              <Printer aria-hidden />
+            <Button
+              variant="outline"
+              size="lg"
+              className="max-md:hidden"
+              onClick={() => setPrintPicking(true)}
+            >
               Cetak kartu pasang
             </Button>
-            <Button onClick={() => setCreating(true)}>
-              Tambah perangkat
-              <Plus aria-hidden />
-            </Button>
+            <AddButton noun="perangkat" onClick={() => setCreating(true)} />
+            <MoreMenu
+              items={[
+                {
+                  phone: true,
+                  label: "Cetak kartu pasang",
+                  icon: <Printer />,
+                  onSelect: () => setPrintPicking(true),
+                },
+              ]}
+            />
           </>
         }
       />
@@ -225,7 +262,8 @@ export function DevicesPage() {
       <DataTable
         columns={columns}
         data={devices.data ?? []}
-        getRowId={(device) => device.id}
+        getRowId={idOf}
+        fresh={fresh}
         searchPlaceholder="Cari perangkat"
         searchKey="nama"
         emptyText={
@@ -244,22 +282,22 @@ export function DevicesPage() {
               { label: KIND.layar.label, value: "layar" },
             ],
           },
-          {
-            columnId: "status",
-            title: "Status",
-            options: [
-              { label: STATUS.pending.label, value: "pending" },
-              { label: STATUS.active.label, value: "active" },
-              { label: STATUS.revoked.label, value: "revoked" },
-            ],
-          },
         ]}
+        tabs={{
+          label: "Status perangkat",
+          items: (["active", "pending", "revoked"] as const).map((status) => ({
+            value: status,
+            label: STATUS[status],
+            match: (device: Device) => device.status === status,
+          })),
+        }}
       />
 
       <CreateDialog
         open={creating}
         onClose={() => setCreating(false)}
-        onCreated={(result) => {
+        onCreated={(id, result) => {
+          addFresh(id);
           setCreating(false);
           setCode(result);
         }}
@@ -295,7 +333,7 @@ function CreateDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  onCreated: (result: PairingCode) => void;
+  onCreated: (id: string, result: PairingCode) => void;
 }) {
   const refresh = useRefresh();
   const [name, setName] = useState("");
@@ -305,7 +343,7 @@ function CreateDialog({
     meta: { toast: "Perangkat ditambahkan" },
     onSuccess: async (data) => {
       await refresh("devices");
-      onCreated({
+      onCreated(data.device.id, {
         name: data.device.name,
         kind: data.device.kind,
         code: data.pairingCode,

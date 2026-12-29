@@ -12,7 +12,6 @@ import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { SwitchRow } from "@/components/kit/form-rows";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { adminApi } from "../lib/admin-api.js";
 import { formatDateTime } from "../lib/datetime.js";
@@ -122,9 +121,11 @@ function SendForm({ gift, initialText }: { gift: ReceivedGift; initialText: stri
               Isi pesan
             </label>
             {gift.thankedAt ? (
-              <Badge variant="secondary">Dibalas · {formatDateTime(gift.thankedAt)}</Badge>
+              <span className="text-sm text-muted-foreground">
+                Dibalas · {formatDateTime(gift.thankedAt)}
+              </span>
             ) : (
-              <Badge variant="outline">Belum dibalas</Badge>
+              <span className="text-sm text-muted-foreground">Belum dibalas</span>
             )}
           </div>
           <Textarea
@@ -132,12 +133,9 @@ function SendForm({ gift, initialText }: { gift: ReceivedGift; initialText: stri
             spellCheck={false}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="min-h-44 font-mono text-sm"
+            className="min-h-44 text-base md:text-sm"
           />
-          <p className="text-sm text-muted-foreground">
-            Pesan bisa disunting dulu.{" "}
-            {notice ?? "Anda sendiri yang menekan tombol kirim di aplikasinya."}
-          </p>
+          {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -318,7 +316,7 @@ function QueueBody() {
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="break-words">{gift.giverName}</span>
-                  <Badge variant="secondary">Dibalas</Badge>
+                  <span className="text-sm text-muted-foreground">Dibalas</span>
                 </span>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => send(gift)}>

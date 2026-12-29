@@ -242,7 +242,7 @@ function CardSheet({ card, base }: { card: PairingCard; base: string }) {
     <article className="flex break-inside-avoid flex-col gap-3 rounded-xl border-2 border-dashed border-neutral-400 bg-white p-[6mm] text-neutral-950 print:mb-[8mm] print:rounded-none">
       <header className="flex items-baseline justify-between gap-4 border-b-2 border-neutral-950 pb-2">
         <div>
-          <p className="text-xs font-bold tracking-[0.15em] text-neutral-600 uppercase">
+          <p className="text-sm font-semibold text-neutral-600">
             Kartu pasang · {KIND_TITLE[card.kind]}
           </p>
           <h2 className="text-2xl font-extrabold">{card.name}</h2>
@@ -264,7 +264,7 @@ function CardSheet({ card, base }: { card: PairingCard; base: string }) {
         )}
         <div className="flex min-w-0 flex-col justify-center gap-3">
           <div>
-            <p className="text-xs font-bold tracking-wider text-neutral-600 uppercase">Kode</p>
+            <p className="text-sm font-semibold text-neutral-600">Kode</p>
             <p className="font-mono text-[28pt] leading-tight font-extrabold tracking-wider">
               {card.code ?? "—"}
             </p>
@@ -275,7 +275,7 @@ function CardSheet({ card, base }: { card: PairingCard; base: string }) {
             )}
           </div>
           <div>
-            <p className="text-xs font-bold tracking-wider text-neutral-600 uppercase">Alamat</p>
+            <p className="text-sm font-semibold text-neutral-600">Alamat</p>
             <p className="font-mono text-base font-semibold break-all">{shortAddress}</p>
           </div>
         </div>

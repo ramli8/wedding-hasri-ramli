@@ -84,10 +84,17 @@ export function buildWeb() {
 
 export function createAdminAccount() {
   const result = spawnSync(
-    "pnpm",
-    ["--filter", "@wedding/api", "admin:create", "--email", ADMIN.email, "--name", "Ramli"],
+    `${REPO}/apps/api/node_modules/.bin/tsx`,
+    [
+      "--env-file-if-exists=../../.env",
+      "src/cli/create-admin.ts",
+      "--email",
+      ADMIN.email,
+      "--name",
+      "Ramli",
+    ],
     {
-      cwd: REPO,
+      cwd: `${REPO}/apps/api`,
       env: { ...process.env, DATABASE_URL: DB_URL, ADMIN_PASSWORD: ADMIN.password },
       stdio: "ignore",
     },

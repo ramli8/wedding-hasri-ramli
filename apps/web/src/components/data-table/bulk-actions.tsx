@@ -132,16 +132,16 @@ export function DataTableBulkActions<TData>({
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className={cn(
-          "fixed bottom-[calc(var(--bottom-nav)+1rem)] left-1/2 z-50 -translate-x-1/2 rounded-xl",
-          "transition-all delay-100 duration-300 ease-out hover:scale-105",
+          "fixed bottom-[calc(var(--bottom-nav)+1rem)] left-1/2 z-50 -translate-x-1/2 rounded-full",
+          "transition-all delay-100 duration-300 ease-out ",
           "focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
         )}
       >
         <div
           className={cn(
-            "p-2 shadow-xl",
-            "rounded-xl border",
-            "bg-background/95 backdrop-blur-lg supports-backdrop-filter:bg-background/60",
+            "p-2.5 shadow-pop",
+            "rounded-full",
+            "bg-popover",
             "flex items-center gap-x-2",
           )}
         >

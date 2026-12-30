@@ -1,23 +1,18 @@
-import { IconThemeDark } from "@/assets/custom/icon-theme-dark";
-import { IconThemeLight } from "@/assets/custom/icon-theme-light";
-import { IconThemeSystem } from "@/assets/custom/icon-theme-system";
 import { Panel } from "@/components/kit/panel";
+import { Segmented } from "@/components/kit/segmented";
 import { useTheme } from "@/context/theme-provider";
-import { cn } from "@/lib/utils";
 import { ExportList, PasswordForm } from "./forms.js";
 import { SettingsPage } from "./settings-layout.js";
 
 export function AccountSettings() {
   return (
     <SettingsPage>
-      <div className="grid max-w-3xl gap-4">
-        <Panel title="Kata sandi" padded>
-          <PasswordForm />
-        </Panel>
-        <Panel title="Tema" padded>
-          <ThemePicker />
-        </Panel>
-      </div>
+      <Panel title="Tema" padded>
+        <ThemePicker />
+      </Panel>
+      <Panel title="Kata sandi" padded>
+        <PasswordForm />
+      </Panel>
     </SettingsPage>
   );
 }
@@ -25,45 +20,21 @@ export function AccountSettings() {
 export function BackupSettings() {
   return (
     <SettingsPage>
-      <div className="max-w-3xl">
-        <Panel title="Unduh cadangan">
-          <ExportList />
-        </Panel>
-      </div>
+      <Panel>
+        <ExportList />
+      </Panel>
     </SettingsPage>
   );
 }
 
 const THEMES = [
-  { value: "light", label: "Terang", Icon: IconThemeLight },
-  { value: "dark", label: "Gelap", Icon: IconThemeDark },
-  { value: "system", label: "Sistem", Icon: IconThemeSystem },
+  { value: "light", label: "Terang" },
+  { value: "dark", label: "Gelap" },
+  { value: "system", label: "Sistem" },
 ] as const;
 
-/** Kartu pratinjau tema (Appearance shadcn-admin); tersimpan di peramban ini. */
+/** Tersimpan di peramban ini. */
 function ThemePicker() {
   const { theme, setTheme } = useTheme();
-  return (
-    <div className="flex flex-wrap gap-4">
-      {THEMES.map(({ value, label, Icon }) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => setTheme(value)}
-          aria-pressed={theme === value}
-          className="text-center"
-        >
-          <div
-            className={cn(
-              "w-28 items-center overflow-hidden rounded-md border-2 p-1 hover:border-accent sm:w-36",
-              theme === value ? "border-primary" : "border-muted",
-            )}
-          >
-            <Icon />
-          </div>
-          <span className="mt-2 block text-sm font-normal">{label}</span>
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented label="Tema" options={[...THEMES]} value={theme} onChange={setTheme} />;
 }

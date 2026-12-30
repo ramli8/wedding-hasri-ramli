@@ -53,7 +53,12 @@ const queryClient: QueryClient = new QueryClient({
   },
   queryCache: new QueryCache({ onError: onUnauthenticated }),
   mutationCache: new MutationCache({
-    onError: onUnauthenticated,
+    onError: (error, _variables, _context, mutation) => {
+      onUnauthenticated(error);
+      // Aksi satu ketukan tanpa formulir (`meta: { errorToast: true }`): tidak ada tempat lain yang
+      // menyebut kegagalannya, dan di HP rincian menutupi isi halaman.
+      if (mutation.meta?.errorToast) toast(error.message, { tone: "error", ms: 6_000 });
+    },
     onSuccess: (data, _variables, _context, mutation) => {
       const message = mutation.meta?.toast;
       if (message === false) return;

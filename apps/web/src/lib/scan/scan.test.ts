@@ -30,7 +30,7 @@ import {
   setMeta,
 } from "./db.js";
 import { deviceApi } from "./device-api.js";
-import { searchGuests } from "./search.js";
+import { isTyped, searchGuests, similarGuests } from "./search.js";
 import { SyncEngine } from "./sync.js";
 
 vi.mock("./device-api.js", () => ({
@@ -196,6 +196,12 @@ describe("check-in", () => {
     expect(await pendingCount()).toBe(0);
   });
 
+  it("daftar tamu belum pernah terunduh: bilang begitu, bukan 'tidak ditemukan'", async () => {
+    await setMeta("event", EVENT);
+    await setMeta("auth", { token: "token-uji", deviceId: ME, deviceName: "HP Gerbang A" });
+    await expect(handleScan("ABC234", "qr")).rejects.toThrow("Daftar tamu belum terunduh");
+  });
+
   it("menyertakan kelompok untuk penanda VIP di layar", async () => {
     const vip = guest({ groupId: GROUP });
     await seed(vip);
@@ -232,6 +238,24 @@ describe("koreksi", () => {
     expect(await checkedInAt(budi.id)).toBeNull();
 
     expect((await handleScan("ABC234")).status).toBe("ok");
+  });
+
+  it("perkiraan jam server mundur: koreksi tetap diterima dan yang terakhir yang berlaku", async () => {
+    const g = guest({ isRombongan: true });
+    await seed(g);
+    const res = await checkIn(g, "qr", 4);
+    if (res.status !== "ok") throw new Error("harus ok");
+    await changePax(res.checkinId, 6);
+    const slow = Date.now();
+    await updateClockOffset(new Date(slow - 20_000).toISOString(), slow, slow);
+    await changePax(res.checkinId, 7);
+    await undoCheckin(res.checkinId);
+
+    const [first, ...corrections] = (await db.outbox.orderBy("createdAt").toArray()).map((e) =>
+      Date.parse(e.scannedAt),
+    );
+    expect(corrections).toHaveLength(3);
+    expect(corrections.every((at, i) => at > (corrections[i - 1] ?? first ?? 0))).toBe(true);
   });
 
   it("undo dan ubah jumlah ditolak setelah 2 menit", async () => {
@@ -325,6 +349,31 @@ describe("pencarian offline", () => {
     expect(await names("tidak-ada")).toEqual([]);
   });
 
+  it("nama tamu baru dicocokkan dengan daftar tanpa menghitung sapaan", async () => {
+    await seed(
+      guest({ displayName: "Bu Siti Aminah", code: "ABC234" }),
+      guest({ displayName: "Bu Wartini", code: "DEF567" }),
+      guest({ displayName: "Pak Joko", code: "GHJ789" }),
+      guest({ displayName: "Mbak Rini", code: "KLM234" }),
+    );
+    const names = async (q: string) => (await similarGuests(q)).map((g) => g.displayName);
+
+    expect(await names("Siti")).toEqual(["Bu Siti Aminah"]);
+    expect(await names("Mbak Siti")).toEqual(["Bu Siti Aminah"]);
+    expect(await names("Bu Wartinah")).toEqual(["Bu Wartini"]); // salah dengar
+    expect(await names("Bu")).toEqual([]); // sapaan saja cocok dengan semua orang
+    expect(await names("Bu Lastri")).toEqual([]);
+    expect(await names("DEF567")).toEqual([]); // kode bukan nama
+  });
+
+  it("hasil yang hanya mirip tidak dianggap diketik", () => {
+    const budi = guest({ displayName: "Bpk. Budi Hartono", code: "ABC234" });
+    expect(isTyped(budi, "budi har")).toBe(true);
+    expect(isTyped(budi, "abc234")).toBe(true);
+    expect(isTyped(budi, "Rudi")).toBe(false);
+    expect(isTyped(budi, "budi santoso")).toBe(false);
+  });
+
   it("indeks mengikuti perubahan daftar tamu", async () => {
     await seed(guest({ displayName: "Lama", code: "ABC234" }));
     expect(await searchGuests("baru")).toEqual([]);
@@ -366,6 +415,26 @@ describe("SyncEngine", () => {
     expect(await pendingCount()).toBe(0);
     expect(engine.getSnapshot()).toMatchObject({ online: true, lastError: null });
     expect(engine.getSnapshot().lastSyncAt).not.toBeNull();
+  });
+
+  it("check-in yang dicatat saat sinkron berjalan langsung dikirim sesudahnya", async () => {
+    await seed(guest());
+    const engine = await engineWithAuth();
+    let finish = () => {};
+    push.mockImplementationOnce(
+      (_token, body) => new Promise((resolve) => (finish = () => resolve(ok(body)))),
+    );
+    push.mockImplementation(async (_token, body) => ok(body));
+
+    await engine.start();
+    await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    await handleScan("ABC234");
+    engine.trigger();
+    finish();
+
+    await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(2), { timeout: 1_500 });
+    expect(push.mock.calls[1]?.[1].events).toHaveLength(1);
+    engine.stop();
   });
 
   it("gagal jaringan: outbox utuh dan status offline; berhasil di percobaan berikutnya", async () => {
@@ -590,6 +659,69 @@ describe("SyncEngine", () => {
       push.mockClear();
       await engine.syncNow();
       expect(push).not.toHaveBeenCalled();
+    });
+
+    it("perangkat dihapus admin (401 lain) juga ditawari kode baru", async () => {
+      await seed(guest());
+      push.mockRejectedValue(new ApiError(401, "UNAUTHENTICATED", "Perangkat tidak dikenal"));
+      const engine = new SyncEngine();
+      await engine.start();
+      await engine.syncNow();
+      expect(engine.getSnapshot().revoked).toBe(true);
+      expect(await getMeta("revoked")).toBe(true);
+      engine.stop();
+    });
+
+    it("server dipulihkan dari cadangan: check-in dan tamu baru yang hilang dikirim lagi", async () => {
+      const lama = guest({ id: id(), code: "ABC234" });
+      const baru = guest({ id: id(), code: "XYZ789", source: "walkin", displayName: "Bu Tamu" });
+      await seed(lama, baru);
+      const milikku = stored({ guestId: baru.id, deviceId: ME, seq: 80, pax: 2, method: "walkin" });
+      const milikLain = stored({ guestId: lama.id, deviceId: OTHER, seq: 81 });
+      await db.events.bulkPut([milikku, milikLain]);
+      await setMeta("guestRev", 90);
+      await setMeta("checkinSeq", 81);
+      push.mockImplementation(async (_token, body) => ({
+        serverTime: new Date().toISOString(),
+        results: (body.events ?? []).map((e) => ({ id: e.id, status: "stored" as const })),
+        walkinCodes: (body.walkins ?? []).map((w) => ({ id: w.id, code: "NEW234" })),
+      }));
+      snapshot.mockResolvedValueOnce(
+        snap({ reset: true, guests: [lama], guestRev: 10, checkinSeq: 5 }),
+      );
+      const engine = new SyncEngine();
+      await engine.syncNow();
+
+      expect(await getMeta("guestRev")).toBe(10);
+      expect(await getMeta("checkinSeq")).toBe(5);
+      expect(await db.events.count()).toBe(0);
+      expect((await db.guests.get(baru.id))?.displayName).toBe("Bu Tamu");
+
+      snapshot.mockResolvedValue(snap({ guestRev: 10, checkinSeq: 5 }));
+      await engine.syncNow();
+      const body = push.mock.calls.at(-1)?.[1];
+      expect(body?.walkins?.map((w) => w.displayName)).toEqual(["Bu Tamu"]);
+      expect(body?.events).toMatchObject([{ id: milikku.id, kind: "checkin", pax: 2 }]);
+    });
+
+    it("tamu baru dikirim lebih dulu dan bertahap daripada check-in-nya", async () => {
+      await seed();
+      for (let i = 0; i < 130; i++) await addWalkin({ displayName: `Tamu ${i}`, pax: 1 });
+      const sizes: [number, number][] = [];
+      push.mockImplementation(async (_token, body) => {
+        sizes.push([body.walkins?.length ?? 0, body.events?.length ?? 0]);
+        return {
+          serverTime: new Date().toISOString(),
+          results: (body.events ?? []).map((e) => ({ id: e.id, status: "stored" as const })),
+          walkinCodes: [],
+        };
+      });
+      snapshot.mockResolvedValue(snap());
+      await new SyncEngine().syncNow();
+      expect(sizes).toEqual([
+        [100, 0],
+        [30, 130],
+      ]);
     });
 
     it("dipasangkan ulang setelah dicabut: check-in tertunda tetap ada dan terkirim dengan token baru", async () => {

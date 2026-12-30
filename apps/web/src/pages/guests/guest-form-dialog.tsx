@@ -7,7 +7,7 @@ import { Alert } from "@/components/kit/alert";
 import { Combobox } from "@/components/kit/combobox";
 import { Dialog } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
-import { FormSection, SwitchRow } from "@/components/kit/form-rows";
+import { SwitchRow } from "@/components/kit/form-rows";
 import { FormFooter } from "@/components/kit/invitation-kit";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "../../lib/admin-api.js";
@@ -190,114 +190,112 @@ function GuestForm({
   const serverError = save.error && !fieldOfMessage(save.error.message) ? save.error.message : null;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
-      <FormSection title="Identitas">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <Field label="Nama undangan" required error={errors.displayName}>
-              {(id) => (
-                <Input
-                  placeholder="Bpk. Budi & Keluarga"
-                  id={id}
-                  ref={nameRef}
-                  autoFocus
-                  aria-invalid={!!errors.displayName}
-                  value={displayName}
-                  onChange={(e) => {
-                    setDisplayName(e.target.value);
-                    clearError("displayName");
-                  }}
-                />
-              )}
-            </Field>
-          </div>
-          <div className="grid content-start gap-2">
-            <Field label="Nomor HP / WhatsApp" error={errors.phone}>
-              {(id) => (
-                <Input
-                  placeholder="0812…"
-                  id={id}
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="off"
-                  aria-invalid={!!errors.phone}
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    clearError("phone");
-                  }}
-                />
-              )}
-            </Field>
-            <DuplicateWarning label="Nomor ini" names={phoneDuplicates.map((g) => g.displayName)} />
-          </div>
-          <div className="grid content-start gap-2">
-            <Field label="Instagram" error={errors.instagram}>
-              {(id) => (
-                <Input
-                  placeholder="nama_pengguna"
-                  id={id}
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  aria-invalid={!!errors.instagram}
-                  value={instagram}
-                  onChange={(e) => {
-                    setInstagram(e.target.value);
-                    clearError("instagram");
-                  }}
-                />
-              )}
-            </Field>
-            <DuplicateWarning
-              label="Instagram ini"
-              names={instagramDuplicates.map((g) => g.displayName)}
-            />
-          </div>
-        </div>
-      </FormSection>
-
-      <FormSection title="Pengelompokan">
-        {groups.length === 0 ? (
-          <Alert tone="error">
-            Belum ada kelompok. Buat dulu di menu{" "}
-            <Link to="/admin/kelompok" className="font-medium underline underline-offset-4">
-              Kelompok
-            </Link>
-            ; setiap tamu wajib masuk satu kelompok.
-          </Alert>
-        ) : (
-          <Field label="Kelompok" required error={errors.groupId}>
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Field label="Nama undangan" required error={errors.displayName}>
             {(id) => (
-              <Combobox
+              <Input
+                placeholder="Bpk. Budi & Keluarga"
                 id={id}
-                value={groupId}
-                invalid={!!errors.groupId}
-                placeholder="Pilih kelompok"
-                searchPlaceholder="Cari kelompok…"
-                onChange={(next) => {
-                  setGroupId(next);
-                  clearError("groupId");
+                ref={nameRef}
+                autoFocus
+                aria-invalid={!!errors.displayName}
+                value={displayName}
+                onChange={(e) => {
+                  setDisplayName(e.target.value);
+                  clearError("displayName");
                 }}
-                groups={GROUP_SIDES.map((side) => ({
-                  label: sideLabels[side],
-                  options: groups
-                    .filter((g) => g.side === side)
-                    .map((g) => ({ value: g.id, label: g.name })),
-                }))}
               />
             )}
           </Field>
-        )}
-        {chosenGroup && (
-          <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
-            <CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>
-              {invitedNames.length
-                ? `Diundang ke ${invitedNames.join(", ")} (mengikuti kelompok).`
-                : "Kelompok ini belum diundang ke acara apa pun. Atur di menu Kelompok."}
-            </span>
-          </p>
-        )}
+        </div>
+        <div className="grid content-start gap-2">
+          <Field label="Nomor HP / WhatsApp" error={errors.phone}>
+            {(id) => (
+              <Input
+                placeholder="0812…"
+                id={id}
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                aria-invalid={!!errors.phone}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  clearError("phone");
+                }}
+              />
+            )}
+          </Field>
+          <DuplicateWarning label="Nomor ini" names={phoneDuplicates.map((g) => g.displayName)} />
+        </div>
+        <div className="grid content-start gap-2">
+          <Field label="Instagram" error={errors.instagram}>
+            {(id) => (
+              <Input
+                placeholder="nama_pengguna"
+                id={id}
+                autoCapitalize="none"
+                autoComplete="off"
+                aria-invalid={!!errors.instagram}
+                value={instagram}
+                onChange={(e) => {
+                  setInstagram(e.target.value);
+                  clearError("instagram");
+                }}
+              />
+            )}
+          </Field>
+          <DuplicateWarning
+            label="Instagram ini"
+            names={instagramDuplicates.map((g) => g.displayName)}
+          />
+        </div>
+      </div>
+
+      {groups.length === 0 ? (
+        <Alert tone="error">
+          Belum ada kelompok. Buat dulu di menu{" "}
+          <Link to="/admin/kelompok" className="font-medium underline underline-offset-4">
+            Kelompok
+          </Link>
+          ; setiap tamu wajib masuk satu kelompok.
+        </Alert>
+      ) : (
+        <Field label="Kelompok" required error={errors.groupId}>
+          {(id) => (
+            <Combobox
+              id={id}
+              value={groupId}
+              invalid={!!errors.groupId}
+              placeholder="Pilih kelompok"
+              searchPlaceholder="Cari kelompok…"
+              onChange={(next) => {
+                setGroupId(next);
+                clearError("groupId");
+              }}
+              groups={GROUP_SIDES.map((side) => ({
+                label: sideLabels[side],
+                options: groups
+                  .filter((g) => g.side === side)
+                  .map((g) => ({ value: g.id, label: g.name })),
+              }))}
+            />
+          )}
+        </Field>
+      )}
+      {chosenGroup && (
+        <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+          <CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            {invitedNames.length
+              ? `Diundang ke ${invitedNames.join(", ")} (mengikuti kelompok).`
+              : "Kelompok ini belum diundang ke acara apa pun. Atur di menu Kelompok."}
+          </span>
+        </p>
+      )}
+      <div className="grid gap-1">
         <SwitchRow title="Rombongan" checked={isRombongan} onCheckedChange={setIsRombongan} />
         <SwitchRow title="Tamu VIP" checked={isVip} onCheckedChange={setIsVip} />
         <SwitchRow
@@ -305,7 +303,7 @@ function GuestForm({
           checked={isBalasKondangan}
           onCheckedChange={setIsBalasKondangan}
         />
-      </FormSection>
+      </div>
 
       <Field label="Catatan untuk penjaga">
         {(id) => (
@@ -318,7 +316,7 @@ function GuestForm({
         )}
       </Field>
 
-      {guest?.code && <p className="text-xs text-muted-foreground">Kode tamu: {guest.code}</p>}
+      {guest?.code && <p className="text-sm text-muted-foreground">Kode tamu: {guest.code}</p>}
       {serverError && <Alert tone="error">{serverError}</Alert>}
       <FormFooter onCancel={onDone} pending={save.isPending} disabled={groups.length === 0} />
     </form>

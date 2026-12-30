@@ -73,7 +73,7 @@ type DataTableProps<TData> = {
   renderToolbar?: (table: TanstackTable<TData>) => ReactNode;
   /** Sembunyikan bilah alat (kotak cari dan filter). */
   hideToolbar?: boolean;
-  /** Kotak centang di HP tampil; dinyalakan dari menu ⋯ halaman (lihat `SelectDone`). */
+  /** Kotak centang tampil; dinyalakan dari menu ⋯ halaman (lihat `SelectDone`). */
   selecting?: boolean;
   onSelectingChange?: (selecting: boolean) => void;
   /**
@@ -81,6 +81,14 @@ type DataTableProps<TData> = {
    * berwarna, supaya hasil Simpan langsung kelihatan di mana pun urutan aslinya.
    */
   fresh?: string[];
+  /** Nama kolom ditulis di atas tabel. Tanpa ini hanya dibacakan pembaca layar. */
+  showHeader?: boolean;
+  /** Baris yang rinciannya sedang tampil di panel samping (lihat `useDetail`). */
+  selectedId?: string | null;
+  /** Tetap berbentuk tabel di HP; kolom pertama diam saat digeser ke samping. */
+  grid?: boolean;
+  /** Mengetuk baris mana pun di mode `grid`; tombol untuk papan ketik tetap ada di kolom pertama. */
+  onRowClick?: (row: TData) => void;
   className?: string;
 };
 
@@ -128,6 +136,10 @@ export function DataTable<TData>({
   selecting,
   onSelectingChange,
   fresh = NONE,
+  showHeader,
+  selectedId,
+  grid,
+  onRowClick,
   className,
 }: DataTableProps<TData>) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -170,9 +182,11 @@ export function DataTable<TData>({
     }
   });
 
-  const [ownTab, setOwnTab] = useState(ALL);
+  const [ownTab, setOwnTab] = useState<string | null>(null);
   const tabItems = tabs?.items.filter((item) => item !== false) ?? [];
-  const chosenTab = tabs?.value ?? ownTab;
+  /** Tanpa tab "Semua", tab pertama yang terbuka. */
+  const home = tabs?.all === null ? (tabItems[0]?.value ?? ALL) : ALL;
+  const chosenTab = tabs?.value ?? ownTab ?? home;
   const tab = tabItems.find((item) => item.value === chosenTab);
   const chooseTab = tabs?.onChange ?? setOwnTab;
   // Fungsi `match` dibuat ulang tiap render halaman, jadi barisnya disaring tiap render juga.
@@ -195,10 +209,12 @@ export function DataTable<TData>({
       rowSelection,
       columnFilters,
       globalFilter,
-      columnVisibility,
+      columnVisibility: { ...columnVisibility, select: !!selecting },
       ...extraState,
     },
     enableRowSelection: true,
+    // Data yang disegarkan tidak melempar kembali ke halaman 1; lihat efek di bawah.
+    autoResetPageIndex: false,
     onPaginationChange,
     onColumnFiltersChange,
     onGlobalFilterChange,
@@ -215,7 +231,21 @@ export function DataTable<TData>({
     meta: { selecting, setSelecting: onSelectingChange },
   });
 
-  const { pageSize } = table.getState().pagination;
+  const { pageSize, pageIndex } = table.getState().pagination;
+  const pageCount = table.getPageCount();
+  // Mencari atau mengurutkan mulai lagi dari halaman pertama.
+  const query = JSON.stringify([
+    extraState?.columnFilters ?? columnFilters,
+    extraState?.globalFilter ?? globalFilter,
+    sorting,
+  ]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: hanya saat pencariannya berganti
+  useEffect(() => onPaginationChange((p) => ({ ...p, pageIndex: 0 })), [query]);
+  // Baris terakhir di halaman terakhir dihapus: pindah ke halaman yang masih ada isinya.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: hanya saat jumlah halamannya berubah
+  useEffect(() => {
+    if (pageIndex > 0 && pageIndex >= pageCount) table.setPageIndex(Math.max(0, pageCount - 1));
+  }, [pageIndex, pageCount]);
 
   // Pindah tab mulai lagi dari halaman pertama, tanpa membawa pilihan dari tab sebelumnya.
   // biome-ignore lint/correctness/useExhaustiveDependencies: hanya saat tabnya berganti
@@ -233,7 +263,8 @@ export function DataTable<TData>({
     if (!newest) return;
     setSorting([]);
     table.setPageIndex(0);
-    if (tab) chooseTab(ALL);
+    const added = data.find((row) => getRowId?.(row) === newest);
+    if (tab && !(added && tab.match?.(added))) chooseTab(home);
   }, [newest]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: hanya saat baris barunya tiba
   useEffect(() => {
@@ -244,7 +275,7 @@ export function DataTable<TData>({
 
   return (
     <div
-      className={cn('flex flex-1 flex-col gap-4 max-sm:has-[div[role="toolbar"]]:mb-16', className)}
+      className={cn('flex flex-1 flex-col gap-3 max-sm:has-[div[role="toolbar"]]:mb-16', className)}
     >
       {!hideToolbar && renderToolbar?.(table)}
       <ListBar
@@ -284,8 +315,14 @@ export function DataTable<TData>({
       />
       {tab?.content}
       <div className={cn(SHEET, tab?.content && "hidden")}>
-        <Table ref={tableRef} className="table-cards" data-selecting={selecting ? "" : undefined}>
-          <TableHeader className="[&_tr]:border-0">
+        <Table
+          ref={tableRef}
+          className={grid ? "table-grid" : "table-cards"}
+          data-selecting={selecting ? "" : undefined}
+        >
+          <TableHeader
+            className={cn("[&_tr]:border-0", !grid && !showHeader && !selecting && "sr-only")}
+          >
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} className="group/row border-0 hover:bg-transparent">
                 {headerGroup.headers.map((header) => (
@@ -293,7 +330,7 @@ export function DataTable<TData>({
                     key={header.id}
                     colSpan={header.colSpan}
                     className={cn(
-                      "bg-card font-normal text-muted-foreground",
+                      "h-9 px-3 font-normal text-muted-foreground",
                       header.column.columnDef.meta?.className,
                       header.column.columnDef.meta?.thClassName,
                     )}
@@ -313,7 +350,9 @@ export function DataTable<TData>({
                   key={row.id}
                   data-state={row.getIsSelected() && "selected"}
                   data-fresh={fresh.includes(row.id) ? "" : undefined}
-                  className="group/row border-0 hover:bg-transparent data-fresh:bg-accent"
+                  data-open={selectedId === row.id ? "" : undefined}
+                  onClick={onRowClick && (() => onRowClick(row.original))}
+                  className="group/row border-0 hover:bg-transparent data-fresh:bg-accent data-open:bg-muted"
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell
@@ -321,7 +360,7 @@ export function DataTable<TData>({
                       data-card={cell.column.columnDef.meta?.card}
                       data-card-fixed={cell.column.columnDef.meta?.card ? "" : undefined}
                       className={cn(
-                        "bg-card py-2.5 group-hover/row:bg-muted/60 group-data-[state=selected]/row:bg-accent",
+                        "px-3 py-2.5 group-hover/row:bg-foreground/4 group-data-open/row:bg-muted group-data-[state=selected]/row:bg-accent",
                         "group-data-fresh/row:bg-accent",
                         cell.column.columnDef.meta?.className,
                         cell.column.columnDef.meta?.tdClassName,

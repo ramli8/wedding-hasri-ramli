@@ -1,21 +1,25 @@
 import {
   type BuwuhPushRequest,
   buwuhDeviceConfigSchema,
+  buwuhPullResponseSchema,
   buwuhPushResponseSchema,
   errorResponseSchema,
 } from "@wedding/shared";
 import { useSyncExternalStore } from "react";
 import type { z } from "zod";
 import { ApiError } from "../api.js";
+import { requestTimeout } from "../scan/device-api.js";
 import { APP_VERSION } from "../scan/version.js";
 import {
+  applyPulled,
   type BuwuhRow,
   buwuhDb,
   getBuwuhMeta,
   markSynced,
+  markTried,
   pendingEntries,
   setBuwuhMeta,
-  toDeviceEntry,
+  toPush,
 } from "./db.js";
 
 async function call<T>(
@@ -27,6 +31,7 @@ async function call<T>(
   let res: Response;
   try {
     res = await fetch(`/api/v1/buwuh${path}`, {
+      signal: requestTimeout(),
       ...init,
       headers: {
         authorization: `Bearer ${token}`,
@@ -83,29 +88,44 @@ export function useBuwuhSyncStatus(): BuwuhSyncStatus {
 
 const isNetwork = (err: unknown) => err instanceof ApiError && err.code === "NETWORK";
 
-/**
- * Satu putaran sinkron: ambil daftar barang, lalu kirim antrean per kelompok. Galat jaringan atau
- * server menghentikan putaran (dicoba lagi nanti). Penolakan isian (400) ditandai di catatan
- * kelompok itu supaya petugas bisa memperbaikinya; catatan tidak pernah dihapus di sini.
- */
-async function sendOneByOne(token: string, rows: BuwuhRow[], pending: number) {
+async function push(token: string, rows: BuwuhRow[], pending: number) {
+  const sent = toPush(rows);
+  const body: BuwuhPushRequest = { ...sent, pending, appVersion: APP_VERSION };
+  await markTried(rows);
+  const received = await call("/push", buwuhPushResponseSchema, token, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  await markSynced(sent, received);
+}
+
+/** Satu catatan rusak tidak boleh menahan yang lain: kirim satu per satu, tandai yang ditolak. */
+async function pushOneByOne(token: string, rows: BuwuhRow[], pending: number) {
   for (const row of rows) {
     try {
-      const { accepted } = await call("/push", buwuhPushResponseSchema, token, {
-        method: "POST",
-        body: JSON.stringify({ entries: [toDeviceEntry(row)], pending, appVersion: APP_VERSION }),
-      });
-      await markSynced(accepted);
+      await push(token, [row], pending);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
-        await buwuhDb.entries.update(row.id, { syncError: err.message });
-        continue;
-      }
-      throw err;
+      if (!(err instanceof ApiError && err.status === 400)) throw err;
+      await buwuhDb.entries.update(row.id, { syncError: err.message });
     }
   }
 }
 
+/** Menarik catatan semua HP meja yang berubah sejak tarikan terakhir. */
+async function pull(token: string) {
+  for (;;) {
+    const sinceRev = (await getBuwuhMeta("pullRev")) ?? 0;
+    const page = await call(`/entries?sinceRev=${sinceRev}`, buwuhPullResponseSchema, token);
+    await applyPulled(page);
+    if (!page.more) return;
+  }
+}
+
+/**
+ * Satu putaran sinkron: ambil daftar barang, kirim antrean per kelompok, lalu tarik catatan HP lain.
+ * Galat jaringan atau server menghentikan putaran (dicoba lagi nanti). Penolakan isian (400) ditandai
+ * di catatannya supaya petugas bisa memperbaikinya; catatan tidak pernah dihapus karena gagal kirim.
+ */
 export async function syncBuwuh(): Promise<void> {
   const auth = await getBuwuhMeta("auth");
   if (!auth) return;
@@ -117,37 +137,23 @@ export async function syncBuwuh(): Promise<void> {
   try {
     const config = await call("/config", buwuhDeviceConfigSchema, auth.token);
     await setBuwuhMeta("catalog", config.catalog);
-    await setBuwuhMeta("addresses", config.addresses);
     await setBuwuhMeta("authError", null);
     setStatus({ online: true, authError: null });
 
-    for (;;) {
-      // Catatan yang pernah ditolak server menunggu diperbaiki petugas (ubah = galatnya dihapus).
-      const pending = (await pendingEntries()).filter((row) => !row.syncError);
-      const batch = pending.slice(0, BATCH);
-      if (batch.length === 0) break;
-      const body: BuwuhPushRequest = {
-        entries: batch.map(toDeviceEntry),
-        pending: pending.length,
-        appVersion: APP_VERSION,
-      };
+    // Catatan yang pernah ditolak server menunggu diperbaiki petugas (ubah = galatnya dihapus).
+    const queue = (await pendingEntries()).filter((row) => !row.syncError);
+    for (let start = 0; start < queue.length; start += BATCH) {
+      const batch = queue.slice(start, start + BATCH);
+      const pending = queue.length - start;
       try {
-        const { accepted } = await call("/push", buwuhPushResponseSchema, auth.token, {
-          method: "POST",
-          body: JSON.stringify(body),
-        });
-        await markSynced(accepted);
-        if (accepted.length === 0) break;
+        await push(auth.token, batch, pending);
       } catch (err) {
-        if (err instanceof ApiError && err.status === 400) {
-          // Satu catatan rusak tidak boleh menahan yang lain: kirim satu per satu dan tandai hanya
-          // yang ditolak; putaran berlanjut dengan sisa antrean.
-          await sendOneByOne(auth.token, batch, pending.length);
-          continue;
-        }
-        throw err;
+        if (!(err instanceof ApiError && err.status === 400)) throw err;
+        await pushOneByOne(auth.token, batch, pending);
       }
     }
+    await pull(auth.token);
+
     const now = Date.now();
     await setBuwuhMeta("lastSyncAt", now);
     setStatus({ lastSyncAt: now });

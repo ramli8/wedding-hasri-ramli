@@ -146,6 +146,7 @@ export async function listGuests(db: Db, params: GuestListParams): Promise<Guest
     params.onlyInstagram ? and(isNull(guests.phone), isNotNull(guests.instagram)) : undefined,
     params.rombongan ? eq(guests.isRombongan, true) : undefined,
     params.noContact ? and(isNull(guests.phone), isNull(guests.instagram)) : undefined,
+    params.reachable ? or(isNotNull(guests.phone), isNotNull(guests.instagram)) : undefined,
     params.balasKondangan ? eq(guests.isBalasKondangan, true) : undefined,
     like
       ? or(

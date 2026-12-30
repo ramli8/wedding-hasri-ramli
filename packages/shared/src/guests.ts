@@ -129,6 +129,8 @@ export const guestListQuerySchema = z.object({
   rombongan: z.stringbool().optional(),
   /** Tamu tanpa nomor HP dan tanpa Instagram. */
   noContact: z.stringbool().optional(),
+  /** Hanya tamu yang punya nomor HP atau Instagram. */
+  reachable: z.stringbool().optional(),
   /** Hanya tamu balas kondangan. */
   balasKondangan: z.stringbool().optional(),
   tab: guestTabSchema.optional(),

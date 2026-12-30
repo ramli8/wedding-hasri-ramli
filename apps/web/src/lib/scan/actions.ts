@@ -7,7 +7,6 @@ import {
   type SnapshotGuest,
   type StoredEvent,
   uuid7,
-  withinUndoWindow,
 } from "@wedding/shared";
 import { correctedIso, correctedNow } from "./clock.js";
 import { db, getMeta, type LocalGroup, type OutboxEvent, type PendingWalkin } from "./db.js";
@@ -169,6 +168,9 @@ export async function handleScan(raw: string, method: CheckinMethod = "qr"): Pro
     return { status: "invalid", code: raw.trim().slice(0, 40), reason };
   }
   const guest = await db.guests.where("code").equals(code).first();
+  // Belum pernah mengunduh daftar (sinyal putus saat dipasang): jangan bilang tamunya tidak dikenal.
+  if (!guest && (await db.guests.count()) === 0)
+    throw new Error("Daftar tamu belum terunduh. Hubungkan ke internet sekali.");
   if (!guest) return { status: "invalid", code, reason: "unknown" };
   return checkIn(guest, method);
 }
@@ -185,10 +187,25 @@ async function correctableTarget(checkinId: string) {
   if (!mine && stored?.deviceId !== auth?.deviceId) {
     throw new Error("Hanya perangkat yang sama yang boleh mengoreksi.");
   }
-  if (!withinUndoWindow(target, correctedIso())) {
+  if (correctedNow() - Date.parse(target.scannedAt) > CHECKIN_UNDO_WINDOW_MS) {
     throw new Error("Batas waktu koreksi (2 menit) sudah lewat. Minta admin.");
   }
   return target;
+}
+
+/**
+ * Waktu koreksi selalu sesudah check-in dan koreksi sebelumnya. Perkiraan jam server bergeser setiap
+ * sinkron; saat sinyal lambat ia bisa mundur beberapa detik, lalu koreksi yang baru saja dibuat
+ * ditolak atau kalah dari yang lebih lama.
+ */
+async function correctionIso(target: { id: string; scannedAt: string }): Promise<string> {
+  const same = (e: { targetId?: string | null }) => e.targetId === target.id;
+  const earlier = [
+    target,
+    ...(await db.outbox.filter((e) => e.kind !== "checkin" && same(e)).toArray()),
+    ...(await db.events.filter(same).toArray()),
+  ].map((e) => Date.parse(e.scannedAt));
+  return new Date(Math.max(correctedNow(), Math.max(...earlier) + 1)).toISOString();
 }
 
 export async function undoCheckin(checkinId: string): Promise<void> {
@@ -200,7 +217,7 @@ export async function undoCheckin(checkinId: string): Promise<void> {
     guestId: target.guestId,
     eventId: target.eventId,
     targetId: checkinId,
-    scannedAt: correctedIso(),
+    scannedAt: await correctionIso(target),
     createdAt: stamp(),
   });
   syncEngine.trigger();
@@ -219,7 +236,7 @@ export async function changePax(checkinId: string, pax: number): Promise<void> {
     eventId: target.eventId,
     targetId: checkinId,
     pax,
-    scannedAt: correctedIso(),
+    scannedAt: await correctionIso(target),
     createdAt: stamp(),
   });
   syncEngine.trigger();
@@ -257,7 +274,8 @@ export async function addWalkin(input: WalkinInput): Promise<Outcome> {
   const walkin: PendingWalkin = {
     id: uuid7(),
     eventId: event.id,
-    displayName: input.displayName.trim(),
+    // Server menolak seluruh kiriman bila satu nama saja lebih panjang dari ini.
+    displayName: input.displayName.trim().slice(0, 200).trim(),
     phone: input.phone?.trim() || null,
     instagram: input.instagram?.trim() || null,
     groupId: input.groupId ?? null,

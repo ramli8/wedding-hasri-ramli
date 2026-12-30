@@ -39,6 +39,9 @@ BACKUP_RETENTION_DAYS=30
 BACKUP_PING_URL=https://hc-ping.com/<uuid>
 ```
 
+Seminggu sebelum hari-H sampai sesudahnya, pakai `BACKUP_INTERVAL_HOURS=1`: bila server rusak saat
+acara, yang hilang paling banyak satu jam.
+
 Lalu jalankan layanannya (staging tidak perlu):
 
 ```bash
@@ -145,6 +148,9 @@ docker compose -p wedding-prod --env-file deploy/.env.prod -f deploy/stack.compo
 Migrasi yang belum ada di dump dijalankan otomatis saat API menyala. Setelah pulih:
 
 - Periksa jumlah tamu di halaman Beranda.
+- Biarkan halaman scanner dan meja buwuh terbuka dengan internet menyala. HP mengenali database yang
+  mundur, mengunduh ulang datanya, dan mengirim lagi catatannya sendiri yang hilang. HP yang
+  dipasangkan setelah waktu dump tidak dikenal lagi: buat kode baru dan pasangkan ulang.
 - Buka menu Perangkat. Perangkat yang dicabut **setelah** waktu dump aktif lagi: cabut ulang.
 - Foto booth yang dihapus setelah waktu dump tercatat lagi sebagai ada: hapus ulang dari admin.
 

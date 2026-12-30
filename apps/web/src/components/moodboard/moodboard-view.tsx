@@ -51,12 +51,12 @@ export function MoodboardView({ board }: { board: Moodboard }) {
         <HdImage
           key={board.cover.id}
           media={board.cover}
-          className="h-44 rounded-[0.875rem] max-md:-mx-1 sm:h-64"
+          className="h-44 rounded-[1.75rem] sm:h-64"
           eager
         />
       )}
-      <header className="grid gap-1">
-        <h1 className="font-serif text-[1.8125rem] leading-tight text-balance md:text-4xl">
+      <header className="grid gap-1 px-3">
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-balance md:text-4xl">
           Moodboard{board.couple ? ` ${board.couple}` : ""}
         </h1>
         {board.concept && (
@@ -71,7 +71,7 @@ export function MoodboardView({ board }: { board: Moodboard }) {
           {dated.length > 0 && (
             <Panel title="Acara">
               {dated.map((event) => (
-                <div key={event.id} className="row-line px-4 py-3 text-[0.9375rem] md:px-5">
+                <div key={event.id} className="px-3 py-2.5 text-base">
                   <p className="font-semibold">{event.name}</p>
                   {event.startsAt && (
                     <p className="tabular-nums">
@@ -96,7 +96,9 @@ export function MoodboardView({ board }: { board: Moodboard }) {
 
       {groups.map((group) => (
         <div key={group.kind} className="grid gap-4 pt-2">
-          <h2 className="font-serif text-2xl">{MOODBOARD_KIND_LABEL[group.kind]}</h2>
+          <h2 className="px-3 text-xl font-semibold tracking-[-0.015em]">
+            {MOODBOARD_KIND_LABEL[group.kind]}
+          </h2>
           {group.sections.map((section) => (
             <div
               key={section.id}
@@ -131,18 +133,16 @@ export function Palette({
           <>
             <span
               aria-hidden
-              className="size-9 shrink-0 rounded-lg border"
+              className="size-11 shrink-0 rounded-xl border"
               style={{ background: color.hex }}
             />
-            <span className="min-w-0 flex-1 text-start text-[0.9375rem] font-semibold">
-              {color.name}
-            </span>
-            <span className="text-sm text-muted-foreground tabular-nums">{color.hex}</span>
+            <span className="min-w-0 flex-1 text-start text-base font-semibold">{color.name}</span>
+            <span className="text-[0.9375rem] text-muted-foreground tabular-nums">{color.hex}</span>
           </>
         );
-        const className = "flex min-h-14 w-full items-center gap-3 px-4 md:px-5";
+        const className = "flex min-h-14 w-full items-center gap-3 rounded-[1.125rem] px-3";
         return (
-          <li key={color.id} className="row-line">
+          <li key={color.id} className="relative">
             {onColor ? (
               <button
                 type="button"
@@ -150,7 +150,7 @@ export function Palette({
                 onClick={() => onColor(color.id)}
                 className={cn(
                   className,
-                  "outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                  "outline-none hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                 )}
               >
                 {row}
@@ -189,11 +189,11 @@ export function SectionContent({
                 <HdImage
                   key={photo.photo.id}
                   media={photo.photo}
-                  className="aspect-[4/5] w-full rounded-md"
+                  className="aspect-[4/5] w-full rounded-2xl"
                 />
               </a>
               {photoActions && (
-                <div className="absolute top-1 right-1 rounded-md bg-background/90 print:hidden">
+                <div className="absolute top-1.5 right-1.5 rounded-full bg-background/90 print:hidden">
                   {photoActions(photo, index)}
                 </div>
               )}
@@ -201,9 +201,9 @@ export function SectionContent({
           ))}
         </div>
       )}
-      {notes.length === 1 && <p className="max-w-prose text-[0.9375rem]">{notes[0]}</p>}
+      {notes.length === 1 && <p className="max-w-prose text-base">{notes[0]}</p>}
       {notes.length > 1 && (
-        <ol className="max-w-prose list-decimal space-y-1 ps-5 text-[0.9375rem]">
+        <ol className="max-w-prose list-decimal space-y-1 ps-5 text-base">
           {notes.map((note, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: butir catatan boleh kembar
             <li key={i}>{note}</li>
@@ -211,7 +211,7 @@ export function SectionContent({
         </ol>
       )}
       {section.songTitle && (
-        <p className="text-[0.9375rem]">
+        <p className="text-base">
           Lagu: <span className="font-semibold">{section.songTitle}</span>
           {section.songArtist && ` · ${section.songArtist}`}
           {section.songPart && (
@@ -220,7 +220,7 @@ export function SectionContent({
         </p>
       )}
       {sources.length > 0 && (
-        <ul className="space-y-0.5 text-sm text-muted-foreground">
+        <ul className="space-y-0.5 text-[0.9375rem] text-muted-foreground">
           {sources.map((source, i) => {
             const href = safeHref(source);
             return (

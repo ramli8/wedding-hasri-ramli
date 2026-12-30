@@ -17,8 +17,9 @@ type Executor = Parameters<Parameters<Db["transaction"]>[0]>[0] | Db;
 const SAMPLE_SIZE = 60;
 
 /**
- * Peserta undian: tamu yang punya check-in yang tidak dibatalkan, belum dihapus, dan belum pernah
- * diundi (menang atau dicoret).
+ * Peserta undian: tamu yang punya check-in yang tidak dibatalkan di acara yang check-in-nya sedang
+ * aktif (yang hanya datang ke akad tidak ikut diundi di resepsi), belum dihapus, dan belum pernah
+ * diundi (menang atau dicoret). Bila check-in sudah dimatikan, semua acara dihitung.
  */
 async function eligibleGuests(db: Executor): Promise<{ id: string; name: string }[]> {
   const rows = await db.execute<{ id: string; name: string }>(sql`
@@ -28,6 +29,10 @@ async function eligibleGuests(db: Executor): Promise<{ id: string; name: string 
       and exists (
         select 1 from checkin_events c
         where c.guest_id = g.id and c.kind = 'checkin'
+          and c.event_id = coalesce(
+            (select e.id from events e where e.checkin_enabled order by e.starts_at, e.name limit 1),
+            c.event_id
+          )
           and not exists (
             select 1 from checkin_events u where u.kind = 'undo' and u.target_id = c.id
           )

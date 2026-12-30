@@ -1,6 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { LogOut, SearchIcon } from "lucide-react";
 import { useEffect } from "react";
+import { Button } from "@/components/kit/button";
 import {
   Sidebar,
   SidebarContent,
@@ -17,11 +18,11 @@ import { footerNav, isActive, mainNav, type NavLink, navGroups } from "./sidebar
 import { useSignOut } from "./sign-out";
 
 /**
- * Tinggi baris, tulisan, dan ikon mengikuti tinggi layar (`--menu-*` di styles.css). Halaman yang
- * sedang dibuka: kotak krem di atas cokelat, seperti kartu di undangan.
+ * Tinggi baris, tulisan, dan ikon mengikuti tinggi layar (`--menu-*` di styles.css). Menunya
+ * menyatu dengan latar halaman; yang sedang dibuka menjadi kapsul putih.
  */
 const ROW =
-  "h-(--menu-row) gap-3 rounded-lg px-3 py-0 text-(length:--menu-text) font-medium group-data-[collapsible=icon]:h-(--menu-row)! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&>svg]:size-(--menu-icon) [&>svg]:opacity-80 data-[active=true]:[&>svg]:opacity-100 data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground data-[active=true]:hover:bg-sidebar-primary data-[active=true]:hover:text-sidebar-primary-foreground";
+  "h-(--menu-row) gap-2.75 rounded-full px-3.5 py-0 text-(length:--menu-text) font-medium group-data-[collapsible=icon]:h-(--menu-row)! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&>svg]:size-(--menu-icon) data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground data-[active=true]:hover:bg-sidebar-primary data-[active=true]:hover:text-sidebar-primary-foreground";
 /** Saat menu diciutkan tulisannya tinggal untuk pembaca layar; namanya muncul sebagai tooltip. */
 const TEXT = "group-data-[collapsible=icon]:sr-only";
 /** Tepi isi 12px; saat diciutkan 8px supaya ikonnya tepat di tengah. */
@@ -64,29 +65,26 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="print:hidden">
-      <SidebarHeader className={`gap-1.5 pt-2 pb-1.5 ${EDGE}`}>
-        <div className="flex h-9 items-center justify-between ps-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:ps-0">
-          <span className={`font-script text-[2.125rem] leading-none whitespace-nowrap ${TEXT}`}>
+      <SidebarHeader className={`pt-3 pb-1.5 ${EDGE}`}>
+        <div className="flex h-10 items-center ps-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:ps-0">
+          <span
+            className={`me-auto font-script text-[1.8125rem] leading-none whitespace-nowrap text-foreground ${TEXT}`}
+          >
             Hasri &amp; Ramli
           </span>
-          <SidebarTrigger className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Cari"
+            title="Cari (Ctrl K)"
+            aria-keyshortcuts="Meta+K Control+K"
+            onClick={() => setOpen(true)}
+            className="size-9 hover:bg-sidebar-accent"
+          >
+            <SearchIcon aria-hidden />
+          </Button>
+          <SidebarTrigger className="size-9 rounded-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
         </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Cari"
-              aria-keyshortcuts="Meta+K Control+K"
-              onClick={() => setOpen(true)}
-              className={`${ROW} h-8.5 bg-sidebar-accent/70 font-normal group-data-[collapsible=icon]:bg-transparent`}
-            >
-              <SearchIcon aria-hidden />
-              <span className={TEXT}>Cari</span>
-              <kbd className={`ms-auto font-sans text-xs text-sidebar-foreground/75 ${TEXT}`}>
-                Ctrl K
-              </kbd>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent
         className={`gap-0 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin] group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:[scrollbar-width:none] ${EDGE}`}
@@ -102,7 +100,7 @@ export function AppSidebar() {
             >
               <h2
                 id={id}
-                className="flex h-[calc(var(--menu-row)*0.8)] items-end px-3 pb-1 text-[0.8125rem] leading-none text-sidebar-foreground/75 group-data-[collapsible=icon]:sr-only"
+                className="flex h-[calc(var(--menu-row)*0.8)] items-end px-3.5 pb-1 text-[0.8125rem] leading-none text-muted-foreground group-data-[collapsible=icon]:sr-only"
               >
                 {group.title}
               </h2>
@@ -111,7 +109,7 @@ export function AppSidebar() {
           );
         })}
       </SidebarContent>
-      <SidebarFooter className={`pt-1 pb-1.5 ${EDGE}`}>
+      <SidebarFooter className={`pt-1 pb-3 ${EDGE}`}>
         <SidebarMenu className="gap-0">
           {footerNav.map(item)}
           <SidebarMenuItem>

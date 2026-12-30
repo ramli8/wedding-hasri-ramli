@@ -23,7 +23,7 @@ export function Stepper({
     <fieldset
       aria-label={label}
       disabled={disabled}
-      className="flex h-11 items-center rounded-lg border border-input bg-card"
+      className="flex h-11 items-center rounded-full bg-secondary"
     >
       <button
         type="button"

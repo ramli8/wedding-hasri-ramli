@@ -52,7 +52,7 @@ export function Toaster() {
         <div
           key={t.id}
           role="status"
-          className="pointer-events-auto flex max-w-md items-center gap-3 rounded-lg border bg-popover px-4 py-3 text-base font-medium text-popover-foreground shadow-lg duration-200 animate-in fade-in slide-in-from-top-4 motion-reduce:animate-none"
+          className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-popover px-5 py-3 text-base font-medium text-popover-foreground shadow-pop duration-200 animate-in fade-in slide-in-from-top-4 motion-reduce:animate-none"
         >
           {t.tone === "success" ? (
             <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden />

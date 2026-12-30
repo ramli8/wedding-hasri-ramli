@@ -134,7 +134,8 @@ export async function getOverview(db: Db): Promise<VendorOverview> {
       categoryCount: categoryRows.length,
       contractTotal,
       paidTotal,
-      remaining: Math.max(0, contractTotal - paidTotal),
+      // Jumlah sisa tiap vendor: kelebihan bayar satu vendor tidak menutup sisa vendor lain.
+      remaining: selected.reduce((sum, v) => sum + (v.remaining ?? 0), 0),
       overdueCount: list.filter((v) => v.dueState === "terlambat").length,
       dueSoonCount: list.filter((v) => v.dueState === "segera").length,
     },
@@ -236,11 +237,24 @@ export async function createVendor(db: Db, input: VendorData): Promise<Vendor> {
 export async function updateVendor(db: Db, id: string, input: VendorData): Promise<Vendor> {
   const existing = await getVendor(db, id);
   await assertCategory(db, input.categoryId);
-  // Pindah kategori melepas status terpilih: kategori tujuan mungkin sudah punya pilihan.
+  // Pindah kategori melepas status terpilih hanya bila kategori tujuan sudah punya pilihan.
   const moved = existing.categoryId !== input.categoryId;
+  const [taken] = moved
+    ? await db
+        .select({ id: vendors.id })
+        .from(vendors)
+        .where(
+          and(
+            eq(vendors.categoryId, input.categoryId),
+            eq(vendors.isSelected, true),
+            isNull(vendors.deletedAt),
+          ),
+        )
+        .limit(1)
+    : [];
   await db
     .update(vendors)
-    .set({ ...input, ...(moved ? { isSelected: false } : {}) })
+    .set({ ...input, ...(taken ? { isSelected: false } : {}) })
     .where(eq(vendors.id, id));
   return getVendor(db, id);
 }

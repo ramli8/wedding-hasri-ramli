@@ -1,5 +1,4 @@
 import { useRef } from "react";
-import { Badge } from "@/components/ui/badge";
 
 /**
  * Chip variabel template yang disisipkan di posisi kursor (bukan di akhir teks). Posisi kursor
@@ -46,14 +45,9 @@ export function VariableChips({
           // Mencegah textarea kehilangan fokus di desktop, agar posisi kursor tetap.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onInsert(variable.name)}
-          className="rounded-md"
+          className="h-10 rounded-full bg-secondary px-3.5 text-[0.9375rem] font-medium outline-none hover:bg-track focus-visible:ring-[3px] focus-visible:ring-ring/60 max-md:h-11"
         >
-          <Badge
-            variant="outline"
-            className="h-8 px-2.5 font-mono hover:bg-accent max-md:h-11 max-md:px-3"
-          >
-            {variable.name}
-          </Badge>
+          {variable.name}
         </button>
       ))}
     </div>

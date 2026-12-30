@@ -519,7 +519,7 @@ export function Ucapan({ admin = false }: { admin?: boolean }) {
         <div>
           {q.isPending ? (
             <p className="u-p">Memuat ucapan…</p>
-          ) : q.isError ? (
+          ) : q.isError && !q.data ? (
             <p className="u-p" role="alert">
               Ucapan belum bisa dimuat. {q.error.message}
             </p>

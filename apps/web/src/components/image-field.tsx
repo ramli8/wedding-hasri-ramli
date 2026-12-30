@@ -1,9 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
+import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, type MediaRef } from "@wedding/shared";
 import { ImagePlus } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import { DialogDirtyContext } from "@/components/kit/dialog";
 import { useFileDrop } from "@/components/kit/file-drop";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,10 @@ export function uploadSizeError(file: File): string | null {
 }
 
 const ACCEPT = "image/jpeg,image/png,image/webp";
+const UPLOAD_KEY = ["unggah-foto"];
+
+/** Masih ada foto formulir yang diunggah: Simpan menunggu, supaya fotonya tidak tertinggal. */
+export const useUploading = () => useIsMutating({ mutationKey: UPLOAD_KEY }) > 0;
 
 /**
  * Pilih, atau jatuhkan dari komputer, lalu unggah satu foto. Berkas dikirim langsung ke server dengan resolusi asli; yang
@@ -41,12 +46,18 @@ export function ImageField({
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [rejected, setRejected] = useState<string | null>(null);
+  const markDirty = useContext(DialogDirtyContext);
+  const change = (next: MediaRef | null) => {
+    markDirty();
+    onChange(next);
+  };
 
   const upload = useMutation({
+    mutationKey: UPLOAD_KEY,
     mutationFn: (file: File) => adminApi.media.upload(file),
     // Foto baru terpakai setelah formulirnya disimpan, jadi jangan beri tanda "Tersimpan" di sini.
     meta: { toast: false },
-    onSuccess: ({ media }) => onChange(media),
+    onSuccess: ({ media }) => change(media),
   });
 
   function onFile(file: File) {
@@ -63,11 +74,11 @@ export function ImageField({
   });
 
   return (
-    <div data-field className="grid gap-2">
+    <div data-field data-pick-file className="grid gap-2">
       <div
         {...drop}
         className={cn(
-          "-m-2 flex items-center gap-3.5 rounded-lg p-2",
+          "-m-2 flex items-center gap-4 rounded-2xl p-2",
           over && "bg-accent ring-2 ring-primary",
         )}
       >
@@ -77,7 +88,7 @@ export function ImageField({
           aria-hidden
           onClick={() => input.current?.click()}
           disabled={upload.isPending}
-          className="grid h-26 w-21 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground"
+          className="grid h-26 w-21 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted text-muted-foreground"
         >
           {value ? (
             <img src={value.thumb} alt="" className="size-full object-cover" />
@@ -113,7 +124,7 @@ export function ImageField({
                 variant="ghost"
                 className="text-muted-foreground"
                 aria-label={`Hapus ${label.toLowerCase()}`}
-                onClick={() => onChange(null)}
+                onClick={() => change(null)}
               >
                 Hapus
               </Button>
@@ -124,9 +135,7 @@ export function ImageField({
               </span>
             )}
           </div>
-          {recommendation && (
-            <p className="text-[0.8125rem] text-muted-foreground">{recommendation}</p>
-          )}
+          {recommendation && <p className="text-sm text-muted-foreground">{recommendation}</p>}
         </div>
       </div>
       {rejected && <Alert tone="error">{rejected}</Alert>}

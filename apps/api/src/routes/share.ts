@@ -1,6 +1,6 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
-import { FailureLimiter } from "../auth/rate-limit.js";
+import { FailureLimiter, WRONG_GUEST_CODES } from "../auth/rate-limit.js";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { clientIp } from "../http/middleware.js";
 import { getGuestPhoto } from "../services/booth.js";
@@ -102,14 +102,15 @@ export function shareRoutes(deps: AppDeps) {
   // Halaman ini membedakan kode valid (ada tag nama tamu) dari yang tidak, jadi tebakan kode yang
   // salah dibatasi per IP seperti di /api/v1/public. Yang diblokir tetap mendapat halaman, hanya
   // tanpa pratinjau (crawler WhatsApp tidak pernah menebak, jadi tidak terkena).
-  const guessLimiter = new FailureLimiter({ max: 30, windowMs: 15 * 60 * 1000 });
+  const guessLimiter = new FailureLimiter({ max: WRONG_GUEST_CODES, windowMs: 15 * 60 * 1000 });
 
   const page = (c: Context<AppEnv>) =>
     serve(c, async () => {
       const code = (c.req.param("code") ?? "").toUpperCase();
       const ip = clientIp(c, config.trustProxy);
       const guest = code && !guessLimiter.isBlocked(ip) ? await findGuestByCode(db, code) : null;
-      if (code && !guest) guessLimiter.recordFailure(ip);
+      // Yang sudah diblokir tidak dicatat lagi supaya catatannya tidak tumbuh selama dibanjiri.
+      if (code && !guest && !guessLimiter.isBlocked(ip)) guessLimiter.recordFailure(ip);
       return guest ? buildPreview(db, { panggilan: guest.displayName, path: `/u/${code}` }) : null;
     });
 

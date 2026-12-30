@@ -54,10 +54,21 @@
 		reverse_proxy api:3000
 	}
 
+	# Berkas versi lama yang sudah tidak ada harus 404. Dulu dijawab index.html dan disimpan setahun,
+	# jadi HP yang membuka halaman tepat saat pembaruan rusak terus walau dimuat ulang.
+	handle /assets/* {
+		root * /srv
+		@ada file
+		header @ada Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
 	handle {
 		root * /srv
-		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		@halaman not file
+		header @halaman Cache-Control "no-cache"
 		header /index.html Cache-Control "no-cache"
+		header / Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}

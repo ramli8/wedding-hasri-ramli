@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { LogOut, Search } from "lucide-react";
 import { Panel } from "@/components/kit/panel";
 import { footerNav, navGroups } from "@/components/layout/sidebar-data";
 import { useSignOut } from "@/components/layout/sign-out";
 import { PageHeader } from "@/components/page-header";
 import { useSearch } from "@/context/search-provider";
 
-const ITEM = "flex min-h-13 items-center px-4 text-start text-base active:bg-foreground/5";
+const ITEM =
+  "flex min-h-11.5 items-center gap-3 rounded-[1rem] px-3 text-start text-base font-medium active:bg-foreground/6 [&_svg]:size-5";
 
 /** Pencarian dan semua halaman yang tidak ada di bilah bawah HP. */
 export function MenuPage() {
@@ -18,17 +19,19 @@ export function MenuPage() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-12 items-center gap-3 rounded-lg border border-input bg-card px-4 text-start text-muted-foreground max-md:-mx-1"
+        className="flex h-12.5 items-center gap-3 rounded-full bg-card px-5 text-start text-base text-muted-foreground md:bg-muted"
       >
         <Search aria-hidden className="size-5" />
         Cari tamu, vendor, atau halaman
       </button>
-      <div className="grid gap-4">
+      <div className="grid gap-2.5">
         {navGroups.map((group) => (
-          <Panel key={group.title} title={group.title}>
+          <Panel key={group.title}>
+            <h2 className="px-3 pt-1.5 pb-0.5 text-sm text-muted-foreground">{group.title}</h2>
             <nav aria-label={group.title} className="grid grid-cols-2">
               {group.items.map((link) => (
                 <Link key={link.url} to={link.url as "/admin"} className={ITEM}>
+                  <link.icon aria-hidden />
                   {link.title}
                 </Link>
               ))}
@@ -39,10 +42,12 @@ export function MenuPage() {
           <div className="grid grid-cols-2">
             {footerNav.map((link) => (
               <Link key={link.url} to={link.url as "/admin"} className={ITEM}>
+                <link.icon aria-hidden />
                 {link.title}
               </Link>
             ))}
             <button type="button" onClick={ask} className={ITEM}>
+              <LogOut aria-hidden />
               Keluar
             </button>
           </div>

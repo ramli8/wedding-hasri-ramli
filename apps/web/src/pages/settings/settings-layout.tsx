@@ -1,6 +1,5 @@
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { SHEET } from "@/components/kit/panel";
 import { TabBar } from "@/components/kit/tab-bar";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
@@ -13,7 +12,7 @@ const PAGES = [
 ] as const;
 
 /**
- * Kerangka tiap halaman Pengaturan: daftar bagian di kiri (tab di HP) dan lembar isinya di kanan.
+ * Kerangka tiap halaman Pengaturan: tab bagiannya di atas, isinya di bawah.
  * `action` (Simpan) ikut terlihat selama isinya digulir.
  */
 export function SettingsPage({ action, children }: { action?: ReactNode; children: ReactNode }) {
@@ -24,7 +23,7 @@ export function SettingsPage({ action, children }: { action?: ReactNode; childre
     <>
       <div
         className={cn(
-          action && "sticky top-0 z-20 -mx-4 -my-1 bg-ground px-4 py-1 md:-mx-6 md:px-6",
+          action && "sticky top-0 z-20 -mx-4 -my-1 px-4 py-1 max-md:bg-ground md:-mx-4 md:bg-card",
         )}
       >
         <PageHeader title="Pengaturan" actions={action} />
@@ -34,30 +33,8 @@ export function SettingsPage({ action, children }: { action?: ReactNode; childre
         value={current}
         onChange={(to) => void navigate({ to })}
         items={[...PAGES]}
-        className="@4xl/content:hidden"
       />
-      <div className="grid items-start gap-4 @4xl/content:grid-cols-[12.5rem_minmax(0,1fr)]">
-        <nav
-          aria-label="Bagian pengaturan"
-          className={cn(SHEET, "sticky top-18 grid gap-0.5 p-2 @max-4xl/content:hidden")}
-        >
-          {PAGES.map((page) => (
-            <Link
-              key={page.value}
-              to={page.value}
-              aria-current={page.value === current ? "page" : undefined}
-              className={cn(
-                "flex h-9 items-center rounded-lg px-3 text-[0.9375rem] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                page.value === current &&
-                  "bg-accent font-semibold text-accent-foreground hover:bg-accent",
-              )}
-            >
-              {page.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="grid min-w-0 gap-4">{children}</div>
-      </div>
+      <div className="grid min-w-0 gap-3 md:max-w-2xl md:gap-6">{children}</div>
     </>
   );
 }

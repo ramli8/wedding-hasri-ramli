@@ -34,6 +34,8 @@ const UPLOAD_PATHS = new Set([
 const isGuestUpload = (method: string, path: string) =>
   method === "POST" && path.startsWith("/api/v1/public/uploads/");
 
+const VOICE_PATH = "/api/v1/public/voice";
+
 /** CSV impor tamu maksimal 2 MB (dikirim sebagai string JSON), push sinkron jauh di bawahnya. */
 const jsonLimit = bodyLimit({
   maxSize: 4 * 1024 * 1024,
@@ -46,11 +48,13 @@ const jsonLimit = bodyLimit({
  * Ini lapisan terakhir setelah Cloudflare: menahan satu sumber yang membanjiri API sampai database
  * kewalahan. Batasnya longgar karena tamu di gedung bisa berbagi satu IP (Wi-Fi, CGNAT).
  */
-// Diuji dengan `pnpm e2e:load`: 300/menit memblokir 100 tamu yang berbagi satu IP saat undangan
-// baru disebar (±8 permintaan per tamu). 1200/menit (20/detik terus-menerus) tetap menahan banjir
-// dari satu mesin; pembatasan yang lebih halus dilakukan aturan rate limiting Cloudflare.
-export const PUBLIC_REQUESTS_PER_MINUTE = 1200;
-const LIMITED_PREFIXES = ["/api/v1/public/", "/api/v1/auth/", "/api/v1/device/", "/u/", "/foto/"];
+// Diuji dengan `pnpm e2e:load`: 1200/menit habis oleh ±150 tamu di satu Wi-Fi gedung (±8 permintaan
+// per tamu), dan tamu berikutnya tidak bisa membuka tiketnya. 6000/menit cukup untuk 500 tamu yang
+// datang dalam setengah menit dan masih di bawah kemampuan server (±240/detik di 2 core).
+export const PUBLIC_REQUESTS_PER_MINUTE = 6000;
+/** Login dan pemasangan HP dihitung terpisah: tamu yang ramai di Wi-Fi yang sama tidak menguncinya. */
+export const STAFF_REQUESTS_PER_MINUTE = 1200;
+const STAFF_PREFIXES = ["/api/v1/auth/", "/api/v1/device/"];
 
 /**
  * Rute tamu (`/api/v1/public/`, `/u/`) boleh memakai paling banyak sekian koneksi database
@@ -61,7 +65,7 @@ const LIMITED_PREFIXES = ["/api/v1/public/", "/api/v1/auth/", "/api/v1/device/",
 const GUEST_CONCURRENCY = 6;
 const GUEST_QUEUE_MAX = 5_000;
 /**
- * Kiriman foto tamu punya antrean sendiri: satu foto lewat sinyal seluler bisa butuh belasan detik,
+ * Kiriman foto dan pesan suara tamu punya antrean sendiri: satu foto lewat sinyal seluler bisa butuh belasan detik,
  * dan bila memakai jatah di atas, enam pengunggah lambat sudah menahan tiket dan RSVP semua tamu.
  * Databasenya hanya dipakai sebentar (sebelum dan sesudah foto diterima). Paling banyak
  * 6 × 25 MB isi foto di memori sekaligus.
@@ -92,7 +96,8 @@ function concurrencyGate(max: number, queueMax: number) {
 export function createApp(deps: AppDeps) {
   const guestGate = concurrencyGate(GUEST_CONCURRENCY, GUEST_QUEUE_MAX);
   const uploadGate = concurrencyGate(UPLOAD_CONCURRENCY, UPLOAD_QUEUE_MAX);
-  const counter = new RequestCounter({ max: PUBLIC_REQUESTS_PER_MINUTE, windowMs: 60_000 });
+  const guestCounter = new RequestCounter({ max: PUBLIC_REQUESTS_PER_MINUTE, windowMs: 60_000 });
+  const staffCounter = new RequestCounter({ max: STAFF_REQUESTS_PER_MINUTE, windowMs: 60_000 });
   const invitation = createInvitationCache(deps.db);
   const v1 = new Hono<AppEnv>()
     .route("/auth", authRoutes(deps))
@@ -115,8 +120,14 @@ export function createApp(deps: AppDeps) {
     new Hono<AppEnv>()
       .use("*", requestLogger(deps.logger))
       .use("*", async (c, next) => {
-        if (!LIMITED_PREFIXES.some((prefix) => c.req.path.startsWith(prefix))) return next();
-        if (counter.hit(clientIp(c, deps.config.trustProxy))) return next();
+        const under = (prefixes: string[]) =>
+          prefixes.some((prefix) => c.req.path.startsWith(prefix));
+        const counter = under(GUEST_PREFIXES)
+          ? guestCounter
+          : under(STAFF_PREFIXES)
+            ? staffCounter
+            : null;
+        if (!counter || counter.hit(clientIp(c, deps.config.trustProxy))) return next();
         c.header("retry-after", "60");
         return c.json(
           {
@@ -132,7 +143,8 @@ export function createApp(deps: AppDeps) {
         if (!GUEST_PREFIXES.some((prefix) => c.req.path.startsWith(prefix))) return next();
         // Isi undangan dilayani dari cache (lihat createInvitationCache), tidak perlu mengantre.
         if (c.req.path === "/api/v1/public/invitation") return next();
-        const gate = isGuestUpload(c.req.method, c.req.path) ? uploadGate : guestGate;
+        const upload = isGuestUpload(c.req.method, c.req.path) || c.req.path === VOICE_PATH;
+        const gate = upload ? uploadGate : guestGate;
         if (await gate(next)) return;
         c.header("retry-after", "10");
         return c.json(

@@ -8,6 +8,7 @@ import type {
 } from "@wedding/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PUBLIC_REQUESTS_PER_MINUTE } from "../src/app.js";
+import { WRONG_GUEST_CODES } from "../src/auth/rate-limit.js";
 import { adminClient, createTestContext, loggedInClient } from "./helpers.js";
 
 const ctx = createTestContext();
@@ -152,7 +153,7 @@ describe("tiket publik", () => {
 
   it("memblokir IP yang menebak banyak kode salah (429), tanpa mengganggu IP lain", async () => {
     const attacker = ctx.makeApp();
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < WRONG_GUEST_CODES; i++) {
       expect((await publicCall(attacker, "GET", "/ticket/ZZZZZZ")).status).toBe(404);
     }
     expect((await publicCall(attacker, "GET", "/ticket/ZZZZZZ")).status).toBe(429);
@@ -246,6 +247,9 @@ describe("RSVP", () => {
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).toBe("60");
     expect((await flooded.request("/api/health")).status).toBe(200);
+    // Admin dan HP penjaga di Wi-Fi yang sama tetap bisa masuk dan dipasang.
+    const login = await flooded.request("/api/v1/auth/login", { method: "POST" });
+    expect(login.status).not.toBe(429);
   });
 
   it("menolak body raksasa sebelum dibaca ke memori (413)", async () => {

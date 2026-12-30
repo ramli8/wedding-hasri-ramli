@@ -93,7 +93,7 @@ export function ReminderDialog({
             <summary className="cursor-pointer font-semibold">
               Isi pesan (contoh untuk {first.displayName})
             </summary>
-            <pre className="mt-2 border bg-background p-3 break-words whitespace-pre-wrap">
+            <pre className="mt-2 rounded-2xl bg-muted p-4 break-words whitespace-pre-wrap">
               {textFor(first)}
             </pre>
           </details>
@@ -129,11 +129,11 @@ export function ReminderDialog({
               : "Semua tamu yang belum menjawab sudah diingatkan."}
         </p>
       ) : (
-        <ul className="flex max-h-80 flex-col overflow-y-auto border">
+        <ul className="-mx-3 flex max-h-[50dvh] flex-col overflow-y-auto">
           {shown.map((row) => (
             <li
               key={row.guestId}
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3 last:border-b-0"
+              className="flex min-h-14 items-center justify-between gap-3 rounded-[1.125rem] px-3 py-2"
             >
               <div className="min-w-0">
                 <p className="font-semibold break-words">{row.displayName}</p>
@@ -142,7 +142,7 @@ export function ReminderDialog({
                     Diingatkan {formatDateTime(row.remindedAt)}
                   </span>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[0.9375rem] text-muted-foreground">
                     {row.groupName ?? "Tanpa kelompok"}
                   </p>
                 )}

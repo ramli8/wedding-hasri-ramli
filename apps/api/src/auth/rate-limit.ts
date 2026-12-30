@@ -29,6 +29,13 @@ const SWEEP_EVERY_MS = 60_000;
 /** Batas keras: di atas ini kunci tertua dibuang agar memori dan biaya tetap terbatas. */
 const MAX_KEYS = 50_000;
 
+/**
+ * Kode tamu yang salah per IP dalam 15 menit. Longgar karena seisi gedung bisa berbagi satu IP: dengan
+ * batas 30, satu orang iseng memblokir tiket semua tamu di Wi-Fi itu. Menebak tetap sia-sia: 300 dari
+ * ±1 miliar kemungkinan kode.
+ */
+export const WRONG_GUEST_CODES = 300;
+
 /** Pembatas percobaan gagal (in-memory; cukup untuk satu proses API). */
 export class FailureLimiter {
   private readonly failures = new Map<string, number[]>();

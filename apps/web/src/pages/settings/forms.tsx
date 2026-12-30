@@ -35,14 +35,14 @@ function PasswordInput({
         minLength={minLength}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 pe-11 text-base md:h-9 md:text-sm"
+        className="pe-12"
       />
       <button
         type="button"
         onClick={() => setShow((current) => !current)}
         aria-label={show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
         aria-pressed={show}
-        className="absolute end-0 top-0 grid size-11 place-items-center rounded-e-md text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none md:size-9"
+        className="absolute end-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
@@ -116,7 +116,7 @@ export function PasswordForm() {
       </Field>
       {change.error && <Alert tone="error">{change.error.message}</Alert>}
       <div>
-        <Button type="submit" disabled={change.isPending} className="h-11 md:h-9">
+        <Button type="submit" size="lg" disabled={change.isPending} className="max-md:w-full">
           {change.isPending ? "Menyimpan…" : "Ganti kata sandi"}
         </Button>
       </div>

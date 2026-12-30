@@ -1,14 +1,19 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { type PanitiaMember, type PanitiaTask, panitiaMessage, whatsappUrl } from "@wedding/shared";
-import { Copy, KeyRound, ListPlus, SquarePen, Trash2, UserPlus } from "lucide-react";
+import { Check, KeyRound, Link2, ListPlus, MessageCircle, Trash2, UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
 import { DataTable, useFresh } from "@/components/data-table/data-table";
-import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import {
+  DetailGroup,
+  DetailNote,
+  DetailPanel,
+  DetailRows,
+  useDetail,
+} from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FlatList, FlatRow } from "@/components/kit/flat-list";
@@ -23,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
+import { formatShortDateTime } from "../lib/datetime.js";
 import { formatDue, formatPhone } from "../lib/format.js";
 import { coupleNames } from "../lib/message.js";
 import { panitiaQuery, settingsQuery, useRefresh } from "../lib/queries.js";
@@ -49,6 +55,7 @@ export function PanitiaPage() {
   const [memberEditing, setMemberEditing] = useState<MemberEditing | null>(null);
   const [deletingTask, setDeletingTask] = useState<PanitiaTask | null>(null);
   const [deletingMember, setDeletingMember] = useState<PanitiaMember | null>(null);
+  const [tab, setTab] = useState("belum");
   const today = todayWib();
   const suggestions = useSuggestedTasks(tasks);
   const [suggesting, setSuggesting] = useState(false);
@@ -57,12 +64,12 @@ export function PanitiaPage() {
 
   const done = useMutation({
     mutationFn: (v: { id: string; done: boolean }) => adminApi.panitia.setDone(v.id, v.done),
-    meta: { toast: false },
+    meta: { toast: false, errorToast: true },
     onSuccess: () => refresh("panitia"),
   });
   const resetToken = useMutation({
     mutationFn: (id: string) => adminApi.panitia.resetToken(id),
-    meta: { toast: "Tautan baru dibuat; tautan lama tidak berlaku" },
+    meta: { toast: "Tautan baru dibuat; tautan lama tidak berlaku", errorToast: true },
     onSuccess: () => refresh("panitia"),
   });
 
@@ -86,28 +93,59 @@ export function PanitiaPage() {
 
   const isLate = (task: PanitiaTask) => !task.doneAt && task.dueOn !== null && task.dueOn < today;
 
+  const tabs = {
+    belum: { label: "Belum selesai", match: (task: PanitiaTask) => !task.doneAt },
+    terlambat: { label: "Terlambat", match: isLate },
+    selesai: { label: "Selesai", match: (task: PanitiaTask) => task.doneAt !== null },
+  };
+  const taskDetail = useDetail(
+    tab in tabs ? tasks.filter(tabs[tab as keyof typeof tabs].match) : [],
+    idOf,
+    { pool: tasks },
+  );
+  const memberDetail = useDetail(members, (member) => member.id);
+  const task = tab === "anggota" ? null : taskDetail.item;
+  const member = tab === "anggota" ? memberDetail.item : null;
+  const changeTab = (next: string) => {
+    setTab(next);
+    taskDetail.reset();
+    memberDetail.reset();
+  };
+
+  const dueText = (item: PanitiaTask) =>
+    item.dueOn && (
+      <span
+        className={cn(
+          "font-medium",
+          isLate(item) && "font-semibold text-destructive",
+          item.doneAt && "font-normal text-muted-foreground",
+        )}
+      >
+        {formatDue(item.dueOn)}
+      </span>
+    );
+
   const columns: ColumnDef<PanitiaTask, unknown>[] = [
     {
       id: "selesai",
-      meta: { card: "check", className: "w-10" },
+      meta: { card: "check", className: "w-12" },
       cell: ({ row }) => {
-        const task = row.original;
+        const item = row.original;
         return (
           <Checkbox
-            className="size-6 rounded-full data-[state=checked]:border-leaf data-[state=checked]:bg-leaf dark:data-[state=checked]:bg-leaf"
-            checked={task.doneAt !== null}
-            disabled={done.isPending && done.variables?.id === task.id}
-            onCheckedChange={(checked) => done.mutate({ id: task.id, done: checked === true })}
-            aria-label={`Selesai: ${task.title}`}
+            className="size-6.5 rounded-full data-[state=checked]:border-leaf data-[state=checked]:bg-leaf dark:data-[state=checked]:bg-leaf"
+            checked={item.doneAt !== null}
+            disabled={done.isPending && done.variables?.id === item.id}
+            onCheckedChange={(checked) => done.mutate({ id: item.id, done: checked === true })}
+            aria-label={`Selesai: ${item.title}`}
           />
         );
       },
-      enableSorting: false,
     },
     {
       id: "tugas",
-      accessorFn: (task) => task.title,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Tugas" />,
+      accessorFn: (item) => item.title,
+      header: "Tugas",
       filterFn: (row, _id, value: string) => {
         const needle = value.toLowerCase();
         return [row.original.title, row.original.note, memberName(row.original.memberId)].some(
@@ -115,33 +153,25 @@ export function PanitiaPage() {
         );
       },
       cell: ({ row, table }) => {
-        const task = row.original;
-        if (isMobile)
+        const item = row.original;
+        if (!isMobile)
           return (
-            <CompactRow
-              row={row}
-              table={table}
-              title={task.title}
-              lead={memberName(task.memberId) ?? "Belum ada penanggung jawab"}
-              details={[]}
-              end={
-                task.dueOn &&
-                (isLate(task) ? (
-                  <span className="font-semibold text-destructive">{formatDue(task.dueOn)}</span>
-                ) : (
-                  <span className="text-muted-foreground">{formatDue(task.dueOn)}</span>
-                ))
-              }
-              done={task.doneAt !== null}
-              onOpen={() => setTaskEditing({ kind: "edit", task })}
+            <TitleCell
+              title={item.title}
+              done={item.doneAt !== null}
+              onOpen={() => taskDetail.open(item.id)}
             />
           );
         return (
-          <TitleCell
-            title={task.title}
-            note={task.note}
-            done={task.doneAt !== null}
-            onOpen={() => setTaskEditing({ kind: "edit", task })}
+          <CompactRow
+            row={row}
+            table={table}
+            title={item.title}
+            lead={memberName(item.memberId) ?? "Belum ada penanggung jawab"}
+            details={[]}
+            end={dueText(item)}
+            done={item.doneAt !== null}
+            onOpen={() => taskDetail.open(item.id)}
           />
         );
       },
@@ -149,69 +179,26 @@ export function PanitiaPage() {
     {
       id: "pj",
       meta: { card: "hidden" },
-      accessorFn: (task) => memberName(task.memberId) ?? "",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Penanggung jawab" />,
-      cell: ({ row }) =>
-        memberName(row.original.memberId) ?? <span className="text-muted-foreground">–</span>,
+      header: "Penanggung jawab",
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">{memberName(row.original.memberId)}</span>
+      ),
     },
     {
       id: "tenggat",
-      meta: { card: "hidden" },
-      accessorFn: (task) => task.dueOn ?? "9999",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Tenggat" />,
-      cell: ({ row }) => {
-        const { dueOn } = row.original;
-        if (!dueOn) return <span className="text-muted-foreground">–</span>;
-        return (
-          <span className={cn(isLate(row.original) && "font-semibold text-destructive")}>
-            {formatDue(dueOn)}
-          </span>
-        );
-      },
-    },
-    {
-      id: "aksi",
-      meta: { card: "hidden" },
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          <DataTableRowActions
-            actions={[
-              {
-                label: "Ubah",
-                icon: <SquarePen />,
-                onSelect: () => setTaskEditing({ kind: "edit", task: row.original }),
-              },
-              "separator",
-              {
-                label: "Hapus",
-                icon: <Trash2 />,
-                destructive: true,
-                onSelect: () => setDeletingTask(row.original),
-              },
-            ]}
-          />
-        </div>
-      ),
-      enableSorting: false,
-      enableHiding: false,
+      meta: { card: "hidden", className: "text-end" },
+      header: "Tenggat",
+      cell: ({ row }) => dueText(row.original),
     },
   ];
 
-  const doneCount = tasks.filter((t) => t.doneAt).length;
   const hasSuggestions = query.isSuccess && suggestions.length > 0;
+  const owner = task && members.find((m) => m.id === task.memberId);
 
   return (
     <>
       <PageHeader
         title="Tugas"
-        summary={
-          tasks.length > 0 && (
-            <>
-              <b className="font-semibold text-foreground">{doneCount}</b> dari {tasks.length}{" "}
-              selesai
-            </>
-          )
-        }
         actions={
           <>
             <AddButton noun="tugas" onClick={() => setTaskEditing({ kind: "new" })} />
@@ -240,98 +227,54 @@ export function PanitiaPage() {
         data={tasks}
         getRowId={idOf}
         fresh={fresh}
+        selectedId={taskDetail.markedId}
         searchPlaceholder="Cari tugas atau penanggung jawab"
         searchKey="tugas"
-        emptyText={
-          query.isPending
-            ? "Memuat…"
-            : "Belum ada tugas. Mulai dari “Daftar siap pakai” atau “Tambah tugas”."
-        }
+        emptyText={query.isPending ? "Memuat…" : "Tidak ada tugas"}
         tabs={{
           label: "Tugas",
+          all: null,
+          value: tab,
+          onChange: changeTab,
           items: [
-            tasks.some(isLate) && { value: "terlambat", label: "Terlambat", match: isLate },
-            { value: "belum", label: "Belum selesai", match: (task) => !task.doneAt },
-            { value: "selesai", label: "Selesai", match: (task) => Boolean(task.doneAt) },
-            members.length > 0 && {
+            { value: "belum", ...tabs.belum },
+            (tab === "terlambat" || tasks.some(isLate)) && {
+              value: "terlambat",
+              ...tabs.terlambat,
+            },
+            { value: "selesai", ...tabs.selesai },
+            {
               value: "anggota",
               label: "Anggota",
               count: members.length,
               content: (
                 <Panel>
                   <FlatList>
-                    {members.map((member) => {
-                      const mine = tasks.filter((t) => t.memberId === member.id);
-                      const mineDone = mine.filter((t) => t.doneAt).length;
+                    {members.map((item) => {
+                      const mine = tasks.filter((t) => t.memberId === item.id);
                       return (
                         <FlatRow
-                          key={member.id}
-                          title={member.name}
-                          note={[
-                            `${mineDone} dari ${mine.length} selesai`,
-                            member.phone && formatPhone(member.phone),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                          onClick={() => setMemberEditing({ kind: "edit", member })}
-                          action={
-                            <div className="flex items-center gap-1">
-                              {member.phone ? (
-                                <Button
-                                  variant="outline"
-                                  onClick={() =>
-                                    window.open(
-                                      whatsappUrl(member.phone ?? "", messageFor(member)),
-                                      "_blank",
-                                      "noopener",
-                                    )
-                                  }
-                                >
-                                  Kirim tautan
-                                </Button>
-                              ) : (
-                                <Button
-                                  variant="outline"
-                                  onClick={() => void copy(linkFor(member))}
-                                >
-                                  Salin tautan
-                                </Button>
-                              )}
-                              <DataTableRowActions
-                                actions={[
-                                  ...(member.phone
-                                    ? [
-                                        {
-                                          label: "Salin tautan",
-                                          icon: <Copy />,
-                                          onSelect: () => void copy(linkFor(member)),
-                                        },
-                                      ]
-                                    : []),
-                                  {
-                                    label: "Ubah",
-                                    icon: <SquarePen />,
-                                    onSelect: () => setMemberEditing({ kind: "edit", member }),
-                                  },
-                                  {
-                                    label: "Ganti tautan",
-                                    icon: <KeyRound />,
-                                    onSelect: () => resetToken.mutate(member.id),
-                                  },
-                                  "separator",
-                                  {
-                                    label: "Hapus",
-                                    icon: <Trash2 />,
-                                    destructive: true,
-                                    onSelect: () => setDeletingMember(member),
-                                  },
-                                ]}
-                              />
-                            </div>
+                          key={item.id}
+                          title={item.name}
+                          note={item.phone && formatPhone(item.phone)}
+                          end={
+                            <span className="font-normal text-muted-foreground">
+                              {mine.length > 0
+                                ? `${mine.filter((t) => t.doneAt).length} dari ${mine.length} selesai`
+                                : "Belum ada tugas"}
+                            </span>
                           }
+                          selected={memberDetail.markedId === item.id}
+                          onClick={() => memberDetail.open(item.id)}
                         />
                       );
                     })}
+                    {members.length === 0 && (
+                      <FlatRow
+                        title="Tambah anggota"
+                        onClick={() => setMemberEditing({ kind: "new" })}
+                      />
+                    )}
                   </FlatList>
                 </Panel>
               ),
@@ -339,6 +282,88 @@ export function PanitiaPage() {
           ],
         }}
       />
+
+      {task && (
+        <DetailPanel
+          open
+          onClose={taskDetail.close}
+          title={task.title}
+          note={owner?.name ?? "Belum ada penanggung jawab"}
+          onEdit={() => setTaskEditing({ kind: "edit", task })}
+          more={[{ label: "Hapus", icon: <Trash2 />, onSelect: () => setDeletingTask(task) }]}
+          footer={
+            <>
+              {owner && (
+                <LinkButtons
+                  phone={owner.phone}
+                  message={messageFor(owner)}
+                  onCopy={() => void copy(linkFor(owner))}
+                />
+              )}
+              <Button
+                size="xl"
+                variant={task.doneAt ? "outline" : "default"}
+                disabled={done.isPending}
+                onClick={() => done.mutate({ id: task.id, done: !task.doneAt })}
+              >
+                {task.doneAt ? (
+                  "Batal selesai"
+                ) : (
+                  <>
+                    <Check aria-hidden />
+                    Tandai selesai
+                  </>
+                )}
+              </Button>
+            </>
+          }
+        >
+          <DetailRows
+            rows={[
+              ["Tenggat", dueText(task)],
+              ["Selesai", task.doneAt && formatShortDateTime(task.doneAt)],
+              ["No. HP", owner?.phone && formatPhone(owner.phone)],
+            ]}
+          />
+          <DetailNote>{task.note}</DetailNote>
+        </DetailPanel>
+      )}
+
+      {member && (
+        <DetailPanel
+          open
+          onClose={memberDetail.close}
+          title={member.name}
+          note={member.phone && formatPhone(member.phone)}
+          onEdit={() => setMemberEditing({ kind: "edit", member })}
+          more={[
+            {
+              label: "Ganti tautan",
+              icon: <KeyRound />,
+              onSelect: () => resetToken.mutate(member.id),
+            },
+            { label: "Hapus", icon: <Trash2 />, onSelect: () => setDeletingMember(member) },
+          ]}
+          footer={
+            <LinkButtons
+              main
+              phone={member.phone}
+              message={messageFor(member)}
+              onCopy={() => void copy(linkFor(member))}
+            />
+          }
+        >
+          {tasks.some((item) => item.memberId === member.id) && (
+            <DetailGroup title="Tugas">
+              <DetailRows
+                rows={tasks
+                  .filter((item) => item.memberId === member.id)
+                  .map((item) => [item.title, item.doneAt ? "Selesai" : (dueText(item) ?? "–")])}
+              />
+            </DetailGroup>
+          )}
+        </DetailPanel>
+      )}
 
       <SuggestionsDialog
         open={suggesting}
@@ -356,10 +381,6 @@ export function PanitiaPage() {
             members={members}
             onCreated={addFresh}
             onDone={() => setTaskEditing(null)}
-            onDelete={() => {
-              if (taskEditing.kind === "edit") setDeletingTask(taskEditing.task);
-              setTaskEditing(null);
-            }}
           />
         )}
       </Dialog>
@@ -381,6 +402,7 @@ export function PanitiaPage() {
         toast="Tugas dihapus"
         text={deletingTask ? `“${deletingTask.title}” dihapus.` : ""}
         onClose={() => setDeletingTask(null)}
+        onDeleted={taskDetail.close}
         remove={() => adminApi.panitia.removeTask(deletingTask?.id ?? "")}
       />
       <ConfirmDelete
@@ -393,6 +415,7 @@ export function PanitiaPage() {
             : ""
         }
         onClose={() => setDeletingMember(null)}
+        onDeleted={memberDetail.close}
         remove={() => adminApi.panitia.removeMember(deletingMember?.id ?? "")}
       />
     </>
@@ -401,18 +424,52 @@ export function PanitiaPage() {
 
 const idOf = (task: PanitiaTask) => task.id;
 
+/** Mengirim tautan pribadi seorang anggota lewat WhatsApp, atau menyalinnya. */
+function LinkButtons({
+  phone,
+  message,
+  main,
+  onCopy,
+}: {
+  phone: string | null;
+  message: string;
+  /** Mengirim tautan adalah tujuan panelnya: tombolnya jadi tombol utama. */
+  main?: boolean;
+  onCopy: () => void;
+}) {
+  return (
+    <div className={cn("grid gap-2", phone && "grid-cols-2")}>
+      <Button variant="outline" size="xl" className="text-[0.9375rem]" onClick={onCopy}>
+        <Link2 aria-hidden />
+        Salin tautan
+      </Button>
+      {phone && (
+        <Button
+          variant={main ? "default" : "outline"}
+          size="xl"
+          className="text-[0.9375rem]"
+          asChild
+        >
+          <a href={whatsappUrl(phone, message)} target="_blank" rel="noopener">
+            <MessageCircle aria-hidden />
+            {main ? "Kirim tautan" : "WhatsApp"}
+          </a>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function TaskForm({
   task,
   members,
   onCreated,
   onDone,
-  onDelete,
 }: {
   task: PanitiaTask | null;
   members: PanitiaMember[];
   onCreated: (id: string) => void;
   onDone: () => void;
-  onDelete: () => void;
 }) {
   const refresh = useRefresh();
   const [title, setTitle] = useState(task?.title ?? "");
@@ -442,7 +499,6 @@ function TaskForm({
     if (title.trim()) save.mutate();
   }
 
-  const inputClass = "h-11 text-base md:h-9 md:text-sm";
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Field label="Tugas" required error={submitted && !title.trim() ? "Tugas wajib diisi" : null}>
@@ -454,7 +510,6 @@ function TaskForm({
             autoComplete="off"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className={inputClass}
           />
         )}
       </Field>
@@ -473,13 +528,7 @@ function TaskForm({
         </Field>
         <Field label="Tenggat">
           {(id) => (
-            <Input
-              id={id}
-              type="date"
-              value={dueOn}
-              onChange={(e) => setDueOn(e.target.value)}
-              className={inputClass}
-            />
+            <Input id={id} type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
           )}
         </Field>
       </div>
@@ -491,16 +540,11 @@ function TaskForm({
             autoComplete="off"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className={inputClass}
           />
         )}
       </Field>
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter
-        onCancel={onDone}
-        pending={save.isPending}
-        onDelete={task ? onDelete : undefined}
-      />
+      <FormFooter onCancel={onDone} pending={save.isPending} />
     </form>
   );
 }
@@ -531,7 +575,6 @@ function MemberForm({ member, onDone }: { member: PanitiaMember | null; onDone: 
     if (name.trim()) save.mutate();
   }
 
-  const inputClass = "h-11 text-base md:h-9 md:text-sm";
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Field label="Nama" required error={submitted && !name.trim() ? "Nama wajib diisi" : null}>
@@ -543,7 +586,6 @@ function MemberForm({ member, onDone }: { member: PanitiaMember | null; onDone: 
             autoComplete="off"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className={inputClass}
           />
         )}
       </Field>
@@ -558,7 +600,6 @@ function MemberForm({ member, onDone }: { member: PanitiaMember | null; onDone: 
             maxLength={30}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className={inputClass}
           />
         )}
       </Field>
@@ -574,6 +615,7 @@ function ConfirmDelete({
   text,
   toast,
   onClose,
+  onDeleted,
   remove,
 }: {
   open: boolean;
@@ -581,6 +623,7 @@ function ConfirmDelete({
   text: string;
   toast: string;
   onClose: () => void;
+  onDeleted: () => void;
   remove: () => Promise<unknown>;
 }) {
   const refresh = useRefresh();
@@ -588,6 +631,7 @@ function ConfirmDelete({
     mutationFn: remove,
     meta: { toast },
     onSuccess: async () => {
+      onDeleted();
       await refresh("panitia");
       onClose();
     },

@@ -43,6 +43,23 @@ async function setup(names: string[], checkedIn: number) {
 }
 
 describe("doorprize", () => {
+  it("hanya mengundi yang datang ke acara yang check-in-nya sedang aktif", async () => {
+    const guests = await setup(["A", "B"], 1);
+    const { event: akad } = await read<{ event: { id: string } }>(
+      await api.post("/events", { slug: "akad", name: "Akad" }),
+    );
+    await ctx.db.insert(checkinEvents).values({
+      id: randomUUID(),
+      kind: "checkin",
+      guestId: guests[1]?.id ?? "",
+      eventId: akad.id,
+      pax: 1,
+      method: "qr",
+      scannedAt: new Date(),
+    });
+    expect((await read<DoorprizeList>(await api.get("/doorprize"))).poolSize).toBe(1);
+  });
+
   it("hanya tamu check-in, tidak ada pemenang ganda, kuota dan undi ulang", async () => {
     const guests = await setup(["A", "B", "C", "D"], 3);
     const { prize } = await read<{ prize: { id: string } }>(

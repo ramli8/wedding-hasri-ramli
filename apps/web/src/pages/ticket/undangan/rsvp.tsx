@@ -75,7 +75,8 @@ export function Rsvp() {
   const t = q.data;
   const event = t?.events.find((e) => e.hasRsvp);
 
-  if (q.isError) {
+  // QR yang sudah tampil tetap tampil walau penyegarannya gagal: tamu memerlukannya di pintu.
+  if (q.isError && !q.data) {
     return (
       <div className="u-sec u-wrap">
         <Head />

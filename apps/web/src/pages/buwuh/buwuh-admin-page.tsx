@@ -1,304 +1,265 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { ColumnDef } from "@tanstack/react-table";
-import {
-  type BuwuhCatalogItem,
-  type BuwuhEntry,
-  buwuhKind,
-  DEFAULT_BUWUH_CATALOG,
-  formatBuwuhItems,
-} from "@wedding/shared";
-import { Download, ListPlus, MapPin, Plus, SquarePen, Trash2, X } from "lucide-react";
-import { type FormEvent, useMemo, useState } from "react";
+import { type BuwuhEntry, DEFAULT_BUWUH_CATALOG, formatBuwuhItems } from "@wedding/shared";
+import { Download, ListPlus, Trash2 } from "lucide-react";
+import { type FormEvent, type Ref, useEffect, useRef, useState } from "react";
 import {
   BuwuhFields,
   type BuwuhValue,
   buwuhErrors,
   buwuhPayload,
 } from "@/components/buwuh/buwuh-fields";
-import { DataTableColumnHeader } from "@/components/data-table/column-header";
-import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
-import { DataTable } from "@/components/data-table/data-table";
-import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import {
+  DetailNote,
+  DetailPanel,
+  DetailRows,
+  useDetail,
+  useWide,
+} from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FormFooter } from "@/components/kit/invitation-kit";
-import { ReorderButtons } from "@/components/kit/reorder-buttons";
+import { MoneyInput } from "@/components/kit/money-input";
+import { toast } from "@/components/kit/toast";
 import { MoreMenu } from "@/components/more-menu";
-import { PageHeader } from "@/components/page-header";
+import { HeaderSearch, PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { adminApi, downloads } from "../../lib/admin-api.js";
+import { formatShortDateTime } from "../../lib/datetime.js";
 import { formatRupiah } from "../../lib/format.js";
-import {
-  buwuhAddressesQuery,
-  buwuhCatalogQuery,
-  buwuhQuery,
-  useRefresh,
-} from "../../lib/queries.js";
+import { buwuhCatalogQuery, buwuhQuery, useRefresh } from "../../lib/queries.js";
+import { CatalogForm } from "./buwuh-list-forms.js";
+import { GiftTable } from "./gift-table.js";
+import { OpenEnvelopes, useSaveAmount } from "./open-envelopes.js";
+import { BuwuhTotals } from "./totals.js";
 
-const timeFmt = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Jakarta",
-});
-
-const formatQty = (quantity: number) =>
-  quantity.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+const matches = (entry: BuwuhEntry, needle: string) =>
+  [entry.name, entry.address, entry.note, formatBuwuhItems(entry.items)].some((text) =>
+    text?.toLowerCase().includes(needle),
+  );
 
 /**
- * Catatan meja buwuh (sumbangan uang dan barang dari tamu desa). Sebagian besar masuk dari HP meja
- * di hari-H (halaman /buwuh, khusus mengisi); di sini admin melihat rekap, membetulkan, dan mengekspor
- * ke Excel untuk dibalas saat pemberi punya hajat.
+ * Catatan meja buwuh, satu tabel tanpa tab. Pencatatannya di HP meja (`/buwuh`); di sini admin mengisi
+ * nominal amplop yang dibuka setelah acara, membetulkan catatan, dan mengekspor ke Excel untuk dibalas
+ * saat pemberi punya hajat. Nominal bisa diisi untuk siapa pun: amplop perempuan tidak ditandai di
+ * meja. Laptop: cari nama, Enter, ketik nominal, Enter, lalu cari nama berikutnya.
  */
 export function BuwuhAdminPage() {
-  const [editing, setEditing] = useState<BuwuhEntry | null>(null);
-  const [deleting, setDeleting] = useState<BuwuhEntry | null>(null);
-  const [catalogOpen, setCatalogOpen] = useState(false);
-  const [addressesOpen, setAddressesOpen] = useState(false);
-
+  const isWide = useWide();
   const list = useQuery(buwuhQuery);
+  const catalog = useQuery(buwuhCatalogQuery);
+  const goodsList = catalog.data?.items ?? [...DEFAULT_BUWUH_CATALOG];
   const items = list.data?.items ?? [];
   const summary = list.data?.summary;
-  const isMobile = useIsMobile();
-  const goods = summary?.goods
-    .map((good) =>
-      [good.name.toLowerCase(), formatQty(good.quantity), good.unit].filter(Boolean).join(" "),
-    )
-    .join(", ");
 
-  const columns: ColumnDef<BuwuhEntry, unknown>[] = [
-    {
-      id: "pemberi",
-      accessorFn: (entry) => entry.name,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Pemberi" />,
-      // Kotak cari memfilter kolom ini: cocokkan juga alamat, barang, dan catatan.
-      filterFn: (row, _id, value: string) => {
-        const needle = value.toLowerCase();
-        const { name, address, note, items } = row.original;
-        return [name, address, note, formatBuwuhItems(items)].some((text) =>
-          text?.toLowerCase().includes(needle),
-        );
-      },
-      cell: ({ row, table }) => {
-        const entry = row.original;
-        if (isMobile)
-          return (
-            <CompactRow
-              row={row}
-              table={table}
-              title={entry.name}
-              lead={entry.address ?? "Alamat belum diisi"}
-              details={[]}
-              end={
-                <span className="block max-w-40 font-semibold tabular-nums">
-                  {entry.amount > 0 ? formatRupiah(entry.amount) : formatBuwuhItems(entry.items)}
-                </span>
-              }
-              onOpen={() => setEditing(entry)}
-            />
-          );
-        return (
-          <TitleCell title={entry.name} note={entry.address} onOpen={() => setEditing(entry)} />
-        );
-      },
-    },
-    {
-      id: "uang",
-      meta: { card: "hidden", className: "pe-10 text-end" },
-      accessorFn: (entry) => entry.amount,
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Uang" className="justify-end" />
-      ),
-      cell: ({ row }) =>
-        row.original.amount > 0 ? (
-          <span className="font-semibold tabular-nums">{formatRupiah(row.original.amount)}</span>
-        ) : null,
-    },
-    {
-      id: "barang",
-      meta: { card: "hidden" },
-      accessorFn: (entry) => formatBuwuhItems(entry.items),
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Barang" />,
-      cell: ({ row }) => (
-        <div className="max-w-72">
-          <p className="truncate font-semibold">{formatBuwuhItems(row.original.items)}</p>
-          {row.original.note && (
-            <p className="truncate text-sm text-muted-foreground">{row.original.note}</p>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "meja",
-      meta: { card: "hidden" },
-      accessorFn: (entry) => entry.deviceName ?? "Admin",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Dicatat" />,
-      cell: ({ row }) => (
-        <div>
-          <p>{timeFmt.format(new Date(row.original.recordedAt))}</p>
-          <p className="text-sm text-muted-foreground">
-            {row.original.deviceName ?? "Admin"}
-            {row.original.deviceName && row.original.editedAt && " · diubah admin"}
-          </p>
-        </div>
-      ),
-    },
-    {
-      id: "aksi",
-      meta: { card: "hidden" },
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          <DataTableRowActions
-            actions={[
-              {
-                label: "Ubah",
-                icon: <SquarePen />,
-                onSelect: () => setEditing(row.original),
-              },
-              "separator",
-              {
-                label: "Hapus",
-                icon: <Trash2 />,
-                destructive: true,
-                onSelect: () => setDeleting(row.original),
-              },
-            ]}
-          />
-        </div>
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
-  ];
+  const [search, setSearch] = useState("");
+  const [searchFocus, setSearchFocus] = useState(0);
+  const [editing, setEditing] = useState<BuwuhEntry | null>(null);
+  const [deleting, setDeleting] = useState<BuwuhEntry | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  /** HP: amplop yang sedang diisi, sekaligus tanda layar buka amplop sedang tampil. */
+  const [opening, setOpening] = useState<string | null>(null);
+  const amountInput = useRef<HTMLInputElement>(null);
+
+  const needle = search.trim().toLowerCase();
+  const rows = needle ? items.filter((entry) => matches(entry, needle)) : items;
+  const detail = useDetail(rows, (entry) => entry.id, { ready: list.isSuccess, pool: items });
+  const current = detail.item;
 
   return (
     <>
       <PageHeader
         title="Buwuh"
-        summary={
-          summary &&
-          summary.count > 0 && (
-            <>
-              <b className="font-semibold text-foreground">{formatRupiah(summary.amountTotal)}</b>
-              {goods && ` · ${goods}`}
-            </>
-          )
-        }
         actions={
           <MoreMenu
             items={[
               {
                 label: "Atur daftar barang",
                 icon: <ListPlus />,
-                onSelect: () => setCatalogOpen(true),
-              },
-              {
-                label: "Atur daftar alamat",
-                icon: <MapPin />,
-                onSelect: () => setAddressesOpen(true),
+                onSelect: () => setListOpen(true),
               },
               { label: "Ekspor Excel", icon: <Download />, href: downloads.buwuhXlsx },
             ]}
           />
         }
       />
+      <HeaderSearch
+        value={search}
+        onChange={(value) => {
+          setSearch(value);
+          detail.reset();
+        }}
+        placeholder="Cari nama, alamat, atau barang"
+        focusKey={searchFocus}
+        onEnter={() => {
+          if (!isWide) return;
+          amountInput.current?.focus();
+          amountInput.current?.select();
+        }}
+      />
 
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
 
-      <DataTable
-        columns={columns}
-        data={items}
-        getRowId={(entry) => entry.id}
-        searchPlaceholder="Cari nama, alamat, atau barang"
-        searchKey="pemberi"
-        tabs={{
-          label: "Buwuh",
-          items: [
-            { value: "uang", label: "Uang", match: (entry) => entry.amount > 0 },
-            { value: "barang", label: "Barang", match: (entry) => entry.items.length > 0 },
-          ],
-        }}
+      {/* Di HP hasil pencarian langsung di bawah kotaknya. */}
+      {summary && summary.count > 0 && (isWide || !needle) && (
+        <BuwuhTotals summary={summary} catalog={goodsList} />
+      )}
+
+      <GiftTable
+        rows={rows}
+        entries={items}
+        catalog={goodsList}
+        selectedId={detail.markedId}
+        onOpen={detail.open}
         emptyText={
-          list.isPending
-            ? "Memuat…"
-            : "Belum ada catatan. Pasang HP meja di menu Perangkat (jenis Meja buwuh), lalu catat di halaman /buwuh."
+          list.isPending ? "Memuat…" : needle ? "Tidak ada yang cocok" : "Belum ada catatan"
         }
       />
 
-      <Dialog
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title="Ubah catatan buwuh"
-        wide
-      >
-        {editing && (
-          <EntryForm
-            entry={editing}
-            onDone={() => setEditing(null)}
-            onDelete={() => {
-              setDeleting(editing);
-              setEditing(null);
-            }}
+      {current && (
+        <DetailPanel
+          open
+          onClose={detail.close}
+          title={current.name}
+          onEdit={() => setEditing(current)}
+          more={[{ label: "Hapus", icon: <Trash2 />, onSelect: () => setDeleting(current) }]}
+          footer={
+            isWide ? (
+              <Button size="xl" type="submit" form={AMOUNT_FORM}>
+                Simpan
+              </Button>
+            ) : (
+              <Button
+                size="xl"
+                variant={current.amount > 0 ? "outline" : "default"}
+                onClick={() => setOpening(current.id)}
+              >
+                {current.amount > 0 ? "Ubah isi amplop" : "Isi amplop"}
+              </Button>
+            )
+          }
+        >
+          {!isWide && current.amount > 0 && (
+            <p className="text-[2rem] leading-tight font-semibold tracking-[-0.025em] tabular-nums">
+              {formatRupiah(current.amount)}
+            </p>
+          )}
+          <DetailRows
+            rows={[
+              ["Alamat", current.address],
+              ["Barang", formatBuwuhItems(current.items)],
+              ["Amplop diterima", current.envelopeAt && formatShortDateTime(current.envelopeAt)],
+              ["Dicatat", formatShortDateTime(current.recordedAt)],
+              ["Dicatat di", current.deviceName],
+            ]}
           />
-        )}
+          {isWide && (
+            <AmountForm
+              key={current.id}
+              entry={current}
+              inputRef={amountInput}
+              onSaved={() => {
+                // Baris yang baru diisi tetap tampil di panel sampai nama berikutnya dicari.
+                detail.open(current.id);
+                setSearch("");
+                setSearchFocus((count) => count + 1);
+              }}
+            />
+          )}
+          <DetailNote>{current.note}</DetailNote>
+        </DetailPanel>
+      )}
+
+      {opening && (
+        <OpenEnvelopes items={items} initial={opening} onClose={() => setOpening(null)} />
+      )}
+
+      <Dialog open={editing !== null} onClose={() => setEditing(null)} title="Ubah catatan" wide>
+        {editing && <EntryForm entry={editing} onDone={() => setEditing(null)} />}
       </Dialog>
-      <Dialog open={addressesOpen} onClose={() => setAddressesOpen(false)} title="Daftar alamat">
-        {addressesOpen && <AddressesForm onDone={() => setAddressesOpen(false)} />}
+      <Dialog open={listOpen} onClose={() => setListOpen(false)} title="Daftar barang">
+        {listOpen && <CatalogForm onDone={() => setListOpen(false)} />}
       </Dialog>
-      <Dialog open={catalogOpen} onClose={() => setCatalogOpen(false)} title="Daftar barang">
-        {catalogOpen && <CatalogForm onDone={() => setCatalogOpen(false)} />}
-      </Dialog>
-      <DeleteDialog entry={deleting} onClose={() => setDeleting(null)} />
+      <DeleteDialog entry={deleting} onClose={() => setDeleting(null)} onDeleted={detail.reset} />
     </>
   );
 }
 
-function EntryForm({
+const AMOUNT_FORM = "isi-amplop";
+
+/** Nominal amplop di panel samping (laptop). */
+function AmountForm({
   entry,
-  onDone,
-  onDelete,
+  inputRef,
+  onSaved,
 }: {
   entry: BuwuhEntry;
-  onDone: () => void;
-  onDelete: () => void;
+  inputRef: Ref<HTMLInputElement>;
+  onSaved: () => void;
 }) {
+  const [amount, setAmount] = useState<number | null>(entry.amount || null);
+  // Nominalnya berubah dari tempat lain (Ubah, HP lain): isian lama tidak boleh menimpanya.
+  useEffect(() => setAmount(entry.amount || null), [entry.amount]);
+  const save = useSaveAmount();
+  const unchanged = (amount ?? 0) === entry.amount;
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (save.isPending) return;
+    if (unchanged) return event.currentTarget.querySelector("input")?.focus();
+    save.mutate(
+      { id: entry.id, amount: amount ?? 0 },
+      {
+        onSuccess: () => {
+          toast(
+            amount
+              ? `${entry.name}, ${formatRupiah(amount)}`
+              : `Isi amplop ${entry.name} dikosongkan`,
+          );
+          onSaved();
+        },
+      },
+    );
+  }
+
+  return (
+    <form id={AMOUNT_FORM} onSubmit={onSubmit} className="grid gap-3">
+      <Field label="Isi amplop">
+        {(id) => (
+          <MoneyInput
+            id={id}
+            ref={inputRef}
+            value={amount}
+            maxLength={15}
+            onValueChange={setAmount}
+            className="h-20 rounded-[1.75rem] ps-14 text-[2rem]! font-semibold tracking-[-0.02em]"
+          />
+        )}
+      </Field>
+      {save.error && <Alert tone="error">{save.error.message}</Alert>}
+    </form>
+  );
+}
+
+function EntryForm({ entry, onDone }: { entry: BuwuhEntry; onDone: () => void }) {
   const refresh = useRefresh();
   const catalog = useQuery(buwuhCatalogQuery);
-  const list = useQuery(buwuhQuery);
-  const [value, setValue] = useState<BuwuhValue>(() => ({
-    kind: buwuhKind(entry),
+  const [initial] = useState<BuwuhValue>(() => ({
+    gender: entry.gender,
     name: entry.name,
     address: entry.address ?? "",
-    amount: entry.amount || null,
     items: entry.items,
+    envelope: entry.envelopeAt !== null,
+    amount: entry.amount || null,
   }));
+  const [value, setValue] = useState(initial);
   const [note, setNote] = useState(entry.note ?? "");
   const [submitted, setSubmitted] = useState(false);
   const errors = submitted ? buwuhErrors(value) : null;
 
-  // Alamat yang paling sering muncul di semua catatan, sebagai tombol pintas.
-  const addresses = useMemo(() => {
-    const counts = new Map<string, { label: string; count: number }>();
-    for (const item of list.data?.items ?? []) {
-      const label = item.address?.trim();
-      if (!label) continue;
-      const key = label.toLowerCase();
-      counts.set(key, { label, count: (counts.get(key)?.count ?? 0) + 1 });
-    }
-    return [...counts.values()]
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 6)
-      .map((item) => item.label);
-  }, [list.data]);
-
   const save = useMutation({
-    mutationFn: () => {
-      return adminApi.buwuh.update(entry.id, { ...buwuhPayload(value), note });
-    },
+    mutationFn: () => adminApi.buwuh.update(entry.id, { ...buwuhPayload(value, initial), note }),
     meta: { toast: "Catatan diperbarui" },
     onSuccess: async () => {
       await refresh("buwuh");
@@ -316,16 +277,10 @@ function EntryForm({
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      {entry.deviceName && (
-        <Alert>
-          Setelah diubah di sini, catatan ini tidak bisa lagi diubah dari {entry.deviceName}.
-        </Alert>
-      )}
       <BuwuhFields
         value={value}
         onChange={setValue}
         catalog={catalog.data?.items ?? [...DEFAULT_BUWUH_CATALOG]}
-        addresses={addresses}
         errors={errors}
       />
       <Field label="Catatan">
@@ -336,184 +291,32 @@ function EntryForm({
             autoComplete="off"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="h-11 text-base md:h-9 md:text-sm"
           />
         )}
       </Field>
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter onCancel={onDone} pending={save.isPending} onDelete={onDelete} />
-    </form>
-  );
-}
-
-/** Mengatur tombol barang di HP meja: nama, satuan bawaan, dan urutan. */
-function CatalogForm({ onDone }: { onDone: () => void }) {
-  const refresh = useRefresh();
-  const catalog = useQuery(buwuhCatalogQuery);
-  const [rows, setRows] = useState<BuwuhCatalogItem[] | null>(null);
-  const current = rows ?? catalog.data?.items ?? null;
-
-  const save = useMutation({
-    mutationFn: (items: BuwuhCatalogItem[]) => adminApi.buwuh.saveCatalog({ items }),
-    meta: { toast: "Daftar barang disimpan" },
-    onSuccess: async () => {
-      await refresh("buwuh");
-      onDone();
-    },
-  });
-
-  if (!current) return <p className="text-sm text-muted-foreground">Memuat…</p>;
-
-  const update = (index: number, patch: Partial<BuwuhCatalogItem>) =>
-    setRows(current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  const move = (index: number, delta: -1 | 1) => {
-    const next = [...current];
-    const [row] = next.splice(index, 1);
-    if (row) next.splice(index + delta, 0, row);
-    setRows(next);
-  };
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    save.mutate(
-      (current ?? [])
-        .map((row) => ({ name: row.name.trim(), unit: row.unit.trim() }))
-        .filter((row) => row.name),
-    );
-  }
-
-  return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      <ul className="flex flex-col gap-2">
-        {current.map((row, index) => (
-          // Urutan bisa berubah; indeks cukup karena isian tidak menyimpan keadaan sendiri.
-          // biome-ignore lint/suspicious/noArrayIndexKey: baris tanpa id
-          <li key={index} className="flex items-center gap-2">
-            <ReorderButtons index={index} count={current.length} onMove={move} />
-            <Input
-              aria-label={`Nama barang ${index + 1}`}
-              placeholder="Nama barang"
-              maxLength={60}
-              value={row.name}
-              onChange={(e) => update(index, { name: e.target.value })}
-              className="h-11 min-w-0 flex-1 text-base md:h-9 md:text-sm"
-            />
-            <Input
-              aria-label={`Satuan barang ${index + 1}`}
-              placeholder="Satuan"
-              maxLength={20}
-              value={row.unit}
-              onChange={(e) => update(index, { unit: e.target.value })}
-              className="h-11 w-24 text-base md:h-9 md:text-sm"
-            />
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`Hapus ${row.name || "baris"}`}
-              onClick={() => setRows(current.filter((_, i) => i !== index))}
-              className="size-11 text-muted-foreground md:size-9"
-            >
-              <X aria-hidden />
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => setRows([...current, { name: "", unit: "" }])}>
-          <Plus aria-hidden />
-          Tambah barang
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => setRows([...DEFAULT_BUWUH_CATALOG])}
-          className="text-muted-foreground"
-        >
-          Kembalikan bawaan
-        </Button>
-      </div>
-      {save.error && <Alert tone="error">{save.error.message}</Alert>}
       <FormFooter onCancel={onDone} pending={save.isPending} />
     </form>
   );
 }
 
-/** Alamat pilihan (dusun/RT/desa) yang tampil sebagai tombol di HP meja, berurutan. */
-function AddressesForm({ onDone }: { onDone: () => void }) {
-  const refresh = useRefresh();
-  const query = useQuery(buwuhAddressesQuery);
-  const [rows, setRows] = useState<string[] | null>(null);
-  const current = rows ?? query.data?.items ?? null;
-
-  const save = useMutation({
-    mutationFn: (items: string[]) => adminApi.buwuh.saveAddresses({ items }),
-    meta: { toast: "Daftar alamat disimpan" },
-    onSuccess: async () => {
-      await refresh("buwuh");
-      onDone();
-    },
-  });
-
-  if (!current) return <p className="text-sm text-muted-foreground">Memuat…</p>;
-
-  const move = (index: number, delta: -1 | 1) => {
-    const next = [...current];
-    const [row] = next.splice(index, 1);
-    if (row !== undefined) next.splice(index + delta, 0, row);
-    setRows(next);
-  };
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    save.mutate((current ?? []).map((row) => row.trim()).filter(Boolean));
-  }
-
-  return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      <ul className="flex flex-col gap-2">
-        {current.map((row, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: baris tanpa id
-          <li key={index} className="flex items-center gap-2">
-            <ReorderButtons index={index} count={current.length} onMove={move} />
-            <Input
-              aria-label={`Alamat ${index + 1}`}
-              placeholder="mis. Dsn Krajan"
-              maxLength={200}
-              value={row}
-              onChange={(e) =>
-                setRows(current.map((value, i) => (i === index ? e.target.value : value)))
-              }
-              className="h-11 min-w-0 flex-1 text-base md:h-9 md:text-sm"
-            />
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`Hapus ${row || "baris"}`}
-              onClick={() => setRows(current.filter((_, i) => i !== index))}
-              className="size-11 text-muted-foreground md:size-9"
-            >
-              <X aria-hidden />
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <Button variant="outline" onClick={() => setRows([...current, ""])} className="self-start">
-        <Plus aria-hidden />
-        Tambah alamat
-      </Button>
-      {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter onCancel={onDone} pending={save.isPending} />
-    </form>
-  );
-}
-
-function DeleteDialog({ entry, onClose }: { entry: BuwuhEntry | null; onClose: () => void }) {
+function DeleteDialog({
+  entry,
+  onClose,
+  onDeleted,
+}: {
+  entry: BuwuhEntry | null;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.buwuh.remove(id),
     meta: { toast: "Catatan dihapus" },
     onSuccess: async () => {
-      await refresh("buwuh");
       onClose();
+      onDeleted();
+      await refresh("buwuh");
     },
   });
 

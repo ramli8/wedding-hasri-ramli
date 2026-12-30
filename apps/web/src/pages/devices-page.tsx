@@ -1,26 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DEVICE_PAIR_PAGE, type Device, type DeviceKind } from "@wedding/shared";
-import {
-  Ban,
-  Camera,
-  Copy,
-  HandCoins,
-  KeyRound,
-  Link2,
-  Monitor,
-  Printer,
-  ScanLine,
-  Trash2,
-} from "lucide-react";
+import { Copy, KeyRound, Link2, Printer } from "lucide-react";
 import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
-import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
 import { DataTable, useFresh } from "@/components/data-table/data-table";
-import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import { DetailPanel, DetailRows, useDetail } from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { toast } from "@/components/kit/toast";
@@ -43,31 +31,24 @@ const STATUS = {
 } as const;
 
 /** Jenis perangkat: dipilih saat membuat kode, menentukan halaman pasang yang menerima kodenya. */
-const KIND: Record<
-  DeviceKind,
-  { label: string; icon: typeof ScanLine; page: string; example: string }
-> = {
+const KIND: Record<DeviceKind, { label: string; page: string; example: string }> = {
   scanner: {
     label: "Scanner pintu",
-    icon: ScanLine,
     page: DEVICE_PAIR_PAGE.scanner,
     example: "HP Gerbang A",
   },
   booth: {
     label: "Photobooth",
-    icon: Camera,
     page: DEVICE_PAIR_PAGE.booth,
     example: "Laptop Booth",
   },
   buwuh: {
     label: "Meja buwuh",
-    icon: HandCoins,
     page: DEVICE_PAIR_PAGE.buwuh,
     example: "HP Meja Buwuh",
   },
   layar: {
     label: "Layar sapa/dapur",
-    icon: Monitor,
     page: DEVICE_PAIR_PAGE.layar,
     example: "TV Pelaminan",
   },
@@ -81,7 +62,22 @@ const KIND_DEVICE: Record<DeviceKind, string> = {
 };
 
 const idOf = (device: Device) => device.id;
-const syncedAgo = (device: Device) => formatAgo(Date.parse(device.lastSyncAt ?? ""));
+const seenAgo = (device: Device) => formatAgo(Date.parse(device.lastSeenAt ?? ""));
+
+/** Kapan perangkat terakhir terhubung, dan catatan yang belum dikirimnya. */
+const Seen = ({ device }: { device: Device }) =>
+  device.status === "active" && (
+    <span
+      className={cn("tabular-nums", device.lastSeenAt ? "font-medium" : "text-muted-foreground")}
+    >
+      {device.lastSeenAt ? seenAgo(device) : "Belum terhubung"}
+      {device.pendingOutbox > 0 && (
+        <span className="block text-sm">
+          <Unsent device={device} />
+        </span>
+      )}
+    </span>
+  );
 
 /** Catatan yang masih tertahan di perangkat; perlu ditindak bila tidak berkurang. */
 const Unsent = ({ device }: { device: Device }) =>
@@ -117,15 +113,24 @@ export function DevicesPage() {
     },
   });
 
+  const all = devices.data ?? [];
+  const [tab, setTab] = useState<Device["status"]>("active");
+  const detail = useDetail(
+    all.filter((device) => device.status === tab),
+    idOf,
+    { pool: all },
+  );
+  const current = detail.item;
+
   const columns: ColumnDef<Device, unknown>[] = [
     {
       id: "nama",
       accessorFn: (device) => device.name,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Perangkat" />,
+      header: "Perangkat",
       cell: ({ row, table }) => {
         const device = row.original;
-        if (!isMobile) return <TitleCell title={device.name} />;
-        const active = device.status === "active";
+        const onOpen = () => detail.open(device.id);
+        if (!isMobile) return <TitleCell title={device.name} onOpen={onOpen} />;
         return (
           <CompactRow
             row={row}
@@ -133,16 +138,8 @@ export function DevicesPage() {
             title={device.name}
             lead={KIND[device.kind].label}
             details={[]}
-            end={
-              <span className={active ? "font-semibold" : "text-muted-foreground"}>
-                {STATUS[device.status]}
-                {active && (
-                  <span className="block text-[0.8125rem] font-normal text-muted-foreground">
-                    <Unsent device={device} /> {device.lastSyncAt && syncedAgo(device)}
-                  </span>
-                )}
-              </span>
-            }
+            end={<Seen device={device} />}
+            onOpen={onOpen}
           />
         );
       },
@@ -150,81 +147,16 @@ export function DevicesPage() {
     {
       id: "jenis",
       meta: { card: "hidden" },
-      accessorFn: (device) => device.kind,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Jenis" />,
-      cell: ({ row }) => KIND[row.original.kind].label,
-      filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
-    },
-    {
-      id: "status",
-      meta: { card: "hidden" },
-      accessorFn: (device) => device.status,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
-      cell: ({ row }) => {
-        const { status } = row.original;
-        return (
-          <span className={status === "active" ? "font-semibold" : "text-muted-foreground"}>
-            {STATUS[status]}
-          </span>
-        );
-      },
-      filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
+      header: "Jenis",
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">{KIND[row.original.kind].label}</span>
+      ),
     },
     {
       id: "sinkron",
-      meta: { card: "hidden" },
-      accessorFn: (device) => device.lastSyncAt ?? "",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Terakhir terhubung" />,
-      cell: ({ row }) => {
-        const device = row.original;
-        if (device.status !== "active") return null;
-        return (
-          <div>
-            <p>{device.lastSyncAt ? syncedAgo(device) : "Belum pernah"}</p>
-            <p className="text-sm text-muted-foreground">
-              <Unsent device={device} /> {device.appVersion && `versi ${device.appVersion}`}
-            </p>
-          </div>
-        );
-      },
-    },
-    {
-      id: "aksi",
-      cell: ({ row }) => {
-        const device = row.original;
-        return (
-          <DataTableRowActions
-            actions={[
-              ...(device.status === "pending"
-                ? [
-                    {
-                      label: "Buat kode baru",
-                      icon: <KeyRound />,
-                      disabled: renew.isPending,
-                      onSelect: () => renew.mutate(device.id),
-                    },
-                    "separator" as const,
-                  ]
-                : []),
-              device.status !== "revoked"
-                ? {
-                    label: "Cabut",
-                    icon: <Ban />,
-                    destructive: true,
-                    onSelect: () => setRevoking(device),
-                  }
-                : {
-                    label: "Hapus",
-                    icon: <Trash2 />,
-                    destructive: true,
-                    onSelect: () => setDeleting(device),
-                  },
-            ]}
-          />
-        );
-      },
-      enableSorting: false,
-      enableHiding: false,
+      meta: { card: "hidden", className: "text-end" },
+      header: "Terakhir terhubung",
+      cell: ({ row }) => <Seen device={row.original} />,
     },
   ];
 
@@ -261,30 +193,21 @@ export function DevicesPage() {
       {renew.error && <Alert tone="error">{renew.error.message}</Alert>}
       <DataTable
         columns={columns}
-        data={devices.data ?? []}
+        data={all}
         getRowId={idOf}
+        selectedId={detail.markedId}
         fresh={fresh}
         searchPlaceholder="Cari perangkat"
         searchKey="nama"
-        emptyText={
-          devices.isPending
-            ? "Memuat…"
-            : "Belum ada perangkat. Tambahkan satu per HP scanner, laptop photobooth, HP meja buwuh, atau layar."
-        }
-        filters={[
-          {
-            columnId: "jenis",
-            title: "Jenis",
-            options: [
-              { label: KIND.scanner.label, value: "scanner" },
-              { label: KIND.booth.label, value: "booth" },
-              { label: KIND.buwuh.label, value: "buwuh" },
-              { label: KIND.layar.label, value: "layar" },
-            ],
-          },
-        ]}
+        emptyText={devices.isPending ? "Memuat…" : "Tidak ada perangkat"}
         tabs={{
           label: "Status perangkat",
+          all: null,
+          value: tab,
+          onChange: (next) => {
+            setTab(next as Device["status"]);
+            detail.reset();
+          },
           items: (["active", "pending", "revoked"] as const).map((status) => ({
             value: status,
             label: STATUS[status],
@@ -293,10 +216,52 @@ export function DevicesPage() {
         }}
       />
 
+      {current && (
+        <DetailPanel
+          open
+          onClose={detail.close}
+          title={current.name}
+          note={KIND[current.kind].label}
+          footer={
+            current.status === "revoked" ? (
+              <Button variant="outline" size="xl" onClick={() => setDeleting(current)}>
+                Hapus
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" size="xl" onClick={() => setRevoking(current)}>
+                  Cabut
+                </Button>
+                {current.status === "pending" && (
+                  <Button
+                    size="xl"
+                    disabled={renew.isPending}
+                    onClick={() => renew.mutate(current.id)}
+                  >
+                    <KeyRound aria-hidden />
+                    Buat kode baru
+                  </Button>
+                )}
+              </>
+            )
+          }
+        >
+          <DetailRows
+            rows={[
+              ["Status", STATUS[current.status]],
+              ["Terakhir terhubung", current.lastSeenAt && seenAgo(current)],
+              ["Catatan", current.pendingOutbox > 0 && <Unsent key="catatan" device={current} />],
+              ["Versi aplikasi", current.appVersion],
+            ]}
+          />
+        </DetailPanel>
+      )}
+
       <CreateDialog
         open={creating}
         onClose={() => setCreating(false)}
         onCreated={(id, result) => {
+          setTab("pending");
           addFresh(id);
           setCreating(false);
           setCode(result);
@@ -321,7 +286,13 @@ export function DevicesPage() {
       />
       {cards && <PairingCardsPreview cards={cards} onClose={() => setCards(null)} />}
       <RevokeDialog device={revoking} onClose={() => setRevoking(null)} />
-      <DeleteDialog device={deleting} onClose={() => setDeleting(null)} />
+      <DeleteDialog
+        device={deleting}
+        onClose={() => {
+          setDeleting(null);
+          detail.close();
+        }}
+      />
     </>
   );
 }
@@ -362,11 +333,11 @@ function CreateDialog({
     <Dialog open={open} onClose={onClose} title="Tambah perangkat">
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm leading-none font-medium">Jenis perangkat</legend>
+          <legend className="mb-2 text-sm font-medium">Jenis perangkat</legend>
           <RadioGroup
             value={kind}
             onValueChange={(value) => setKind(value as DeviceKind)}
-            className="grid gap-2"
+            className="grid gap-1"
           >
             {(Object.keys(KIND) as DeviceKind[]).map((value) => {
               const item = KIND[value];
@@ -374,15 +345,12 @@ function CreateDialog({
                 <Label
                   key={value}
                   className={cn(
-                    "flex cursor-pointer items-center gap-3 rounded-lg border p-3 font-normal transition-colors hover:bg-accent/50",
-                    kind === value && "border-primary bg-accent/30",
+                    "flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-4 font-normal transition-colors",
+                    kind === value ? "bg-muted" : "hover:bg-muted/60",
                   )}
                 >
                   <RadioGroupItem value={value} />
-                  <span className="flex items-center gap-1.5 text-sm leading-none font-medium">
-                    <item.icon className="size-4" aria-hidden />
-                    {item.label}
-                  </span>
+                  <span className="text-base font-medium">{item.label}</span>
                 </Label>
               );
             })}
@@ -480,16 +448,16 @@ function CodeBody({
           <img
             src={image}
             alt={`QR tautan pasang dengan kode ${code.code}`}
-            className="size-56 max-w-full rounded-md border bg-white"
+            className="size-60 max-w-full rounded-2xl bg-white"
           />
         ) : (
-          <div className="grid size-56 max-w-full place-items-center rounded-md border text-sm text-muted-foreground">
+          <div className="grid size-60 max-w-full place-items-center rounded-2xl bg-muted text-sm text-muted-foreground">
             Membuat QR…
           </div>
         )}
       </div>
       <p
-        className="border bg-accent py-4 text-center font-mono text-4xl font-bold"
+        className="rounded-2xl bg-muted py-4 text-center font-mono text-4xl font-bold tracking-[0.08em]"
         data-testid="pairing-code"
       >
         {code.code}

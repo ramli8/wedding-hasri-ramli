@@ -88,12 +88,13 @@ export function PrintCardsDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: daftar disegarkan tiap 10 detik; centang jangan ikut kembali
   useEffect(() => {
     if (open) {
       setPicked(new Set(devices.filter((d) => d.status === "pending").map((d) => d.id)));
       setError(null);
     }
-  }, [open, devices]);
+  }, [open]);
 
   async function make() {
     setBusy(true);
@@ -195,7 +196,7 @@ export function PairingCardsPreview({
       className="fixed inset-0 z-[60] overflow-y-auto bg-muted print:static print:overflow-visible print:bg-white"
     >
       <style>{"@page { size: A4 portrait; margin: 12mm; }"}</style>
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b bg-background px-4 py-3 print:hidden">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 bg-background px-4 py-3 print:hidden">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Kartu pasang ({cards.length})</p>
           <p className="text-sm text-muted-foreground">

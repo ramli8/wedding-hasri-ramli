@@ -55,14 +55,15 @@ const NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships";
 const SHEET_CT = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
 
-// Gaya: 0 bawaan, 1 teks (format "@"), 2 judul kolom tebal berlatar abu-abu, 3 angka "#,##0".
+// Gaya: 0 bawaan, 1 teks (format "@"), 2 judul kolom tebal berlatar abu-abu, 3 angka "#,##0",
+// 4 angka berkoma "#,##0.00".
 const STYLES = `${XML_HEAD}
 <styleSheet xmlns="${NS_MAIN}">
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFEFEF"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
+<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
@@ -79,7 +80,8 @@ function sheetXml(sheet: XlsxSheet): string {
       const cells = row
         .map((value, i) => {
           const ref = `${colLetter(i)}${r + 2}`;
-          if (typeof value === "number") return `<c r="${ref}" s="3"><v>${value}</v></c>`;
+          if (typeof value === "number")
+            return `<c r="${ref}" s="${Number.isInteger(value) ? 3 : 4}"><v>${value}</v></c>`;
           return value ? textCell(ref, value, 1) : "";
         })
         .join("");

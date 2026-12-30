@@ -37,12 +37,14 @@ export const devicesQuery = queryOptions({
 });
 
 /** Dashboard hari-H: disegarkan tiap 5 detik. */
-export const dashboardQuery = queryOptions({
-  queryKey: ["checkin", "dashboard"],
-  queryFn: adminApi.checkins.dashboard,
-  refetchInterval: 5_000,
-  retry: false,
-});
+export const dashboardQuery = (q = "") =>
+  queryOptions({
+    queryKey: ["checkin", "dashboard", q],
+    queryFn: () => adminApi.checkins.dashboard(q),
+    placeholderData: (previous) => previous,
+    refetchInterval: 5_000,
+    retry: false,
+  });
 
 export const reviewQuery = queryOptions({
   queryKey: ["checkin", "review"],
@@ -97,6 +99,7 @@ export function useRefresh() {
       | "guest-uploads"
       | "seo"
       | "events"
+      | "public"
       | "home"
       | "rsvp"
       | "groups"
@@ -211,11 +214,6 @@ export const buwuhQuery = queryOptions({
 export const buwuhCatalogQuery = queryOptions({
   queryKey: ["buwuh", "catalog"],
   queryFn: () => adminApi.buwuh.catalog(),
-});
-
-export const buwuhAddressesQuery = queryOptions({
-  queryKey: ["buwuh", "addresses"],
-  queryFn: () => adminApi.buwuh.addresses(),
 });
 
 export const seserahanQuery = queryOptions({

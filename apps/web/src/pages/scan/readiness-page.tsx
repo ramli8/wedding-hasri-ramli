@@ -1,10 +1,10 @@
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, CircleAlert, CircleCheck, CircleX, RefreshCw } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { Button, buttonVariants } from "@/components/kit/button";
-import { PageHeader } from "@/components/page-header";
-import { Card } from "@/components/ui/card";
+import { CircleAlert, CircleCheck, CircleX, RefreshCw } from "lucide-react";
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useState } from "react";
+import { BigButton } from "@/components/device/controls";
+import { COLUMN, ScreenHead } from "@/components/device/screen";
+import { ThemeProvider } from "@/context/theme-provider";
 import { cn } from "@/lib/utils";
 import { applyUpdate, usePwaState } from "../../lib/pwa.js";
 import { clockOffset } from "../../lib/scan/clock.js";
@@ -18,9 +18,9 @@ type State = "ok" | "warn" | "fail";
 type Check = { id: string; label: string; state: State; detail: string; action?: ReactNode };
 
 const ICON = {
-  ok: <CircleCheck className="size-5 shrink-0" aria-label="Baik" />,
-  warn: <CircleAlert className="size-5 shrink-0" aria-label="Perlu perhatian" />,
-  fail: <CircleX className="size-5 shrink-0 text-destructive" aria-label="Bermasalah" />,
+  ok: <CircleCheck className="size-6 shrink-0 text-ok dark:text-ok-line" aria-label="Baik" />,
+  warn: <CircleAlert className="size-6 shrink-0" aria-label="Perlu dicek" />,
+  fail: <CircleX className="size-6 shrink-0 text-destructive-ink" aria-label="Bermasalah" />,
 };
 
 const STALE_SYNC_MS = 10 * 60 * 1000;
@@ -41,6 +41,7 @@ async function testCamera(): Promise<string> {
 
 /** Dijalankan di H-1: memastikan perangkat benar-benar siap bila internet mati. */
 export function ReadinessPage() {
+  const navigate = useNavigate();
   const status = useSyncStatus();
   const pwa = usePwaState();
   const guestCount = useLiveQuery(() => db.guests.count(), [], 0);
@@ -155,16 +156,14 @@ export function ReadinessPage() {
         ? "Data tidak akan dihapus browser saat ruang penuh"
         : "Browser boleh menghapus data bila ruang penuh. Minta penyimpanan permanen.",
       action: persisted ? null : (
-        <Button
-          size="sm"
-          variant="outline"
+        <Action
           onClick={async () => {
             await navigator.storage?.persist?.();
             await refreshPersisted();
           }}
         >
           Minta
-        </Button>
+        </Action>
       ),
     },
     {
@@ -178,14 +177,9 @@ export function ReadinessPage() {
             ? `QR contoh terbaca dalam ${qr.ms} ms memakai mesin ${qr.engine === "native" ? "bawaan perangkat" : "WASM (tanpa internet)"}`
             : qr.error,
       action: (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void testQr()}
-          disabled={qr === "running"}
-        >
+        <Action onClick={() => void testQr()} disabled={qr === "running"}>
           Tes ulang
-        </Button>
+        </Action>
       ),
     },
     {
@@ -193,11 +187,7 @@ export function ReadinessPage() {
       label: "Kamera",
       state: camera === null ? "warn" : camera === "ok" ? "ok" : "fail",
       detail: camera === null ? "Belum dites" : camera === "ok" ? "Kamera bisa dibuka" : camera,
-      action: (
-        <Button size="sm" variant="outline" onClick={async () => setCamera(await testCamera())}>
-          Tes kamera
-        </Button>
-      ),
+      action: <Action onClick={async () => setCamera(await testCamera())}>Tes kamera</Action>,
     },
     {
       id: "versi",
@@ -208,68 +198,50 @@ export function ReadinessPage() {
         : pwa.needRefresh
           ? `Versi ${APP_VERSION}; versi baru tersedia`
           : `Versi ${APP_VERSION}`,
-      action: pwa.needRefresh ? (
-        <Button size="sm" onClick={() => void applyUpdate()}>
-          Perbarui
-        </Button>
-      ) : null,
+      action: pwa.needRefresh ? <Action onClick={() => void applyUpdate()}>Perbarui</Action> : null,
     },
   ];
 
   const problems = checks.filter((c) => c.state !== "ok");
-  const failed = checks.some((c) => c.state === "fail");
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 px-4 py-6">
-      <PageHeader
-        title="Uji kesiapan"
-        summary="Jalankan di H-1 pada setiap perangkat, lalu sekali lagi sebelum pintu dibuka."
-        actions={
-          <Link to="/scan" className={buttonVariants({ variant: "outline" })}>
-            <ArrowLeft className="size-4" aria-hidden /> Scanner
-          </Link>
-        }
-      />
-
-      <Card className="px-6 flex items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium">
-            {problems.length === 0 ? "Siap" : failed ? "Belum siap" : "Perlu perhatian"}
-          </p>
-          <p className="text-sm">
-            {problems.length === 0
-              ? "Semua pemeriksaan lulus."
-              : `${problems.length} dari ${checks.length} pemeriksaan perlu dicek.`}
-          </p>
+    <ThemeProvider>
+      <main className="min-h-dvh bg-background px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] font-sans text-foreground dark:bg-ground">
+        <ScreenHead title="Uji kesiapan" onBack={() => void navigate({ to: "/scan" })} />
+        <div className={cn(COLUMN, "px-1 pt-9")}>
+          <h2 className="text-4xl font-bold tracking-[-0.03em]">
+            {problems.length === 0 ? "Siap" : `${problems.length} perlu dicek`}
+          </h2>
+          <BigButton
+            icon={RefreshCw}
+            className="mt-6 w-full"
+            onClick={() => void syncEngine.syncNow()}
+            disabled={status.syncing}
+          >
+            Sinkron sekarang
+          </BigButton>
+          <ul className="pt-6">
+            {checks.map((check) => (
+              <li key={check.id} className="flex min-h-19 items-center gap-4 py-3">
+                {ICON[check.state]}
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg font-semibold">{check.label}</p>
+                  <p className="text-base break-words text-muted-foreground first-letter:uppercase">
+                    {check.detail}
+                  </p>
+                </div>
+                {check.action}
+              </li>
+            ))}
+          </ul>
         </div>
-        <Button size="sm" onClick={() => void syncEngine.syncNow()} disabled={status.syncing}>
-          <RefreshCw className={`size-4 ${status.syncing ? "animate-spin" : ""}`} aria-hidden />
-          Sinkron sekarang
-        </Button>
-      </Card>
+      </main>
+    </ThemeProvider>
+  );
+}
 
-      <ul className="flex flex-col gap-3">
-        {checks.map((check) => (
-          <li key={check.id}>
-            <Card className="flex items-start gap-3 p-3">
-              {ICON[check.state]}
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{check.label}</p>
-                <p className="text-sm break-words text-muted-foreground">{check.detail}</p>
-              </div>
-              {check.action}
-              <span
-                className={cn(
-                  "text-sm",
-                  check.state === "ok" ? "text-muted-foreground" : "font-semibold text-destructive",
-                )}
-              >
-                {check.state === "ok" ? "OK" : check.state === "warn" ? "Cek" : "Gagal"}
-              </span>
-            </Card>
-          </li>
-        ))}
-      </ul>
-    </main>
+function Action(props: ComponentProps<typeof BigButton>) {
+  return (
+    <BigButton tone="outline" className="min-h-12 px-5 text-base compact:min-h-12" {...props} />
   );
 }

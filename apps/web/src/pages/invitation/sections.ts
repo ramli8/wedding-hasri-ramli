@@ -24,7 +24,7 @@ type SectionInfo = {
   /** Kata lain untuk pencarian, termasuk nama menu sebelum 29 Des 2026. */
   keywords: string;
   /** Bagian undangan yang bisa disembunyikan; Tanda kasih terdiri dari dua. */
-  parts: { key: SectionKey; label: string }[];
+  parts: { key: SectionKey; label: string; short?: string }[];
   /** Teks tetap yang diubah di bagian ini. */
   texts: { key: InvitationTextKey; label: string }[];
 };
@@ -95,8 +95,8 @@ export const SECTION_INFO: Record<InvitationSection, SectionInfo> = {
     title: "Tanda kasih",
     keywords: "amplop rekening bank gopay qris wishlist kado hadiah alamat",
     parts: [
-      { key: "amplop", label: "Rekening tampil di undangan" },
-      { key: "wishlist", label: "Daftar kado tampil di undangan" },
+      { key: "amplop", label: "Rekening tampil di undangan", short: "Rekening" },
+      { key: "wishlist", label: "Daftar kado tampil di undangan", short: "Daftar kado" },
     ],
     texts: [
       { key: "kadoJudul", label: "Judul" },

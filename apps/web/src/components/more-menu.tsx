@@ -40,7 +40,7 @@ export function MoreMenu({ items }: { items: (MoreItem | false)[] }) {
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
           aria-label="Lainnya"
           className={cn(shown.every((item) => item.phone) && "md:hidden")}

@@ -3,12 +3,10 @@ import {
   adminGuestbookListResponseSchema,
   adminGuestbookResponseSchema,
   type BoothConfigInput,
-  type BuwuhAddressListInput,
   type BuwuhCatalogInput,
   type BuwuhInput,
   boothConfigResponseSchema,
   boothPhotoListResponseSchema,
-  buwuhAddressListResponseSchema,
   buwuhCatalogResponseSchema,
   buwuhListResponseSchema,
   buwuhResponseSchema,
@@ -142,6 +140,8 @@ export type GuestQuery = {
   unopened?: "all" | "late";
   onlyInstagram?: boolean;
   noContact?: boolean;
+  /** Hanya yang punya nomor HP atau Instagram. */
+  reachable?: boolean;
   balasKondangan?: boolean;
   rombongan?: boolean;
   tab?: GuestTab;
@@ -668,13 +668,12 @@ export const adminApi = {
       request(`${base}/buwuh`, buwuhResponseSchema, withBody("POST", input)),
     update: (id: string, input: BuwuhInput) =>
       request(`${base}/buwuh/${id}`, buwuhResponseSchema, withBody("PUT", input)),
+    setAmount: (id: string, amount: number) =>
+      request(`${base}/buwuh/${id}/amount`, buwuhResponseSchema, withBody("PUT", { amount })),
     remove: (id: string) => request(`${base}/buwuh/${id}`, deletedSchema, withBody("DELETE")),
     catalog: () => request(`${base}/buwuh/catalog`, buwuhCatalogResponseSchema),
     saveCatalog: (input: BuwuhCatalogInput) =>
       request(`${base}/buwuh/catalog`, buwuhCatalogResponseSchema, withBody("PUT", input)),
-    addresses: () => request(`${base}/buwuh/addresses`, buwuhAddressListResponseSchema),
-    saveAddresses: (input: BuwuhAddressListInput) =>
-      request(`${base}/buwuh/addresses`, buwuhAddressListResponseSchema, withBody("PUT", input)),
   },
 
   booth: {
@@ -691,7 +690,12 @@ export const adminApi = {
   },
 
   checkins: {
-    dashboard: () => request(`${base}/checkins/dashboard`, dashboardResponseSchema),
+    /** `q` mencari nama di semua yang sudah masuk, bukan hanya yang terbaru. */
+    dashboard: (q = "") =>
+      request(
+        `${base}/checkins/dashboard${q ? `?q=${encodeURIComponent(q)}` : ""}`,
+        dashboardResponseSchema,
+      ),
     review: () => request(`${base}/checkins/review`, reviewListResponseSchema),
     resolve: (input: ResolveRequest) =>
       request(`${base}/checkins/resolve`, okSchema, withBody("POST", input)),

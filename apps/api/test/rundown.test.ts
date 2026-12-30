@@ -85,8 +85,38 @@ describe("rundown", () => {
       picPhone: "6281234567890",
     });
 
+    // Vendor yang batal (dihapus) tidak lagi tampil untuk MC.
+    await api.delete(`/vendors/${vendor.vendor.id}`);
+    const withoutVendor = await read<PublicRundown>(
+      await app.request(`/api/v1/public/rundown/${list.token}`),
+    );
+    const photo = withoutVendor.events
+      .find((e) => e.id === akad)
+      ?.items.find((i) => i.id === foto.id);
+    expect(photo?.vendor).toBeNull();
+
     const renewed = await read<{ token: string }>(await api.post("/rundown/token"));
     expect((await app.request(`/api/v1/public/rundown/${list.token}`)).status).toBe(404);
     expect((await app.request(`/api/v1/public/rundown/${renewed.token}`)).status).toBe(200);
+  });
+
+  it("geseran yang melewati tengah malam ditolak utuh, jaraknya tidak rusak", async () => {
+    const eventId = await event("resepsi");
+    const first = await item({ eventId, time: "23:00", title: "Beres-beres" });
+    await item({ eventId, time: "23:45", title: "Pulang" });
+    const shifted = await api.post(`/rundown/items/${first.id}/shift`, { minutes: 30 });
+    expect(shifted.status).toBe(409);
+    const { items } = await read<{ items: RundownItem[] }>(await api.get("/rundown"));
+    expect(items.map((i) => i.time)).toEqual(["23:00", "23:45"]);
+
+    const invalid = await api.post("/rundown/items", {
+      eventId,
+      time: "09:00",
+      title: "Doa",
+      durationMin: 0,
+    });
+    expect((await read<{ error: { message: string } }>(invalid)).error.message).toContain(
+      "Lama kegiatan",
+    );
   });
 });

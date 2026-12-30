@@ -218,11 +218,30 @@ describe("pembayaran vendor", () => {
       categoryCount: 2,
       contractTotal: 14_000_000,
       paidTotal: 7_000_000,
-      remaining: 7_000_000,
+      // Kelebihan bayar X tidak menutup sisa A.
+      remaining: 8_000_000,
     });
 
     await pay(a.id, { amount: 9_000_000 });
     expect((await overview()).summary.remaining).toBe(0);
+  });
+
+  it("vendor tanpa harga tidak mengurangi sisa vendor lain", async () => {
+    const a = await vendor((await category("Katering")).id, { name: "A", price: 10_000_000 });
+    const b = await vendor((await category("Dekorasi")).id, { name: "B" });
+    await pay(a.id, { amount: 4_000_000 });
+    await pay(b.id, { amount: 6_000_000 });
+    await select(a.id);
+    await select(b.id);
+    expect((await overview()).summary.remaining).toBe(6_000_000);
+  });
+
+  it("pindah ke kategori yang belum punya pilihan tetap dipesan", async () => {
+    const a = await vendor((await category("Katering")).id, { name: "A" });
+    const other = await category("Dekorasi");
+    await select(a.id);
+    const moved = await api.put(`/vendors/${a.id}`, { categoryId: other.id, name: "A" });
+    expect((await read<{ vendor: Vendor }>(moved)).vendor.isSelected).toBe(true);
   });
 
   it("pembayaran vendor yang dihapus tidak ikut tampil dan vendor tidak bisa dibayar lagi", async () => {

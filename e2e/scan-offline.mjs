@@ -29,12 +29,12 @@ import {
 mkdirSync(OUT, { recursive: true });
 const { problems, check } = reporter();
 
-/** Di HP kolom cari ada di tab "Cari tamu"; buka tabnya dulu bila belum terlihat. */
+/** Kolom cari ada di layar "Cari nama"; buka dulu bila belum terlihat. */
 async function openSearch(page) {
   if (await page.$("#cari-tamu")) return;
   await page.evaluate(() => {
-    [...document.querySelectorAll("nav[aria-label=Mode] button")]
-      .find((b) => b.textContent.includes("Cari tamu"))
+    [...document.querySelectorAll("button")]
+      .find((b) => b.textContent.trim() === "Cari nama")
       ?.click();
   });
   await page.waitForSelector("#cari-tamu");
@@ -53,9 +53,13 @@ async function checkInByCode(page, code) {
   await page.keyboard.press("Enter");
   await page.waitForSelector("[data-hasil]", { timeout: 8000 });
 }
+/** Ketukan pertama di layar jumlah orang sengaja diabaikan (ketuk ganda dari layar sebelumnya). */
+const ARM_MS = 450;
+
 /** Tamu rombongan: ketuk jumlah orangnya, langsung tercatat. */
 async function submitPax(page, pax) {
   await page.waitForSelector('[aria-label="Jumlah orang rombongan"]');
+  await sleep(ARM_MS);
   await page.evaluate((label) => {
     document
       .querySelector(`[aria-label="Jumlah orang rombongan"] button[aria-label="${label}"]`)
@@ -67,15 +71,23 @@ async function submitPax(page, pax) {
 const overlayText = (page) =>
   page.evaluate(() => document.querySelector("[data-hasil]")?.innerText ?? "");
 async function closeOverlay(page) {
-  await page.evaluate(() => {
-    const buttons = [...(document.querySelector("[data-hasil]")?.querySelectorAll("button") ?? [])];
-    buttons
-      .find((b) => b.getAttribute("aria-label") === "Tutup" || b.textContent.trim() === "Tutup")
-      ?.click();
-  });
+  await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector("[data-hasil]"), {
     timeout: 8000,
   });
+}
+/** Tamu yang tidak ada di daftar, dicatat dari tombol "Tambah tamu". */
+async function addWalkin(page, name) {
+  await clickButton(page, "Tambah tamu");
+  await page.waitForSelector("form input");
+  await page.type("form input", name);
+  // Nama yang mirip ditawarkan lebih dulu.
+  await sleep(600);
+  if ((await lower(page)).includes("bukan, tamu baru")) {
+    await clickButton(page, "Bukan, tamu baru");
+  }
+  await clickButton(page, "Catat masuk");
+  await page.waitForSelector("[data-hasil]");
 }
 async function pairDevice(page, code) {
   await page.goto(`${WEB}/scan`, { waitUntil: "networkidle0" });
@@ -84,9 +96,11 @@ async function pairDevice(page, code) {
   await clickButton(page, "Pasangkan");
   await page.waitForFunction(() => location.pathname === "/scan", { timeout: 30000 });
 }
-const headerText = (page) => page.evaluate(() => document.querySelector("header")?.innerText ?? "");
+/** Nama pintu dan status kiriman di kepala layar. */
+const headerText = (page) =>
+  page.evaluate(() => document.querySelector("main header")?.innerText ?? "");
 const pendingCount = async (page) => {
-  const m = /(\d+)\s*antre/i.exec(await headerText(page));
+  const m = /(\d+)\s*belum terkirim/i.exec(await headerText(page));
   return m ? Number(m[1]) : 0;
 };
 const dashboard = async () => (await admin("GET", "/checkins/dashboard")).json;
@@ -215,17 +229,14 @@ try {
   await waitText(B, "5 tamu");
   check(true, "kedua perangkat terpasang dan mengunduh 5 tamu");
   const aText = await lower(A);
-  check(
-    aText.includes("hp gerbang a") && aText.includes("resepsi"),
-    "header menampilkan nama perangkat dan acara",
-  );
+  check(aText.includes("hp gerbang a"), "nama perangkat tampil di atas kamera");
   await A.screenshot({ path: `${OUT}/2-scanner-idle.png` });
 
   console.log("== check-in online");
   await checkInByCode(A, budi.code);
   let ov = (await overlayText(A)).toLowerCase();
   check(
-    ov.includes("rombongan") && ov.includes("bpk. budi") && ov.includes("berapa orang"),
+    ov.includes("bpk. budi") && ov.includes("berapa orang"),
     "scan Budi (rombongan): layar menanyakan jumlah orang, belum tercatat",
   );
   check((await pendingCount(A)) === 0, "belum ada yang ditulis sebelum jumlah diisi");
@@ -235,16 +246,12 @@ try {
   check(ov.includes("vip") && ov.includes("pemain inti"), "VIP dan catatan penjaga tampil");
   check(ov.includes("4"), "jumlah yang dicatat = 4");
   await A.screenshot({ path: `${OUT}/3-result-vip.png` });
-  // Ketukan dalam 0,35 detik pertama sengaja diabaikan (ketuk ganda dari layar sebelumnya).
-  await sleep(400);
-  await A.evaluate(() => document.querySelector('[data-hasil] [aria-label="3 orang"]').click());
-  await A.waitForFunction(
-    () =>
-      document
-        .querySelector('[data-hasil] [aria-label="3 orang"]')
-        ?.getAttribute("aria-pressed") === "true",
-    { timeout: 5000 },
-  );
+  await A.click('[data-hasil] [aria-label="4 orang, ubah"]');
+  const pilihTiga = '[aria-label="Ubah jumlah orang"] [aria-label="3 orang"]';
+  await A.waitForSelector(pilihTiga);
+  await sleep(ARM_MS);
+  await A.click(pilihTiga);
+  await A.waitForSelector('[data-hasil] [aria-label="3 orang, ubah"]', { timeout: 5000 });
   await sleep(700);
   await closeOverlay(A);
   await openSearch(A);
@@ -300,12 +307,7 @@ try {
   await A.screenshot({ path: `${OUT}/5-offline.png` });
 
   console.log("== walk-in saat offline");
-  await openSearch(A);
-  await clickButton(A, "Tamu baru");
-  await A.waitForSelector("[role=dialog] input");
-  await A.type("[role=dialog] input", "Tamu Mendadak");
-  await clickButton(A, "Catat masuk");
-  await A.waitForSelector("[data-hasil]");
+  await addWalkin(A, "Tamu Mendadak");
   ov = (await overlayText(A)).toLowerCase();
   check(
     ov.includes("tamu mendadak") && ov.includes("masuk"),
@@ -358,14 +360,20 @@ try {
   await adminPage.goto(`${WEB}/admin/checkin`, { waitUntil: "networkidle0" });
   await waitText(adminPage, "Perlu diperiksa");
   await adminPage.screenshot({ path: `${OUT}/7-dashboard.png`, fullPage: true });
-  // Tombol review menyebut hasilnya ("Abaikan duplikat → N orang") lalu minta konfirmasi.
+  // Tombolnya menyebut hasilnya ("Hitung 1 orang") lalu minta konfirmasi.
   await adminPage.evaluate(() =>
-    [...document.querySelectorAll("button")]
-      .find((b) => b.textContent.trim().startsWith("Abaikan duplikat →"))
+    [...document.querySelectorAll("[role=tab]")]
+      .find((tab) => tab.textContent.startsWith("Perlu diperiksa"))
       .click(),
   );
-  await waitText(adminPage, "Abaikan duplikat?");
-  await clickButton(adminPage, "Abaikan duplikat");
+  await waitText(adminPage, "Hitung 1 orang");
+  await clickButton(adminPage, "Hitung 1 orang");
+  await waitText(adminPage, "Hitung sekali saja?");
+  await adminPage.evaluate(() =>
+    [...document.querySelectorAll("[role=dialog] button")]
+      .find((b) => b.textContent.trim().startsWith("Hitung"))
+      .click(),
+  );
   await sleep(1500);
   dash = await dashboard();
   check(
@@ -461,13 +469,8 @@ try {
   const devB = (await admin("GET", "/devices")).json.items.find((d) => d.name === "HP Gerbang B");
   // B masih menyimpan satu tamu baru yang belum terkirim saat dicabut.
   await B.goto(`${WEB}/scan`, { waitUntil: "networkidle0" });
-  await openSearch(B);
   await B.setOfflineMode(true);
-  await clickButton(B, "Tamu baru");
-  await B.waitForSelector("[role=dialog] input");
-  await B.type("[role=dialog] input", "Tamu Tertahan");
-  await clickButton(B, "Catat masuk");
-  await B.waitForSelector("[data-hasil]");
+  await addWalkin(B, "Tamu Tertahan");
   await closeOverlay(B);
   await admin("POST", `/devices/${devB.id}/revoke`, {});
   await B.setOfflineMode(false);

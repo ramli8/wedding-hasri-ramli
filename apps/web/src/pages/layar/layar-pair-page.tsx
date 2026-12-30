@@ -17,7 +17,7 @@ export function LayarPairPage() {
       deviceId: result.deviceId,
       deviceName: result.deviceName,
     });
-    await navigate({ to: "/layar" });
+    await navigate({ to: "/layar", replace: true });
   }
 
   return (

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   type Event,
@@ -8,24 +8,25 @@ import {
   type Group,
   type GroupSide,
 } from "@wedding/shared";
-import { SquarePen, Trash2, Users } from "lucide-react";
+import { Trash2, Users } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
 import { DataTable } from "@/components/data-table/data-table";
-import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Checkbox } from "@/components/kit/checkbox";
+import { DetailPanel, DetailRows, useDetail } from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { SwitchRow } from "@/components/kit/form-rows";
 import { EmptyState, FormFooter } from "@/components/kit/invitation-kit";
+import { Segmented } from "@/components/kit/segmented";
 import { Select } from "@/components/kit/select";
 import { AddButton, PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
+import { ApiError } from "../lib/api.js";
 import { isoToWibDate, isoToWibTime, wibTimeToIso } from "../lib/datetime.js";
 import { eventsQuery, groupsQuery, useRefresh, useSideLabels } from "../lib/queries.js";
 
@@ -58,51 +59,34 @@ function EventRow({
   onChange: (patch: Partial<SessionDraft> | null) => void;
 }) {
   const noDate = !event.startsAt;
-  const option = (active: boolean) =>
-    cn(
-      "min-h-9 flex-1 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors",
-      active ? "bg-background shadow-sm" : "text-muted-foreground",
-    );
   return (
-    <div className={cn("grid gap-3 rounded-lg border p-3", !invited && "bg-muted/40")}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Checkbox checked={invited} onChange={(e) => onInvitedChange(e.target.checked)}>
-          <span className="font-medium">{event.name}</span>
-        </Checkbox>
-        {invited ? (
-          <div className="flex w-full gap-1 rounded-lg bg-muted p-1 sm:w-auto">
-            <button
-              type="button"
-              aria-pressed={value === null}
-              className={option(value === null)}
-              onClick={() => onChange(null)}
-            >
-              Jam bebas
-            </button>
-            <button
-              type="button"
-              aria-pressed={value !== null}
-              disabled={noDate}
-              className={option(value !== null)}
-              onClick={() => onChange({})}
-            >
-              Jam tertentu
-            </button>
-          </div>
-        ) : (
-          <span className="text-sm text-muted-foreground">Tidak diundang</span>
-        )}
-      </div>
+    <div className="grid gap-3 rounded-[1.125rem] bg-muted p-4">
+      <Checkbox checked={invited} onChange={(e) => onInvitedChange(e.target.checked)}>
+        <span className="text-base font-semibold">{event.name}</span>
+      </Checkbox>
+      {invited && (
+        <Segmented
+          label={`Jam datang ${event.name}`}
+          disabled={noDate}
+          options={[
+            { value: "bebas", label: "Jam bebas" },
+            { value: "tertentu", label: "Jam tertentu" },
+          ]}
+          value={value === null ? "bebas" : "tertentu"}
+          onChange={(next) => onChange(next === "bebas" ? null : {})}
+        />
+      )}
       {invited && noDate && (
-        <p className="text-xs text-muted-foreground">Isi tanggal acara ini dulu di menu Acara.</p>
+        <p className="text-sm text-muted-foreground">Isi tanggal acara ini dulu di menu Acara.</p>
       )}
       {invited && value && (
-        <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+        <div className="grid grid-cols-2 gap-3 *:data-[slot=field]:min-w-0">
           <Field label="Mulai">
             {(id) => (
               <Input
                 id={id}
                 type="time"
+                className="bg-card"
                 value={value.start}
                 onChange={(e) => onChange({ start: e.target.value })}
               />
@@ -113,6 +97,7 @@ function EventRow({
               <Input
                 id={id}
                 type="time"
+                className="bg-card"
                 disabled={value.untilEnd}
                 value={value.untilEnd ? "" : value.end}
                 onChange={(e) => onChange({ end: e.target.value })}
@@ -122,7 +107,7 @@ function EventRow({
           <Checkbox
             checked={value.untilEnd}
             onChange={(e) => onChange({ untilEnd: e.target.checked })}
-            className="sm:h-9"
+            className="col-span-full"
           >
             Sampai selesai
           </Checkbox>
@@ -144,50 +129,19 @@ const invitedTo = (group: Group, events: Event[]): string =>
     })
     .join(", ") || "Belum diundang ke acara";
 
-/** Pilihan pihak: tiga tombol berdampingan, gaya sama dengan Jam bebas / Jam tertentu. */
-function SidePicker({
-  value,
-  onChange,
-}: {
-  value: GroupSide;
-  onChange: (side: GroupSide) => void;
-}) {
-  const labels = useSideLabels();
-  return (
-    <div className="grid gap-2">
-      <span className="text-sm font-medium">Pihak</span>
-      <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:grid-cols-5">
-        {GROUP_SIDES.map((side) => (
-          <button
-            key={side}
-            type="button"
-            aria-pressed={value === side}
-            onClick={() => onChange(side)}
-            className={cn(
-              "min-h-11 flex-1 rounded-md px-3 text-sm font-medium transition-colors md:min-h-9",
-              value === side ? "bg-background shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            {labels[side]}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function GroupsPage() {
   const labels = useSideLabels();
-  const navigate = useNavigate();
   const isMobile = useIsMobile();
   const groups = useQuery(groupsQuery);
-  const events = useQuery(eventsQuery).data ?? [];
+  const eventList = useQuery(eventsQuery).data;
+  const events = eventList ?? [];
   const [tab, setTab] = useState("semua");
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<Group | null>(null);
   const all = groups.data ?? [];
   const shown = all.filter((group) => tab === "semua" || group.side === tab);
-  const edit = (group: Group) => setEditing({ kind: "edit", group });
+  const detail = useDetail(shown, (group) => group.id, { pool: all });
+  const current = detail.item;
 
   const columns: ColumnDef<Group, unknown>[] = [
     {
@@ -195,18 +149,25 @@ export function GroupsPage() {
       header: "Kelompok",
       cell: ({ row, table }) => {
         const group = row.original;
+        const onOpen = () => detail.open(group.id);
         return isMobile ? (
           <CompactRow
             row={row}
             table={table}
             title={group.name}
-            lead={[labels[group.side], invitedTo(group, events)].join(" · ")}
+            lead={eventList ? invitedTo(group, events) : ""}
             details={[group.isVip && "VIP"]}
             end={<span className="font-semibold">{group.guestCount} tamu</span>}
-            onOpen={() => edit(group)}
+            onOpen={onOpen}
           />
         ) : (
-          <TitleCell title={group.name} note={group.isVip && "VIP"} onOpen={() => edit(group)} />
+          <TitleCell
+            title={group.name}
+            note={[eventList && invitedTo(group, events), group.isVip && "VIP"]
+              .filter(Boolean)
+              .join(" · ")}
+            onOpen={onOpen}
+          />
         );
       },
       meta: { card: "title" },
@@ -214,48 +175,16 @@ export function GroupsPage() {
     {
       id: "pihak",
       header: "Pihak",
-      cell: ({ row }) => labels[row.original.side],
-      meta: { card: "hidden" },
-    },
-    {
-      id: "acara",
-      header: "Diundang ke",
-      cell: ({ row }) => invitedTo(row.original, events),
+      cell: ({ row }) => <span className="text-muted-foreground">{labels[row.original.side]}</span>,
       meta: { card: "hidden" },
     },
     {
       id: "tamu",
       header: "Tamu",
       cell: ({ row }) => (
-        <span className="font-semibold tabular-nums">{row.original.guestCount}</span>
+        <span className="font-semibold tabular-nums">{row.original.guestCount} tamu</span>
       ),
       meta: { card: "hidden", className: "text-end" },
-    },
-    {
-      id: "aksi",
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          <DataTableRowActions
-            actions={[
-              {
-                label: "Lihat tamu",
-                icon: <Users />,
-                onSelect: () =>
-                  void navigate({ to: "/admin/tamu", search: { kelompok: row.original.id } }),
-              },
-              { label: "Ubah", icon: <SquarePen />, onSelect: () => edit(row.original) },
-              "separator",
-              {
-                label: "Hapus",
-                icon: <Trash2 />,
-                destructive: true,
-                onSelect: () => setDeleting(row.original),
-              },
-            ]}
-          />
-        </div>
-      ),
-      meta: { card: "actions" },
     },
   ];
 
@@ -263,16 +192,6 @@ export function GroupsPage() {
     <>
       <PageHeader
         title="Kelompok"
-        summary={
-          all.length > 0 && (
-            <>
-              <b className="font-semibold text-foreground">
-                {shown.reduce((sum, group) => sum + group.guestCount, 0)} tamu
-              </b>{" "}
-              di {shown.length} kelompok
-            </>
-          )
-        }
         // Saat masih kosong, tombolnya cukup satu: yang ada di kotak "Belum ada kelompok".
         actions={
           all.length > 0 && (
@@ -294,19 +213,62 @@ export function GroupsPage() {
           columns={columns}
           data={all}
           getRowId={(group) => group.id}
+          selectedId={detail.markedId}
           hideToolbar
-          emptyText={groups.isPending ? "Memuat…" : "Belum ada kelompok di pihak ini."}
+          emptyText={groups.isPending ? "Memuat…" : "Tidak ada kelompok"}
           tabs={{
             label: "Kelompok menurut pihak",
             value: tab,
-            onChange: setTab,
-            items: GROUP_SIDES.map((side) => ({
+            onChange: (next) => {
+              setTab(next);
+              detail.reset();
+            },
+            items: GROUP_SIDES.filter(
+              (side) => side === tab || all.some((group) => group.side === side),
+            ).map((side) => ({
               value: side,
               label: labels[side],
               match: (group: Group) => group.side === side,
             })),
           }}
         />
+      )}
+
+      {current && (
+        <DetailPanel
+          open
+          onClose={detail.close}
+          title={current.name}
+          note={[`Pihak ${labels[current.side]}`, current.isVip && "VIP"]
+            .filter(Boolean)
+            .join(" · ")}
+          onEdit={() => setEditing({ kind: "edit", group: current })}
+          more={[{ label: "Hapus", icon: <Trash2 />, onSelect: () => setDeleting(current) }]}
+          footer={
+            <Button size="xl" asChild>
+              <Link to="/admin/tamu" search={{ kelompok: current.id }}>
+                Lihat {current.guestCount} tamu
+              </Link>
+            </Button>
+          }
+        >
+          <DetailRows
+            rows={events.map((event) => {
+              const session = current.sessions.find((s) => s.eventId === event.id);
+              if (!current.eventIds.includes(event.id))
+                return [
+                  event.name,
+                  <span key={event.id} className="text-muted-foreground">
+                    Tidak diundang
+                  </span>,
+                ];
+              return [
+                event.name,
+                session ? formatSessionTime(session.startsAt, session.endsAt) : "Jam bebas",
+              ];
+            })}
+          />
+        </DetailPanel>
       )}
 
       <Dialog
@@ -327,6 +289,7 @@ export function GroupsPage() {
         group={deleting}
         groups={groups.data ?? []}
         onClose={() => setDeleting(null)}
+        onDeleted={detail.close}
       />
     </>
   );
@@ -342,6 +305,7 @@ function GroupForm({
   onDone: () => void;
 }) {
   const refresh = useRefresh();
+  const labels = useSideLabels();
   const [name, setName] = useState(group?.name ?? "");
   const [isVip, setIsVip] = useState(group?.isVip ?? false);
   const [side, setSide] = useState<GroupSide>(group?.side ?? "both");
@@ -442,12 +406,22 @@ function GroupForm({
             />
           )}
         </Field>
-        <SidePicker value={side} onChange={setSide} />
+        <Field label="Pihak">
+          {(id) => (
+            <Select id={id} value={side} onChange={(e) => setSide(e.target.value as GroupSide)}>
+              {GROUP_SIDES.map((value) => (
+                <option key={value} value={value}>
+                  {labels[value]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
       </div>
       <SwitchRow title="VIP" checked={isVip} onCheckedChange={setIsVip} />
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-sm font-medium">Acara & jam datang</legend>
+        <legend className="mb-2 text-sm font-medium">Acara dan jam datang</legend>
         {events.length === 0 ? (
           <p className="text-sm text-muted-foreground">Belum ada acara.</p>
         ) : (
@@ -491,14 +465,18 @@ function DeleteGroupDialog({
   group,
   groups,
   onClose,
+  onDeleted,
 }: {
   group: Group | null;
   groups: Group[];
   onClose: () => void;
+  onDeleted: () => void;
 }) {
   return (
     <Dialog open={group !== null} onClose={onClose} title={`Hapus kelompok "${group?.name}"?`}>
-      {group && <DeleteGroupBody group={group} groups={groups} onClose={onClose} />}
+      {group && (
+        <DeleteGroupBody group={group} groups={groups} onClose={onClose} onDeleted={onDeleted} />
+      )}
     </Dialog>
   );
 }
@@ -507,21 +485,29 @@ function DeleteGroupBody({
   group,
   groups,
   onClose,
+  onDeleted,
 }: {
   group: Group;
   groups: Group[];
   onClose: () => void;
+  onDeleted: () => void;
 }) {
   const refresh = useRefresh();
   const others = groups.filter((g) => g.id !== group.id);
   // Tamu wajib berkelompok: tamu kelompok ini dipindah dulu ke kelompok lain, lalu kelompok dihapus.
   const [moveTo, setMoveTo] = useState("");
-  const hasGuests = group.guestCount > 0;
+  const [inTrash, setInTrash] = useState(false);
+  const hasGuests = group.guestCount > 0 || inTrash;
   const stuck = hasGuests && others.length === 0;
   const remove = useMutation({
     mutationFn: () => adminApi.groups.remove(group.id, hasGuests ? moveTo : undefined),
     meta: { toast: "Kelompok dihapus" },
+    // Tamunya tinggal di tempat sampah: tidak ikut terhitung, tetapi tetap harus dipindahkan.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) setInTrash(true);
+    },
     onSuccess: async () => {
+      onDeleted();
       await refresh("groups", "guests");
       onClose();
     },
@@ -531,12 +517,17 @@ function DeleteGroupBody({
     <>
       {stuck ? (
         <p>
-          Kelompok ini masih punya {group.guestCount} tamu dan tidak ada kelompok lain untuk
-          menampungnya. Buat kelompok lain dulu.
+          Kelompok ini masih punya {group.guestCount || "tamu di tempat sampah"}
+          {group.guestCount > 0 && " tamu"} dan tidak ada kelompok lain untuk menampungnya. Buat
+          kelompok lain dulu.
         </p>
       ) : hasGuests ? (
         <Field
-          label={`Pindahkan ${group.guestCount} tamu ke`}
+          label={
+            group.guestCount > 0
+              ? `Pindahkan ${group.guestCount} tamu ke`
+              : "Pindahkan tamu di tempat sampah ke"
+          }
           hint="Tamunya tetap ada; kelompok dan acaranya ikut kelompok tujuan."
         >
           {(id) => (

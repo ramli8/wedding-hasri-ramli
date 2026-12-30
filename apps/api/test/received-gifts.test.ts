@@ -123,6 +123,16 @@ describe("hadiah masuk", () => {
     );
     const archived = await add({ guestId: guest.id, kind: "amplop", amount: 1000 });
     expect(archived.res.status).toBe(400);
+
+    // Catatan yang sudah tertaut tetap bisa diperbaiki walau tamunya sudah dihapus.
+    const fixed = await api.put(`/received-gifts/${linked.gift?.id}`, {
+      guestId: guest.id,
+      giverName: "Bpk. Budi & Keluarga",
+      kind: "amplop",
+      amount: 750_000,
+    });
+    expect(fixed.status).toBe(200);
+    expect((await read<{ gift: ReceivedGift }>(fixed)).gift.amount).toBe(750_000);
   });
 
   it("menyimpan HP pemberi bebas untuk ucapan terima kasih; HP tamu tertaut lebih diutamakan", async () => {

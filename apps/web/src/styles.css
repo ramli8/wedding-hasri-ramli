@@ -11,29 +11,31 @@
 @custom-variant short (@media (max-height: 500px));
 
 /* Tema shadcn-admin (shadcn/ui): token CSS di :root, dipetakan ke utilitas Tailwind lewat @theme inline.
-   Nama tokennya sama dengan acuan; warnanya cokelat, krem, dan putih undangan tamu
-   (pages/ticket/undangan/warna.css) supaya admin, scanner, dan meja buwuh senada. Tambahan di luar
-   acuan: success dan warning, pasangan -soft/-ink (latar lembut dan tulisan di atasnya) untuk hasil
-   scan dan pemberitahuan, serta bar (bilah atas scanner dan meja buwuh, latar halaman masuk). */
+   Nama tokennya sama dengan acuan. Warnanya modern minimalis (docs/design.md): latar abu-abu hangat,
+   lembar putih tanpa garis, tombol kapsul cokelat tua undangan. `secondary` = tombol dan pilihan abu,
+   `muted` = baris terpilih dan kolom isian, `track` = dasar batang kemajuan dan saklar mati. */
 :root {
   /* Dasar halaman (`ground`) selalu lebih gelap daripada lembar putih di atasnya (`card`, dan
-     `background` untuk tombol serta dialog). `leaf` = hijau daun undangan, hanya aksen kecil. */
-  --ground: var(--muted);
-  --radius: 0.625rem;
+     `background` untuk dialog). `leaf` = hijau daun undangan: lunas, selesai, dan kemajuan. */
+  --ground: #f2f1ef;
+  --radius: 1rem;
   --background: #ffffff;
-  --foreground: #2e2018;
+  --foreground: #1f1915;
   --card: #ffffff;
-  --card-foreground: #2e2018;
+  --card-foreground: #1f1915;
   --popover: #ffffff;
-  --popover-foreground: #2e2018;
-  --primary: #36261c;
+  --popover-foreground: #1f1915;
+  --primary: #2b1e16;
   --primary-foreground: #ffffff;
-  --secondary: #f3f0eb;
-  --secondary-foreground: #36261c;
-  --muted: #f3f0eb;
-  --muted-foreground: #6a5b4f;
-  --accent: #f1e9e0;
-  --accent-foreground: #36261c;
+  --secondary: #edebe8;
+  --secondary-foreground: #1f1915;
+  --muted: #f2f1ef;
+  --muted-foreground: #6f6861;
+  /* Tombol dan isian abu di layar hari-H; `on-ground` dan `on-card` di bawah mengubahnya. */
+  --soft-card: var(--muted);
+  --soft: var(--soft-card);
+  --accent: #edebe8;
+  --accent-foreground: #1f1915;
   --destructive: #b3321f;
   --destructive-soft: #fae5e0;
   --destructive-ink: #a3321f;
@@ -44,39 +46,50 @@
   --warning-soft: #fbf0d6;
   --warning-ink: #7a4f00;
   --leaf: #4f6b3d;
-  --border: #e3ddd6;
-  --input: #cfc6bd;
+  --track: #e6e3df;
+  --border: #e6e3df;
+  --input: #e6e3df;
   --ring: #a08c7b;
-  --bar: #36261c;
+  --bar: #2b1e16;
   --bar-foreground: #ffffff;
   --bar-muted: #cfc3b8;
-  --sidebar: #36261c;
-  --sidebar-foreground: #f3ece4;
-  --sidebar-primary: #f3e9df;
-  --sidebar-primary-foreground: #2e2018;
-  --sidebar-accent: #523d30;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #5a4538;
-  --sidebar-ring: #cfc3b8;
+  /* Warna hasil di layar hari-H (scanner dan meja buwuh), sama di mode gelap. */
+  --ok: #2b7a6a;
+  --ok-line: #5fc4ac;
+  --twice: #e5a823;
+  --unknown: #ad3111;
+  --vip: #f3eadc;
+  --result-ink: #1f1915;
+  /* Menu samping menyatu dengan latar; halaman yang dibuka = kapsul putih. */
+  --sidebar: #f2f1ef;
+  --sidebar-foreground: #5f5851;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #1f1915;
+  --sidebar-accent: #e8e5e1;
+  --sidebar-accent-foreground: #1f1915;
+  --sidebar-border: #e6e3df;
+  --sidebar-ring: #a08c7b;
 }
 
 /* Mode gelap: kelas .dark dipasang di <html> oleh ThemeProvider (admin, scanner, meja buwuh). */
 .dark {
-  --ground: var(--background);
-  --background: #1e1510;
-  --foreground: #fbf6f1;
-  --card: #2e2018;
-  --card-foreground: #fbf6f1;
-  --popover: #33241b;
-  --popover-foreground: #fbf6f1;
-  --primary: #f3e9df;
-  --primary-foreground: #2e2018;
-  --secondary: #3f2e24;
-  --secondary-foreground: #fbf6f1;
-  --muted: #3a2a20;
-  --muted-foreground: #cfc3b8;
-  --accent: #463629;
-  --accent-foreground: #ffffff;
+  --ground: #0f0e0e;
+  --background: #1a1918;
+  --foreground: #f4f2f0;
+  --card: #1a1918;
+  --card-foreground: #f4f2f0;
+  --popover: #232120;
+  --popover-foreground: #f4f2f0;
+  --primary: #f4efe9;
+  --primary-foreground: #1f1915;
+  --secondary: #2d2a28;
+  --secondary-foreground: #f4f2f0;
+  --muted: #292725;
+  --muted-foreground: #a19b95;
+  --soft-card: var(--secondary);
+  --soft: var(--soft-card);
+  --accent: #38342f;
+  --accent-foreground: #f4f2f0;
   --destructive: #f2806a;
   --destructive-soft: #43201a;
   --destructive-ink: #ffb8a6;
@@ -87,14 +100,18 @@
   --warning-soft: #3d2f12;
   --warning-ink: #f5cf7a;
   --leaf: #a5bd8c;
-  --border: rgb(255 255 255 / 12%);
-  --input: rgb(255 255 255 / 22%);
+  --track: #38342f;
+  --border: #38342f;
+  --input: #38342f;
   --ring: #a08c7b;
-  --bar: #2a1c14;
-  /* Lebih muda daripada latar dan lembar; cokelat yang lebih tua membuat menu menyatu dengan latar. */
-  --sidebar: #4a3528;
-  --sidebar-accent: #634a3a;
-  --sidebar-border: #6d5545;
+  --bar: #1a1918;
+  --sidebar: #0f0e0e;
+  --sidebar-foreground: #a8a29c;
+  --sidebar-primary: #262423;
+  --sidebar-primary-foreground: #f4f2f0;
+  --sidebar-accent: #1f1d1c;
+  --sidebar-accent-foreground: #f4f2f0;
+  --sidebar-border: #38342f;
 }
 
 /* Cetakan selalu di atas kertas putih walau peramban diminta ikut mencetak latar. */
@@ -111,10 +128,12 @@
   --font-sans: "Albert Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-script: "Corinthia", cursive;
   --font-serif: "Marcellus", "Times New Roman", serif;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-sheet: 1.5rem;
+  --shadow-pop: 0 12px 32px -8px rgb(35 20 8 / 0.22), 0 2px 6px rgb(35 20 8 / 0.08);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -127,6 +146,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-soft: var(--soft);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -139,6 +159,13 @@
   --color-warning-soft: var(--warning-soft);
   --color-warning-ink: var(--warning-ink);
   --color-leaf: var(--leaf);
+  --color-track: var(--track);
+  --color-ok: var(--ok);
+  --color-ok-line: var(--ok-line);
+  --color-twice: var(--twice);
+  --color-unknown: var(--unknown);
+  --color-vip: var(--vip);
+  --color-result-ink: var(--result-ink);
   --color-ground: var(--ground);
   --color-bar: var(--bar);
   --color-bar-foreground: var(--bar-foreground);
@@ -169,22 +196,14 @@
   }
 }
 
-/* Garis antar baris di dalam lembar putih (components/kit/panel.tsx): berhenti di jarak tepi lembar,
-   baris terakhir tanpa garis. */
-@utility row-line {
-  position: relative;
-  &:not(:last-child)::before {
-    content: "";
-    position: absolute;
-    inset-inline: 1rem;
-    bottom: 0;
-    height: 1px;
-    background: var(--border);
-    pointer-events: none;
-    @media (width >= 48rem) {
-      inset-inline: 1.25rem;
-    }
-  }
+/* Lembar putih (components/kit/panel.tsx). Mulai 768px seluruh halaman admin sudah satu lembar putih
+   (`[data-page]` di app-layout.tsx), jadi lembar di dalamnya tidak berlatar; halaman yang memasang
+   `data-bare` menata lembar-lembarnya sendiri. */
+@utility sheet {
+  overflow: clip;
+  border-radius: 1.75rem;
+  background: var(--card);
+  padding: 0.5rem;
 }
 
 @layer base {
@@ -252,7 +271,7 @@
 }
 @media screen and (width < 48rem) {
   :root {
-    --bottom-nav: calc(4rem + env(safe-area-inset-bottom));
+    --bottom-nav: calc(4.75rem + max(0.75rem, env(safe-area-inset-bottom)));
   }
   /* Halaman dengan bilah tombol sendiri di dasar layar (mis. formulir Isi undangan di HP). */
   :root:has([data-no-bottom-nav]) {
@@ -263,30 +282,87 @@
   }
 }
 
-/* Tabel di dalam lembar putih: garis antar baris berhenti di jarak tepi lembar, seperti `row-line`. */
+@media screen and (width >= 48rem) {
+  [data-page]:not(:has([data-bare])) .sheet {
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+    overflow: visible;
+  }
+}
+
+/* Tabel tanpa garis: tiap baris kapsul lebar yang berlatar saat ditunjuk atau dipilih. */
+.table-cards {
+  /* Firefox tidak membulatkan sudut sel di tabel yang garisnya menyatu. */
+  border-collapse: separate;
+  border-spacing: 0;
+}
 .table-cards tr {
   position: relative;
 }
-.table-cards thead tr::after,
-.table-cards tbody tr:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  inset-inline: 1rem;
-  bottom: 0;
-  height: 1px;
-  background: var(--border);
-  pointer-events: none;
+/* Tabel angka (DataTable grid): tetap tabel di HP, kolom pertama diam saat digeser. */
+.table-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.table-grid :is(th, td) {
+  height: 3.75rem;
+  padding-inline: 0.375rem;
+}
+.table-grid th {
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  vertical-align: bottom;
+  white-space: normal;
+}
+.table-grid td {
+  font-size: 1rem;
+}
+.table-grid tbody tr {
+  cursor: pointer;
+}
+.table-grid tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  padding-inline-start: 0.75rem;
+  background-color: var(--card);
+}
+.table-grid tbody tr:hover > :first-child {
+  background-color: color-mix(in srgb, var(--foreground) 4%, var(--card));
+}
+.table-grid tbody tr[data-open] > :first-child {
+  background-color: var(--muted);
 }
 @media (width >= 48rem) {
-  .table-cards thead tr::after,
-  .table-cards tbody tr:not(:last-child)::after {
-    inset-inline: 1.25rem;
+  .table-grid tbody tr > :first-child {
+    border-start-start-radius: 1.125rem;
+    border-end-start-radius: 1.125rem;
   }
+  .table-grid tbody tr > :last-child {
+    border-start-end-radius: 1.125rem;
+    border-end-end-radius: 1.125rem;
+  }
+}
+.table-cards td[data-card="actions"],
+.table-cards td[data-card="select"],
+.table-cards td[data-card="check"],
+.table-cards td[data-card="control"] {
+  position: relative;
+  z-index: 1;
+}
+@media (width >= 48rem) {
   .table-cards tr > :first-child {
-    padding-inline-start: 1.25rem;
+    padding-inline-start: 0.75rem;
+    border-start-start-radius: 1.125rem;
+    border-end-start-radius: 1.125rem;
   }
   .table-cards tr > :last-child {
-    padding-inline-end: 1.25rem;
+    padding-inline-end: 0.75rem;
+    border-start-end-radius: 1.125rem;
+    border-end-end-radius: 1.125rem;
   }
   .table-cards tbody td {
     height: 3.75rem;
@@ -330,7 +406,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.375rem 0.75rem;
-    padding: 0.75rem 1rem;
+    min-height: 4rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 1.125rem;
   }
   .table-cards td {
     display: flex;
@@ -348,7 +426,7 @@
     content: attr(data-label);
     flex-shrink: 0;
     color: var(--muted-foreground);
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     text-align: start;
   }
   .table-cards td[data-label=""]::before,
@@ -359,13 +437,6 @@
   .table-cards td[data-card="empty"]::before {
     content: none;
   }
-  /* Di atas lapisan ketuk satu baris (CompactRow). */
-  .table-cards td[data-card="select"],
-  .table-cards td[data-card="check"],
-  .table-cards td[data-card="actions"] {
-    position: relative;
-    z-index: 1;
-  }
   .table-cards td[data-card="select"],
   .table-cards td[data-card="check"] {
     flex: 0 0 auto;
@@ -375,7 +446,7 @@
     flex: 1 1 0;
     order: -1;
     justify-content: flex-start;
-    font-size: 0.9375rem;
+    font-size: 1rem;
     text-align: start;
   }
   .table-cards td[data-card="actions"] {
@@ -400,18 +471,16 @@
      tidak memakai DialogActions, jadi tidak ikut menempel. */
   [data-slot="dialog-content"] [data-form-footer] {
     position: sticky;
-    bottom: calc(-1 * max(1.5rem, env(safe-area-inset-bottom)));
+    bottom: calc(-1 * max(1.25rem, env(safe-area-inset-bottom)));
     z-index: 10;
-    margin-inline: -1.5rem;
-    margin-bottom: calc(-1 * max(1.5rem, env(safe-area-inset-bottom)));
-    padding: 0.75rem 1.5rem max(1.5rem, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border);
+    margin-inline: -1.25rem;
+    margin-bottom: calc(-1 * max(1.25rem, env(safe-area-inset-bottom)));
+    padding: 0.5rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
     background: var(--background);
-    transition: box-shadow 150ms;
   }
 
-  /* Masih ada isian di bawah baris tombol (`data-more` dipasang oleh kit/dialog.tsx): bayangan di
-     tepi atas dan isian yang memudar di atasnya, tanda bahwa lembar bisa digulir lagi. */
+  /* Masih ada isian di bawah baris tombol (`data-more` dipasang oleh kit/dialog.tsx): isian memudar
+     di atasnya, tanda bahwa lembar bisa digulir lagi. */
   [data-slot="dialog-content"] [data-form-footer]::before {
     content: "";
     position: absolute;
@@ -423,18 +492,16 @@
     pointer-events: none;
     transition: opacity 150ms;
   }
-  [data-slot="dialog-content"][data-more] [data-form-footer] {
-    box-shadow: 0 -6px 12px -6px rgb(0 0 0 / 0.18);
-  }
   [data-slot="dialog-content"][data-more] [data-form-footer]::before {
     opacity: 1;
   }
 
-  /* Di HP baris tombol tetap satu baris: aksi utama (tombol terakhir) melebar, Batal seukuran isinya. */
-  @media (width < 40rem) {
-    [data-form-footer] > :last-child {
-      flex: 1 1 auto;
-    }
+  /* Di HP baris tombol tetap satu baris: aksi utama (tombol terakhir) melebar dan lebih tinggi. */
+  [data-form-footer] > [data-slot="button"] {
+    height: 3.25rem;
+  }
+  [data-form-footer] > :last-child {
+    flex: 1 1 auto;
   }
 }
 
@@ -451,9 +518,9 @@
 /* Semua menu harus terlihat tanpa menggulir: tinggi barisnya mengikuti tinggi layar, 24 sampai 40px
    (20 baris + 3 judul kelompok + kepala menu). Tablet memakai 40px dan boleh digulir. */
 [data-slot="sidebar"] {
-  --menu-row: clamp(1.5rem, calc((100svh - 7rem) / 22.4), 2.5rem);
-  --menu-text: clamp(0.875rem, calc(var(--menu-row) * 0.5), 1rem);
-  --menu-icon: clamp(1rem, calc(var(--menu-row) * 0.6), 1.25rem);
+  --menu-row: clamp(1.5rem, calc((100svh - 5.5rem) / 22.8), 2.375rem);
+  --menu-text: clamp(0.875rem, calc(var(--menu-row) * 0.44), 0.9375rem);
+  --menu-icon: clamp(1rem, calc(var(--menu-row) * 0.5), 1.125rem);
 }
 @media (pointer: coarse) {
   [data-slot="sidebar"] {
@@ -462,6 +529,16 @@
 }
 
 /* Kilat di atas gambar kamera setiap ada hasil scan baru. */
+/* Tombol abu (`bg-soft`) selalu berbeda dari alasnya: putih di atas latar abu, abu di atas kartu. */
+@utility on-ground {
+  --soft: var(--card);
+  background-color: var(--ground);
+}
+@utility on-card {
+  --soft: var(--soft-card);
+  background-color: var(--card);
+}
+
 @keyframes kilat {
   from {
     opacity: 0.75;

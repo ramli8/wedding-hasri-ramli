@@ -117,7 +117,7 @@ function SendForm({ gift, initialText }: { gift: ReceivedGift; initialText: stri
       <div className="grid gap-4">
         <div className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={`terima-kasih-${gift.id}`} className="text-sm leading-none font-medium">
+            <label htmlFor={`terima-kasih-${gift.id}`} className="text-sm font-medium">
               Isi pesan
             </label>
             {gift.thankedAt ? (
@@ -133,7 +133,7 @@ function SendForm({ gift, initialText }: { gift: ReceivedGift; initialText: stri
             spellCheck={false}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="min-h-44 text-base md:text-sm"
+            className="min-h-44 "
           />
           {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
         </div>
@@ -196,6 +196,10 @@ function QueueBody() {
       adminApi.receivedGifts.thank(v.id, v.thanked),
     meta: { toast: false },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["received-gifts"] }),
+    // Tidak tercatat di server: kembalikan ke antrean, jangan tertulis sudah dibalas.
+    onError: (_error, { id, thanked }) => {
+      if (thanked) setOpened((current) => current.filter((g) => g.id !== id));
+    },
   });
 
   const openedIds = new Set(opened.map((g) => g.id));
@@ -253,21 +257,21 @@ function QueueBody() {
       </p>
 
       {!all.isPending && reachable.length === 0 ? (
-        <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+        <p className="rounded-[1.125rem] bg-muted p-4 text-base text-muted-foreground">
           {opened.length > 0
             ? "Selesai. Semua pemberi di daftar ini sudah dibuka."
             : "Semua pemberi sudah dibalas."}
         </p>
       ) : (
-        <ul className="flex max-h-[50dvh] flex-col overflow-y-auto rounded-lg border">
+        <ul className="-mx-3 flex max-h-[50dvh] flex-col overflow-y-auto">
           {reachable.map((gift, index) => (
             <li
               key={gift.id}
-              className={`flex flex-wrap items-center justify-between gap-2 border-b p-3 last:border-b-0 ${index === 0 ? "bg-accent/40" : ""}`}
+              className={`flex min-h-16 items-center justify-between gap-3 rounded-[1.125rem] px-3 py-2.5 ${index === 0 ? "bg-muted" : ""}`}
             >
               <div className="min-w-0">
                 <p className="font-semibold break-words">{gift.giverName}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[0.9375rem] text-muted-foreground">
                   {gift.phone ? `+${gift.phone}` : `@${gift.instagram}`}
                 </p>
               </div>
@@ -308,11 +312,11 @@ function QueueBody() {
           <summary className="cursor-pointer font-medium">
             Baru dibuka di sesi ini ({opened.length})
           </summary>
-          <ul className="mt-2 flex flex-col rounded-lg border">
+          <ul className="-mx-3 mt-2 flex flex-col">
             {opened.map((gift) => (
               <li
                 key={gift.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-b p-3 last:border-b-0"
+                className="flex min-h-14 items-center justify-between gap-3 rounded-[1.125rem] px-3 py-2"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="break-words">{gift.giverName}</span>

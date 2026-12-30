@@ -172,15 +172,18 @@ async function getGift(db: Db, id: string): Promise<ReceivedGift> {
   return toGift(row);
 }
 
-/** Tamu terdaftar yang dipilih sebagai pemberi; namanya dipakai bila kolom nama dikosongkan. */
-async function resolveGiver(db: Db, input: ReceivedGiftData) {
+/**
+ * Tamu terdaftar yang dipilih sebagai pemberi; namanya dipakai bila kolom nama dikosongkan.
+ * `linked` = tamu yang sudah tertaut di catatan ini: tetap boleh walau tamunya sudah dihapus.
+ */
+async function resolveGiver(db: Db, input: ReceivedGiftData, linked: string | null = null) {
   if (!input.guestId) return input.giverName;
   const [guest] = await db
     .select({ displayName: guests.displayName, deletedAt: guests.deletedAt })
     .from(guests)
     .where(eq(guests.id, input.guestId))
     .limit(1);
-  if (!guest || guest.deletedAt) {
+  if (!guest || (guest.deletedAt && input.guestId !== linked)) {
     throw new AppError(400, "VALIDATION_ERROR", "Tamu tidak ditemukan");
   }
   return input.giverName || guest.displayName;
@@ -221,7 +224,8 @@ export async function updateReceivedGift(
   id: string,
   input: ReceivedGiftData,
 ): Promise<ReceivedGift> {
-  const giverName = await resolveGiver(db, input);
+  const { guestId } = await getGift(db, id);
+  const giverName = await resolveGiver(db, input, guestId);
   const [row] = await db
     .update(receivedGifts)
     .set(values(input, giverName))

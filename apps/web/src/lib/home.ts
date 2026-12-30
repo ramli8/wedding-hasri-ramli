@@ -1,6 +1,7 @@
 import {
   daysUntil,
   type HomeResponse,
+  hasClockTime,
   isRsvpClosed,
   isWeddingOver,
   rsvpDaysLeft,
@@ -51,19 +52,25 @@ export function countdownText(events: Events, now = Date.now()): string | null {
   return next.days === 1 ? `Besok ${next.name}` : `${next.days} hari lagi`;
 }
 
-const longDay = new Intl.DateTimeFormat("id-ID", {
+const dayOnly = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
-  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+const dayYear = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
   day: "numeric",
   month: "long",
   year: "numeric",
 });
-
 export type EventDetail = { name: string; detail: string };
 
-/** Tanggal tiap acara: "Akad Nikah", "Jumat, 21 Mei 2027". */
+/** Tanggal tiap acara: "Akad Nikah", "21 Mei"; tahunnya hanya di acara terakhir. */
 export const eventDates = (events: Events): EventDetail[] =>
-  events.map((e) => ({ name: e.name, detail: longDay.format(new Date(e.startsAt)) }));
+  events.map((e, index) => ({
+    name: e.name,
+    detail: (index === events.length - 1 ? dayYear : dayOnly).format(new Date(e.startsAt)),
+  }));
 
 function names(list: string[]): string {
   const shown = list.slice(0, NAMES_SHOWN).join(", ");
@@ -181,7 +188,12 @@ export function todayDetails(events: Events, now = Date.now()): EventDetail[] {
     .map((e) => ({
       name: e.name,
       detail: [
-        e.endsAt ? `${clockText(e.startsAt)} sampai ${clockText(e.endsAt)}` : clockText(e.startsAt),
+        // Acara tanpa jam tersimpan sebagai 00.00 WIB.
+        e.startsAt &&
+          hasClockTime(e.startsAt) &&
+          (e.endsAt
+            ? `${clockText(e.startsAt)} sampai ${clockText(e.endsAt)}`
+            : clockText(e.startsAt)),
         e.venueName,
       ]
         .filter(Boolean)

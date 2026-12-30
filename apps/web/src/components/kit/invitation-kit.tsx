@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useUploading } from "@/components/image-field";
 import { Button } from "@/components/kit/button";
 import { DialogActions } from "@/components/kit/dialog";
 import { SHEET } from "@/components/kit/panel";
@@ -25,11 +26,11 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn(SHEET, "grid justify-items-center gap-4 px-6 py-12 text-center")}>
+    <div className={cn(SHEET, "grid justify-items-center gap-5 px-6 py-16 text-center md:my-auto")}>
       <Icon className="size-6 text-muted-foreground" aria-hidden />
       <div className="max-w-sm space-y-1">
-        <p className="font-semibold">{title}</p>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        <p className="text-lg font-semibold">{title}</p>
+        {description && <p className="text-base text-muted-foreground">{description}</p>}
       </div>
       <Button onClick={onAdd}>{addLabel}</Button>
       {children}
@@ -57,6 +58,7 @@ export function FormFooter({
   disabled?: boolean;
   submitLabel?: string;
 }) {
+  const uploading = useUploading();
   return (
     <DialogActions>
       {onDelete && (
@@ -68,11 +70,11 @@ export function FormFooter({
           {deleteLabel}
         </Button>
       )}
-      <Button variant="outline" onClick={onCancel}>
+      <Button variant="outline" onClick={onCancel} className="max-md:hidden">
         Batal
       </Button>
-      <Button type="submit" disabled={pending || disabled}>
-        {pending ? "Menyimpan…" : submitLabel}
+      <Button type="submit" disabled={pending || uploading || disabled}>
+        {pending ? "Menyimpan…" : uploading ? "Mengunggah…" : submitLabel}
       </Button>
     </DialogActions>
   );

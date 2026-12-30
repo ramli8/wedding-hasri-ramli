@@ -1,59 +1,65 @@
-import type { BuwuhCatalogItem, BuwuhItem, BuwuhKind } from "@wedding/shared";
-import type { Ref } from "react";
+import type { BuwuhCatalogItem, BuwuhGender, BuwuhInput, BuwuhItem } from "@wedding/shared";
+import { type Ref, useRef } from "react";
 import { Button } from "@/components/kit/button";
 import { Field } from "@/components/kit/field";
 import { MoneyInput } from "@/components/kit/money-input";
 import { Input } from "@/components/ui/input";
-import { GoodsEditor } from "../../pages/buwuh/goods-grid.js";
+import { Switch } from "@/components/ui/switch";
+import { GoodsEditor } from "./goods-editor";
 
 export type BuwuhValue = {
-  /** Uang ATAU barang: yang tidak dipilih diabaikan saat disimpan. */
-  kind: BuwuhKind;
+  /** Null = catatan lama yang belum dibedakan. */
+  gender: BuwuhGender | null;
   name: string;
   address: string;
-  amount: number | null;
   items: BuwuhItem[];
+  /** Amplop diterima. */
+  envelope: boolean;
+  /** Isi amplop; null atau 0 = belum dibuka. */
+  amount: number | null;
 };
 
 export type BuwuhErrors = { name: string | null; gift: string | null };
 
-/** Nama wajib; uang lebih dari 0, atau minimal satu barang (sesuai jenis yang dipilih). */
+/** Laki-laki selalu amplop, tidak pernah barang. */
+const goodsOf = (value: BuwuhValue) => (value.gender === "laki-laki" ? [] : value.items);
+const hasEnvelope = (value: BuwuhValue) => value.envelope || (value.amount ?? 0) > 0;
+
 export function buwuhErrors(value: BuwuhValue): BuwuhErrors {
-  const gift =
-    value.kind === "uang"
-      ? (value.amount ?? 0) > 0
-        ? null
-        : "Isi jumlah uang"
-      : value.items.length > 0
-        ? null
-        : "Pilih minimal satu barang";
+  const goods = goodsOf(value);
+  const gift = goods.some((item) => !item.name.trim() || item.quantity <= 0)
+    ? "Isi nama dan jumlah barangnya"
+    : goods.length === 0 && !hasEnvelope(value)
+      ? "Pilih barang atau amplop"
+      : null;
   return { name: value.name.trim() ? null : "Nama wajib diisi", gift };
 }
 
-/** Bentuk yang dikirim ke server: hanya uang atau hanya barang. */
-export function buwuhPayload(value: BuwuhValue) {
+/**
+ * Bentuk yang dikirim ke server. `envelope` dan `amount` hanya ikut bila admin mengubahnya: HP meja
+ * bisa saja baru menandai amplopnya, atau admin lain baru mengisinya, selagi formulir ini terbuka.
+ */
+export function buwuhPayload(value: BuwuhValue, initial?: BuwuhValue): BuwuhInput {
   return {
+    gender: value.gender,
     name: value.name,
     address: value.address,
-    amount: value.kind === "uang" ? (value.amount ?? 0) : 0,
-    items: value.kind === "barang" ? value.items : [],
+    items: goodsOf(value),
+    ...(initial && value.amount === initial.amount ? {} : { amount: value.amount ?? 0 }),
+    ...(value.envelope === initial?.envelope ? {} : { envelope: value.envelope }),
   };
 }
 
-/** Pecahan uang kertas untuk menghitung isi amplop lembar demi lembar. */
-const BANKNOTES = [5_000, 10_000, 20_000, 50_000, 100_000] as const;
+const GENDERS = [
+  { value: "perempuan", label: "Perempuan" },
+  { value: "laki-laki", label: "Laki-laki" },
+] as const;
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/**
- * Isian satu catatan buwuh di dialog admin: nama, alamat (dengan tombol alamat yang sering dipakai),
- * lalu Uang (dengan tombol pecahan) ATAU Barang (baris − jumlah + yang sama dengan HP meja).
- */
+/** Isian satu catatan buwuh di dialog admin. */
 export function BuwuhFields({
   value,
   onChange,
   catalog,
-  addresses = [],
   errors,
   nameRef,
   autoFocus,
@@ -61,16 +67,36 @@ export function BuwuhFields({
   value: BuwuhValue;
   onChange: (next: BuwuhValue) => void;
   catalog: BuwuhCatalogItem[];
-  addresses?: string[];
   errors: BuwuhErrors | null;
   nameRef?: Ref<HTMLInputElement>;
   autoFocus?: boolean;
 }) {
   const set = (patch: Partial<BuwuhValue>) => onChange({ ...value, ...patch });
-  const addressChips = addresses.filter((a) => !sameName(a, value.address));
+  /** Tanda amplop sebelum "Laki-laki" diketuk, untuk dikembalikan bila ternyata salah ketuk. */
+  const envelopeBefore = useRef(value.envelope);
+  const setGender = (gender: BuwuhGender) => {
+    if (gender === value.gender) return;
+    if (gender === "laki-laki") envelopeBefore.current = value.envelope;
+    set({ gender, envelope: gender === "laki-laki" || envelopeBefore.current });
+  };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid gap-5">
+      <fieldset className="grid grid-cols-2 gap-2">
+        <legend className="sr-only">Jenis kelamin</legend>
+        {GENDERS.map(({ value: gender, label }) => (
+          <Button
+            key={gender}
+            variant={value.gender === gender ? "default" : "secondary"}
+            aria-pressed={value.gender === gender}
+            onClick={() => setGender(gender)}
+            className="h-11 rounded-full md:h-10"
+          >
+            {label}
+          </Button>
+        ))}
+      </fieldset>
+
       <Field label="Nama" required error={errors?.name ?? null}>
         {(id) => (
           <Input
@@ -82,109 +108,57 @@ export function BuwuhFields({
             autoComplete="off"
             autoCapitalize="words"
             onChange={(e) => set({ name: e.target.value })}
-            className="h-12 text-base md:h-10 md:text-sm"
           />
         )}
       </Field>
 
       <Field label="Alamat">
         {(id) => (
-          <div className="grid gap-2">
-            <Input
-              id={id}
-              value={value.address}
-              maxLength={200}
-              autoComplete="off"
-              autoCapitalize="words"
-              onChange={(e) => set({ address: e.target.value })}
-              className="h-12 text-base md:h-10 md:text-sm"
-            />
-            {addressChips.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {addressChips.map((address) => (
-                  <Button
-                    key={address}
-                    size="sm"
-                    variant="outline"
-                    onClick={() => set({ address })}
-                    className="h-10 max-w-full rounded-full md:h-8"
-                  >
-                    <span className="truncate">{address}</span>
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
+          <Input
+            id={id}
+            value={value.address}
+            maxLength={200}
+            autoComplete="off"
+            autoCapitalize="words"
+            onChange={(e) => set({ address: e.target.value })}
+          />
         )}
       </Field>
 
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm leading-none font-medium">Jenis</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {(["uang", "barang"] as const).map((kind) => (
-            <Button
-              key={kind}
-              variant={value.kind === kind ? "default" : "outline"}
-              aria-pressed={value.kind === kind}
-              onClick={() => set({ kind })}
-              className="h-11 md:h-10"
-            >
-              {kind === "uang" ? "Uang" : "Barang"}
-            </Button>
-          ))}
-        </div>
-      </fieldset>
+      {value.gender !== "laki-laki" && (
+        <fieldset className="grid min-w-0 gap-2">
+          <legend className="mb-2 text-sm leading-none font-medium">Barang</legend>
+          <GoodsEditor catalog={catalog} items={value.items} onChange={(items) => set({ items })} />
+        </fieldset>
+      )}
 
-      {value.kind === "uang" ? (
-        <Field label="Uang" required error={errors?.gift ?? null}>
+      {/* Laki-laki pasti amplop, dan nominal hanya ada kalau amplopnya ada. */}
+      {value.gender !== "laki-laki" && !(value.amount ?? 0) && (
+        // biome-ignore lint/a11y/noLabelWithoutControl: Switch di dalamnya adalah kontrolnya
+        <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
+          Amplop diterima
+          <Switch
+            checked={value.envelope}
+            onCheckedChange={(envelope) => set({ envelope: envelope === true })}
+          />
+        </label>
+      )}
+      {errors?.gift && (
+        <p data-form-error="" className="text-sm text-destructive">
+          {errors.gift}
+        </p>
+      )}
+
+      {hasEnvelope(value) && (
+        <Field label="Isi amplop">
           {(id) => (
-            <div className="grid gap-2">
-              <MoneyInput
-                id={id}
-                value={value.amount}
-                onValueChange={(amount) => set({ amount })}
-                className="h-12 text-base md:h-10 md:text-sm"
-              />
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                {BANKNOTES.map((note) => (
-                  <Button
-                    key={note}
-                    variant="outline"
-                    onClick={() => set({ amount: (value.amount ?? 0) + note })}
-                    className="h-11 md:h-9"
-                  >
-                    +{note / 1000}rb
-                  </Button>
-                ))}
-                <Button
-                  variant="ghost"
-                  disabled={!value.amount}
-                  onClick={() => set({ amount: null })}
-                  className="h-11 text-muted-foreground md:h-9"
-                >
-                  Nol-kan
-                </Button>
-              </div>
-            </div>
+            <MoneyInput
+              id={id}
+              value={value.amount || null}
+              onValueChange={(amount) => set({ amount })}
+            />
           )}
         </Field>
-      ) : (
-        <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="mb-2 text-sm leading-none font-medium">Barang</legend>
-          {errors?.gift && (
-            <p data-form-error="" className="text-sm text-destructive">
-              {errors.gift}
-            </p>
-          )}
-          {/* Sama dengan HP meja: kartu barang dan papan jumlah. */}
-          <div className="rounded-xl bg-muted p-3">
-            <GoodsEditor
-              catalog={catalog}
-              items={value.items}
-              onChange={(items) => set({ items })}
-            />
-          </div>
-        </fieldset>
       )}
     </div>
   );

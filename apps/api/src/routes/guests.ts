@@ -31,6 +31,7 @@ import {
   restoreGuest,
   updateGuest,
 } from "../services/guests.js";
+import { todayWib } from "../services/received-gifts.js";
 import { withUndo } from "../services/undo.js";
 
 const idParam = z.object({ id: z.uuid() });
@@ -60,7 +61,7 @@ export function guestRoutes({ db, config }: AppDeps) {
         c.body(await importTemplateCsv(), 200, csvHeaders("template-tamu.csv")),
       )
       .get("/export.xlsx", async (c) => {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayWib();
         c.header(
           "content-type",
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

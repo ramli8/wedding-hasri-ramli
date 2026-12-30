@@ -13,6 +13,9 @@ import { formatClock } from "../../lib/scan/format.js";
 
 /** Lama satu nama tampil besar sebelum nama berikutnya di antrean. */
 const SHOW_MS = 6_000;
+/** Saat ramai nama berganti lebih cepat supaya tidak tertinggal dari yang datang. */
+const BUSY_MS = 3_000;
+const QUEUE_MAX = 8;
 /** Toolbar hilang sendiri bila tetikus diam selama ini. */
 const IDLE_MS = 4_000;
 
@@ -55,7 +58,8 @@ export function LayarPage() {
   }
 
   const data = query.data;
-  const offline = query.isError && !!data;
+  // `isPaused`: HP atau laptopnya sendiri tanpa jaringan; percobaan yang gagal belum tentu isError.
+  const offline = !!data && (query.isError || query.isPaused || query.failureCount > 0);
 
   return (
     <main
@@ -147,14 +151,18 @@ function SapaView({ data }: { data: LayarFeed }) {
     const known = seen.current;
     const fresh = data.recent.filter((a) => !known.has(a.id)).reverse();
     for (const a of fresh) known.add(a.id);
-    if (fresh.length > 0) setQueue((old) => [...old, ...fresh]);
+    // Yang terlalu lama mengantre sudah keluar dari daftar kedatangan dan tidak bisa ditampilkan lagi.
+    if (fresh.length > 0) setQueue((old) => [...old, ...fresh].slice(-QUEUE_MAX));
   }, [data]);
 
   // Nama pertama di antrean langsung tampil bila layar sedang diam; berikutnya tiap SHOW_MS.
   const lastShownAt = useRef(0);
   useEffect(() => {
     if (queue.length === 0) return;
-    const wait = Math.max(0, lastShownAt.current + SHOW_MS - Date.now());
+    const wait = Math.max(
+      0,
+      lastShownAt.current + (queue.length > 3 ? BUSY_MS : SHOW_MS) - Date.now(),
+    );
     const timer = setTimeout(() => {
       lastShownAt.current = Date.now();
       setCurrent(queue[0] ?? null);

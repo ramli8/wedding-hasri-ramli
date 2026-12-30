@@ -79,7 +79,7 @@ export function Select({
         id={rest.id}
         aria-label={rest["aria-label"]}
         size={compact ? "sm" : "default"}
-        className={`w-full max-md:h-11 ${className}`}
+        className={`w-full ${className}`}
       >
         <SelectValue />
       </SelectTrigger>

@@ -36,8 +36,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // "prompt": versi baru tidak pernah menggantikan versi lama sendiri. Di hari-H aplikasi
-      // tidak boleh berganti di tengah antrean; penjaga memperbarui secara sadar (lihat scanner).
+      // "prompt": aplikasi yang sedang dipakai tidak pernah berganti versi sendiri. Versi baru dipasang
+      // saat halaman dibuka atau dimuat ulang, atau lewat tombol "Perbarui" (lihat src/lib/pwa.ts).
       registerType: "prompt",
       injectRegister: false,
       // Manifest disajikan API (/manifest.webmanifest): nama situs dan ikon mengikuti
@@ -48,7 +48,8 @@ export default defineConfig({
         // melati-*: bunga bingkai photobooth, supaya bingkainya tetap utuh saat laptop booth offline.
         globPatterns: ["**/*.{js,css,html,woff2,wasm,png,svg}", "**/melati-*.webp"],
         // Subset font yang tidak dipakai (bahasa Indonesia hanya butuh latin) tidak perlu di-cache.
-        globIgnores: ["**/*vietnamese*", "**/*latin-ext*"],
+        globIgnores: ["**/*vietnamese*", "**/*latin-ext*", "sw-pindah.js"],
+        importScripts: ["sw-pindah.js"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
         // Undangan tamu selalu diambil dari server (alasannya di invitation-path.ts). directoryIndex

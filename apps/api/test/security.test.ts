@@ -9,6 +9,7 @@ import {
 } from "@wedding/shared";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { WRONG_GUEST_CODES } from "../src/auth/rate-limit.js";
 import { guestbook, guests } from "../src/db/schema.js";
 import { redactPath } from "../src/http/middleware.js";
 import { deleteMedia, saveMedia, sweepOrphanMedia } from "../src/services/media.js";
@@ -279,7 +280,7 @@ describe("kode tamu", () => {
 
   it("tebakan kode berulang diblokir per IP di semua rute berkode", async () => {
     const fresh = ctx.makeApp();
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < WRONG_GUEST_CODES; i++) {
       expect((await fresh.request("/api/v1/public/ticket/ZZZZZZ")).status).toBe(404);
     }
     await addGuest();

@@ -1,24 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { Guest } from "@wedding/shared";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { PageHeader } from "@/components/page-header";
-import { adminApi } from "../../lib/admin-api.js";
+import { loadAllGuests } from "../../lib/all-guests.js";
 import { eventsQuery, groupsQuery } from "../../lib/queries.js";
-
-const PAGE_SIZE = 200;
-
-async function loadAllGuests(eventId: string): Promise<Guest[]> {
-  const all: Guest[] = [];
-  for (let page = 1; page <= 20; page++) {
-    const result = await adminApi.guests.list({ eventId, page, pageSize: PAGE_SIZE });
-    all.push(...result.items);
-    if (all.length >= result.total) break;
-  }
-  return all;
-}
 
 /**
  * Daftar tamu urut nama dengan kolom centang, untuk dicetak sebagai cadangan terakhir bila semua
@@ -31,7 +18,7 @@ export function PrintPage() {
 
   const guests = useQuery({
     queryKey: ["guests", "print", event?.id],
-    queryFn: () => loadAllGuests(event?.id ?? ""),
+    queryFn: () => loadAllGuests({ eventId: event?.id ?? "" }),
     enabled: !!event,
   });
 
@@ -58,6 +45,7 @@ export function PrintPage() {
       {events.isSuccess && !event && (
         <Alert tone="error">Belum ada acara dengan check-in aktif. Aktifkan di menu Acara.</Alert>
       )}
+      {events.isError && <Alert tone="error">{events.error.message}</Alert>}
       {guests.isPending && event && <p className="text-muted-foreground">Memuat…</p>}
       {guests.isError && <Alert tone="error">{guests.error.message}</Alert>}
 
@@ -70,7 +58,7 @@ export function PrintPage() {
             {guests.data.length} undangan. Urut nama.
           </p>
           <div className="overflow-x-auto print:overflow-visible">
-            <table className="w-full rounded-lg border bg-card text-left text-sm print:text-xs">
+            <table className="w-full bg-card text-left text-sm print:text-xs">
               <thead className="text-xs font-medium border-b border-border">
                 <tr>
                   <th className="w-10 px-2 py-2">✓</th>

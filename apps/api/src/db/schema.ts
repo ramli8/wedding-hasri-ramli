@@ -1,3 +1,4 @@
+import type { BuwuhEnvelope, BuwuhGender } from "@wedding/shared";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -700,24 +701,37 @@ export const boothPhotoDeletions = pgTable("booth_photo_deletions", {
   deletedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
-// Catatan meja buwuh (nyumbang): satu pemberi per baris, berupa uang dan/atau barang. `id` dibuat
-// HP meja sehingga kirim ulang tidak menggandakan; `version` dinaikkan HP setiap kali petugas
-// mengubah atau menghapus, dan server hanya menerima versi yang lebih baru. Setelah admin mengubah
-// (`edited_at` terisi), kiriman HP untuk catatan itu diabaikan. Hapus = `deleted_at` (bukan baris
-// hilang) agar kiriman HP yang terlambat tidak memunculkannya lagi.
+export const buwuhRevSeq = pgSequence("buwuh_rev_seq");
+
+// Catatan meja buwuh (nyumbang): satu pemberi per baris. Isinya terbagi tiga, masing-masing dengan
+// penulisnya sendiri supaya HP meja dan admin tidak saling menimpa:
+// - Nama, alamat, jenis kelamin, barang, dan hapus: HP yang mencatat, lewat `version` (hanya versi
+//   lebih baru yang diterima). Setelah admin mengubahnya (`edited_at` terisi) kiriman HP diabaikan.
+// - `envelope_marks`: tanda amplop diterima dari HP mana pun, per id. `envelope_at` = tanda paling
+//   awal yang tidak diurungkan.
+// - `amount`: isi amplop, hanya admin (`amount_at`). 0 = belum dibuka.
+// `rev` naik di setiap perubahan (di bawah lockBuwuhRev) untuk tarikan antar-HP. Hapus = `deleted_at`
+// (bukan baris hilang) agar kiriman HP yang terlambat tidak memunculkannya lagi.
 export const buwuhEntries = pgTable(
   "buwuh_entries",
   {
     id: uuid().primaryKey(),
     name: text().notNull(),
     address: text(),
+    // Null = dicatat sebelum meja dibagi perempuan dan laki-laki.
+    gender: text().$type<BuwuhGender>(),
     amount: bigint({ mode: "number" }).notNull().default(0),
+    amountAt: timestamp({ withTimezone: true }),
+    envelopeAt: timestamp({ withTimezone: true }),
+    // [{ id, at, undone }], lihat buwuhEnvelopeSchema.
+    envelopeMarks: jsonb().$type<BuwuhEnvelope[]>().notNull().default(sql`'[]'::jsonb`),
     // [{ name, quantity, unit }], lihat buwuhItemSchema.
     items: jsonb().$type<{ name: string; quantity: number; unit: string }[]>().notNull(),
     note: text(),
     deviceId: uuid().references(() => devices.id, { onDelete: "set null" }),
     adminId: uuid().references(() => admins.id, { onDelete: "set null" }),
     version: integer().notNull().default(1),
+    rev: bigint({ mode: "number" }).notNull().default(sql`nextval('buwuh_rev_seq')`),
     recordedAt: timestamp({ withTimezone: true }).notNull(),
     editedAt: timestamp({ withTimezone: true }),
     deletedAt: timestamp({ withTimezone: true }),
@@ -726,17 +740,19 @@ export const buwuhEntries = pgTable(
   },
   (table) => [
     check("buwuh_entries_amount_valid", sql`${table.amount} >= 0`),
-    // Satu pemberi memberi uang ATAU barang, tidak keduanya (baris terhapus boleh kosong).
+    check("buwuh_entries_gender_valid", sql`${table.gender} in ('perempuan', 'laki-laki')`),
+    // Baris terhapus boleh kosong.
     check(
-      "buwuh_entries_satu_jenis",
-      sql`${table.deletedAt} is not null or ((${table.amount} > 0) <> (jsonb_array_length(${table.items}) > 0))`,
+      "buwuh_entries_ada_isi",
+      sql`${table.deletedAt} is not null or ${table.envelopeAt} is not null or ${table.amount} > 0 or jsonb_array_length(${table.items}) > 0`,
     ),
     index("buwuh_entries_recorded_idx").on(table.recordedAt),
+    index("buwuh_entries_rev_idx").on(table.rev),
   ],
 );
 
-// Pengaturan meja buwuh (satu baris): daftar barang (belum ada baris = DEFAULT_BUWUH_CATALOG) dan
-// daftar alamat pilihan yang tampil sebagai tombol di HP meja.
+// Pengaturan meja buwuh (satu baris): daftar barang (belum ada baris = DEFAULT_BUWUH_CATALOG).
+// `addresses` tidak dipakai lagi: alamat selalu diketik (30 Des 2026).
 export const buwuhConfig = pgTable(
   "buwuh_config",
   {

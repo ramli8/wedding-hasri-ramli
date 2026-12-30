@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 export type TabItem<T extends string> = { value: T; label: string; count?: number };
 
 /**
- * Tab dengan jumlah isinya; yang aktif bergaris bawah. Satu baris yang digeser ke samping bila
- * tidak muat; di HP sampai ke tepi layar.
+ * Tab kapsul dengan jumlah isinya. Di laptop satu wadah kapsul (digeser ke samping bila tidak
+ * muat); di HP kapsul lepas yang turun baris, supaya semua pilihan langsung terlihat.
  */
 export function TabBar<T extends string>({
   label,
@@ -52,7 +52,7 @@ export function TabBar<T extends string>({
       aria-label={label}
       onKeyDown={onKeyDown}
       className={cn(
-        "relative flex gap-6 overflow-x-auto [scrollbar-width:none] max-md:-mx-4 max-md:border-b max-md:px-4",
+        "relative flex gap-0.5 [scrollbar-width:none] max-md:flex-wrap max-md:gap-1 md:w-fit md:max-w-full md:overflow-x-auto md:rounded-full md:bg-muted md:p-1",
         className,
       )}
     >
@@ -68,13 +68,15 @@ export function TabBar<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(item.value)}
             className={cn(
-              "flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-[0.9375rem] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline focus-visible:underline-offset-4",
-              active && "border-primary font-semibold text-foreground",
+              "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.9375rem] max-md:gap-1 max-md:px-2.5 max-md:text-[0.90625rem] font-semibold whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:ring-inset max-md:bg-card in-data-[slot=dialog-content]:bg-muted md:h-9.5",
+              active ? "bg-primary! text-primary-foreground" : "md:hover:bg-track",
             )}
           >
             {item.label}
             {item.count !== undefined && (
-              <span className="font-normal tabular-nums">{item.count}</span>
+              <span className={cn("font-medium tabular-nums", !active && "text-muted-foreground")}>
+                {item.count}
+              </span>
             )}
           </button>
         );

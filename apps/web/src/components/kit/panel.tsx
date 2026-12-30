@@ -1,12 +1,15 @@
 import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 
-/** Bentuk lembar putih; dipakai langsung bila elemennya bukan `Panel` (mis. tabel, formulir). */
-export const SHEET = "sheet overflow-clip rounded-[0.875rem] border bg-card max-md:-mx-1";
+/**
+ * Bentuk lembar putih; dipakai langsung bila elemennya bukan `Panel` (mis. tabel, formulir). Di HP
+ * lembar bersudut besar di atas latar abu. Di laptop seluruh halaman sudah berupa satu lembar putih
+ * (`app-layout.tsx`), jadi lembar di dalamnya melebur tanpa latar (lihat `.sheet` di styles.css).
+ */
+export const SHEET = "sheet";
 
 /**
- * Lembar putih di atas latar krem: satu-satunya wadah isi halaman admin, seperti kartu putih di
- * undangan (docs/design.md). Judulnya memberi nama isi, `count` jumlahnya, `action` di ujung kanan.
+ * Bagian isi halaman admin. Judulnya memberi nama isi, `count` jumlahnya, `action` di ujung kanan.
  */
 export function Panel({
   title,
@@ -28,8 +31,8 @@ export function Panel({
   return (
     <section aria-labelledby={title ? id : undefined} className={cn(SHEET, className)}>
       {title && (
-        <div className="row-line flex min-h-12.5 items-center justify-between gap-3 px-4 py-1.5 md:px-5">
-          <h2 id={id} className="min-w-0 text-base font-bold">
+        <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-1">
+          <h2 id={id} className="min-w-0 text-lg font-semibold tracking-[-0.01em]">
             {title}
             {count !== undefined && (
               <span className="ms-2 font-normal text-muted-foreground tabular-nums">{count}</span>
@@ -38,21 +41,18 @@ export function Panel({
           {action}
         </div>
       )}
-      {padded && children ? <div className="grid gap-4 p-4 md:px-5">{children}</div> : children}
+      {padded && children ? <div className="grid gap-5 px-3 py-2">{children}</div> : children}
     </section>
   );
 }
 
-/**
- * Baris di atas daftar. Di laptop tab di kiri dan kotak cari di kanan; di HP kotak cari di atas,
- * tab di bawahnya.
- */
+/** Baris di atas daftar: tab di kiri, pilihan saringan di kanan. */
 export function ListBar({ tools, tabs }: { tools?: ReactNode; tabs?: ReactNode }) {
   if (!tools && !tabs) return null;
   return (
-    <div className="flex flex-col gap-2 @4xl/content:flex-row-reverse @4xl/content:items-center @4xl/content:justify-between @4xl/content:gap-6">
+    <div className="flex flex-col gap-2.5 empty:hidden @4xl/content:flex-row @4xl/content:items-center @4xl/content:justify-between @4xl/content:gap-4">
+      {tabs && <div className="min-w-0">{tabs}</div>}
       {tools}
-      {tabs && <div className="min-w-0 @4xl/content:flex-1">{tabs}</div>}
     </div>
   );
 }

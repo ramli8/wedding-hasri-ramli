@@ -25,6 +25,8 @@ export type FlatRowProps = {
   /** `action` hanya tampil di layar lebar; di HP ada di dalam yang dibuka barisnya. */
   wideAction?: boolean;
   chevron?: boolean;
+  /** Rinciannya sedang tampil di panel samping. */
+  selected?: boolean;
   className?: string;
 };
 
@@ -41,23 +43,22 @@ export function FlatRow({
   action,
   wideAction,
   chevron,
+  selected,
   className,
 }: FlatRowProps) {
   const content = (
     <>
       <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="line-clamp-2 text-[0.9375rem] font-semibold md:text-base">{title}</span>
-        {note && (
-          <span className="truncate text-[0.8125rem] md:text-sm text-muted-foreground">{note}</span>
-        )}
+        <span className="line-clamp-2 text-base font-semibold">{title}</span>
+        {note && <span className="truncate text-[0.9375rem] text-muted-foreground">{note}</span>}
       </span>
       {(end || endNote) && (
         <span className="grid shrink-0 gap-0.5 text-end">
           {end && (
             <span
               className={cn(
-                "text-[0.9375rem] font-semibold tabular-nums md:text-base",
-                late && !endNote && "text-destructive",
+                "text-[0.9375rem] font-medium tabular-nums",
+                late && !endNote && "font-semibold text-destructive",
               )}
             >
               {end}
@@ -66,8 +67,8 @@ export function FlatRow({
           {endNote && (
             <span
               className={cn(
-                "text-[0.8125rem] md:text-sm",
-                late ? "text-destructive" : "text-muted-foreground",
+                "text-sm",
+                late ? "font-semibold text-destructive" : "text-muted-foreground",
               )}
             >
               {endNote}
@@ -75,13 +76,18 @@ export function FlatRow({
           )}
         </span>
       )}
-      {chevron && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
     </>
   );
   const open =
-    "flex min-w-0 flex-1 items-center gap-3 py-2.5 text-start outline-none after:absolute after:inset-0 hover:after:bg-foreground/[0.03] active:after:bg-foreground/5 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset";
+    "flex min-w-0 flex-1 items-center gap-3 py-2.5 text-start outline-none after:absolute after:inset-0 after:rounded-[1.125rem] hover:after:bg-foreground/4 active:after:bg-foreground/6 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset";
   return (
-    <li className={cn("row-line flex min-h-16 items-center gap-3 px-4 md:px-5", className)}>
+    <li
+      className={cn(
+        "relative flex min-h-16 items-center gap-3 rounded-[1.125rem] px-3",
+        selected && "bg-muted",
+        className,
+      )}
+    >
       {to ? (
         <Link to={to as "/admin"} search={search as never} className={open}>
           {content}
@@ -96,6 +102,7 @@ export function FlatRow({
       {action && (
         <div className={cn("relative z-1 shrink-0", wideAction && "max-md:hidden")}>{action}</div>
       )}
+      {chevron && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
     </li>
   );
 }

@@ -61,7 +61,12 @@ const loadInvited = (db: Db, eventId: string) =>
     )
     .where(isNull(guests.deletedAt));
 
-export async function buildDashboard(db: Db, eventId?: string): Promise<Dashboard> {
+/** Baris "Terbaru" di dashboard; pencarian boleh lebih banyak supaya nama umum tetap terlihat. */
+const RECENT_LIMIT = 20;
+const FOUND_LIMIT = 50;
+
+/** `q` mencari nama di semua yang sudah masuk: koreksi admin tidak terbatas pada yang terbaru. */
+export async function buildDashboard(db: Db, eventId?: string, q?: string): Promise<Dashboard> {
   const event = await getCheckinEvent(db, eventId);
   const { states, deviceRows, deviceName } = await loadContext(db, event.id);
 
@@ -114,9 +119,17 @@ export async function buildDashboard(db: Db, eventId?: string): Promise<Dashboar
     }
   }
 
+  const needle = q?.toLowerCase();
   const recent = [...states]
+    // Disaring sebelum dipotong: tamu yang sudah dihapus tidak memakan jatah baris.
+    .filter((s) =>
+      guestById
+        .get(s.guestId)
+        ?.displayName.toLowerCase()
+        .includes(needle ?? ""),
+    )
     .sort((a, b) => Date.parse(b.primary.scannedAt) - Date.parse(a.primary.scannedAt))
-    .slice(0, 20)
+    .slice(0, needle ? FOUND_LIMIT : RECENT_LIMIT)
     .flatMap((state) => {
       const guest = guestById.get(state.guestId);
       if (!guest) return [];
@@ -370,6 +383,20 @@ async function adminCorrection(
       correction.kind === "undo"
         ? events.filter((e) => e.kind === "checkin" && !undone.has(e.id)).map((e) => e.id)
         : [target.id];
+    // Jumlah yang diketik admin adalah totalnya. Selama catatan dobelnya masih digabung, resolver
+    // akan menambahkannya lagi, jadi yang dihitung cukup catatan ini.
+    if (correction.kind === "set_pax") {
+      await tx
+        .update(checkinReviews)
+        .set({ resolution: "keep_first", resolvedBy: adminId, resolvedAt: new Date() })
+        .where(
+          and(
+            eq(checkinReviews.guestId, target.guestId),
+            eq(checkinReviews.eventId, target.eventId),
+            eq(checkinReviews.resolution, "merge_pax"),
+          ),
+        );
+    }
     await tx.insert(checkinEvents).values(
       targets.map((targetId) => ({
         id: uuid7(),

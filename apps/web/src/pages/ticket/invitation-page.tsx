@@ -48,7 +48,8 @@ import "./undangan/undangan.css";
 export function InvitationPage({ mempelai = false }: { mempelai?: boolean }) {
   const inv = useQuery(invitationQuery);
   useWarnaBilah();
-  if (inv.isError) {
+  // Penyegaran di latar yang gagal (sinyal gedung) tidak boleh menutup undangan yang sudah terbuka.
+  if (inv.isError && !inv.data) {
     return (
       <main className="und u-fail">
         <p>Undangan belum bisa dimuat. Periksa koneksi lalu muat ulang halaman.</p>

@@ -5,6 +5,7 @@ import type { Db } from "../db/client.js";
 import { isForeignKeyViolation, isUniqueViolation } from "../db/errors.js";
 import {
   boothPhotoDeletions,
+  buwuhEntries,
   guests,
   type UndoSnapshot,
   undoEntries,
@@ -12,7 +13,8 @@ import {
 } from "../db/schema.js";
 import type { AppDeps } from "../http/env.js";
 import { AppError } from "../http/errors.js";
-import { type Executor, lockGuestRev } from "./checkin-log.js";
+import { buwuhTouch } from "./buwuh.js";
+import { type Executor, lockBuwuhRev, lockGuestRev } from "./checkin-log.js";
 import { guestTouch, restoreGuest, syncGuestEvents } from "./guests.js";
 import { discardMedia, MEDIA_USERS } from "./media.js";
 import { MUSIC_DIR } from "./music.js";
@@ -202,6 +204,7 @@ async function restore(tx: Db, snapshot: UndoSnapshot) {
     return;
   }
   if (soft) {
+    if (soft.table === "buwuh_entries") await lockBuwuhRev(tx);
     const set = sql.join(
       soft.columns.map((name) => sql`${ident(name)} = r.${ident(name)}`),
       sql`, `,
@@ -210,6 +213,13 @@ async function restore(tx: Db, snapshot: UndoSnapshot) {
       update ${ident(soft.table)} t set ${set} from ${records(soft.table, [soft.row])} r
       where t.id = r.id
     `);
+    // HP meja harus menarik lagi catatan yang kembali.
+    if (soft.table === "buwuh_entries") {
+      await tx
+        .update(buwuhEntries)
+        .set(buwuhTouch())
+        .where(eq(buwuhEntries.id, String(soft.row.id)));
+    }
     return;
   }
 

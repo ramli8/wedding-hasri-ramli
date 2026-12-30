@@ -1,19 +1,17 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { VoiceMessage } from "@wedding/shared";
 import { Eye, EyeOff, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
-import { FlatList } from "@/components/kit/flat-list";
-import { ListBar, Panel } from "@/components/kit/panel";
-import { Select } from "@/components/kit/select";
+import { Panel, SHEET } from "@/components/kit/panel";
+import { HeaderTools } from "@/components/page-header";
+import { cn } from "@/lib/utils";
 import { adminApi, downloads } from "../lib/admin-api.js";
-import { formatDateTime } from "../lib/datetime.js";
+import { formatShortDateTime } from "../lib/datetime.js";
 import { useRefresh, voiceQuery } from "../lib/queries.js";
-
-type Visibility = "" | "shown" | "hidden";
 
 const duration = (ms: number) => {
   const s = Math.round(ms / 1000);
@@ -21,55 +19,33 @@ const duration = (ms: number) => {
 };
 
 /** Pesan suara tamu dari halaman undangan: diputar di sini, disembunyikan, diunduh sebagai ZIP. */
-export function VoiceMessages({ tabs }: { tabs: ReactNode }) {
+export function VoiceMessages() {
   const list = useQuery(voiceQuery);
-  const [visibility, setVisibility] = useState<Visibility>("");
   const [deleting, setDeleting] = useState<VoiceMessage | null>(null);
-  const all = list.data?.items ?? [];
-  const items = all.filter((item) =>
-    visibility === "" ? true : visibility === "hidden" ? item.hidden : !item.hidden,
-  );
+  const items = list.data?.items ?? [];
 
   return (
     <>
-      <ListBar
-        tabs={tabs}
-        tools={
-          all.length > 0 && (
-            <div className="flex items-center gap-2">
-              <Select
-                aria-label="Yang ditampilkan"
-                value={visibility}
-                onChange={(event) => setVisibility(event.target.value as Visibility)}
-                className="h-11 w-auto bg-card"
-              >
-                <option value="">Semua</option>
-                <option value="shown">Tampil</option>
-                <option value="hidden">Disembunyikan</option>
-              </Select>
-              {all.some((item) => !item.hidden) && (
-                <Button variant="outline" size="lg" asChild>
-                  <a href={downloads.voiceZip}>Unduh ZIP</a>
-                </Button>
-              )}
-            </div>
-          )
-        }
-      />
+      {items.some((item) => !item.hidden) && (
+        <HeaderTools>
+          <Button variant="outline" size="lg" asChild>
+            <a href={downloads.voiceZip}>Unduh ZIP</a>
+          </Button>
+        </HeaderTools>
+      )}
 
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
 
-      <Panel>
-        {list.data && items.length === 0 ? (
-          <p className="px-4 py-8 text-center text-muted-foreground">Belum ada pesan suara.</p>
-        ) : (
-          <FlatList>
-            {items.map((item) => (
-              <VoiceRow key={item.id} item={item} onDelete={() => setDeleting(item)} />
-            ))}
-          </FlatList>
-        )}
-      </Panel>
+      {list.data && items.length === 0 && (
+        <Panel>
+          <p className="px-3 py-8 text-center text-muted-foreground">Belum ada pesan suara</p>
+        </Panel>
+      )}
+      <ul className="grid gap-3 md:gap-6">
+        {items.map((item) => (
+          <VoiceRow key={item.id} item={item} onDelete={() => setDeleting(item)} />
+        ))}
+      </ul>
 
       <DeleteDialog item={deleting} onClose={() => setDeleting(null)} />
     </>
@@ -84,13 +60,18 @@ function VoiceRow({ item, onDelete }: { item: VoiceMessage; onDelete: () => void
     onSuccess: () => refresh("voice"),
   });
   return (
-    <li className="row-line grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[16rem_minmax(0,1fr)_auto] md:px-5">
+    <li
+      className={cn(
+        SHEET,
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 max-md:p-5! md:px-3!",
+      )}
+    >
       <div className="min-w-0">
-        <p className="text-[0.9375rem] font-semibold break-words md:text-base">{item.guestName}</p>
-        <p className="text-[0.8125rem] text-muted-foreground md:text-sm">
+        <p className="text-base font-semibold break-words">{item.guestName}</p>
+        <p className="text-[0.9375rem] text-muted-foreground">
           {[
             item.groupName,
-            formatDateTime(item.createdAt),
+            formatShortDateTime(item.createdAt),
             duration(item.durationMs),
             item.hidden && "disembunyikan",
           ]
@@ -98,7 +79,7 @@ function VoiceRow({ item, onDelete }: { item: VoiceMessage; onDelete: () => void
             .join(" · ")}
         </p>
       </div>
-      <div className="-me-2 md:col-start-3 md:row-start-1">
+      <div>
         <DataTableRowActions
           actions={[
             {
@@ -116,7 +97,7 @@ function VoiceRow({ item, onDelete }: { item: VoiceMessage; onDelete: () => void
         controls
         preload="none"
         src={downloads.voiceAudio(item.id)}
-        className="w-full max-w-xl max-md:col-span-full md:col-start-2 md:row-start-1"
+        className="col-span-full w-full max-w-xl"
       />
       {toggleHidden.error && <Alert tone="error">{toggleHidden.error.message}</Alert>}
     </li>

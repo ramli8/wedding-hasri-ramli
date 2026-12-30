@@ -86,14 +86,14 @@ function QueueBody({
   const [opened, setOpened] = useState<Guest[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const filter = { eventId, queue: kind, side: side || undefined, page: 1 };
   const list = useQuery({
-    ...guestsQuery({
-      eventId,
-      queue: kind,
-      side: side || undefined,
-      page: 1,
-      pageSize: 200,
-    }),
+    ...guestsQuery({ ...filter, reachable: true, pageSize: 200 }),
+    enabled: eventId !== "",
+  });
+  // Tamu tanpa HP dan Instagram dihitung sendiri, supaya tidak memenuhi 200 baris di atas.
+  const noContact = useQuery({
+    ...guestsQuery({ ...filter, noContact: true, pageSize: 1 }),
     enabled: eventId !== "",
   });
 
@@ -102,12 +102,15 @@ function QueueBody({
       adminApi.guests.markSent(v.guest.id, { eventId, kind, sent: v.sent, via: v.via }),
     meta: { toast: false },
     onSuccess: () => refresh("guests"),
+    // Tidak tercatat di server: kembalikan ke antrean, jangan tertulis "Terkirim".
+    onError: (_error, { guest, sent }) => {
+      if (sent) setOpened((current) => current.filter((g) => g.id !== guest.id));
+    },
   });
 
   const openedIds = new Set(opened.map((g) => g.id));
-  const pending = (list.data?.items ?? []).filter((g) => !openedIds.has(g.id));
-  const reachable = pending.filter((g) => g.phone || g.instagram);
-  const unreachable = pending.length - reachable.length;
+  const reachable = (list.data?.items ?? []).filter((g) => !openedIds.has(g.id));
+  const unreachable = noContact.data?.total ?? 0;
   const more = (list.data?.total ?? 0) - (list.data?.items.length ?? 0);
 
   const textFor = (guest: Guest) =>
@@ -228,7 +231,11 @@ function QueueBody({
 
       {noLink && <NoSiteAlert />}
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
-      {mark.error && <Alert tone="error">{mark.error.message}</Alert>}
+      {mark.error && (
+        <Alert tone="error">
+          {mark.variables?.guest.displayName} belum tercatat terkirim. {mark.error.message}
+        </Alert>
+      )}
       {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -246,7 +253,7 @@ function QueueBody({
           <summary className="cursor-pointer font-medium">
             Isi pesan (contoh untuk {example.displayName})
           </summary>
-          <pre className="mt-2 rounded-lg border bg-muted/40 p-3 font-sans break-words whitespace-pre-wrap">
+          <pre className="mt-2 rounded-2xl bg-muted p-4 font-sans break-words whitespace-pre-wrap">
             {textFor(example)}
           </pre>
           <Link
@@ -261,21 +268,21 @@ function QueueBody({
       )}
 
       {!list.isPending && reachable.length === 0 ? (
-        <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+        <p className="rounded-[1.125rem] bg-muted p-4 text-base text-muted-foreground">
           {opened.length > 0
             ? "Selesai. Semua tamu di daftar ini sudah dibuka."
             : `Tidak ada tamu yang ${PENDING_TEXT[kind]} ${event?.name ?? ""}.`}
         </p>
       ) : (
-        <ul className="flex max-h-[50dvh] flex-col overflow-y-auto rounded-lg border">
+        <ul className="-mx-3 flex max-h-[50dvh] flex-col overflow-y-auto">
           {reachable.map((guest, index) => (
             <li
               key={guest.id}
-              className={`flex flex-wrap items-center justify-between gap-2 border-b p-3 last:border-b-0 ${index === 0 ? "bg-accent/40" : ""}`}
+              className={`flex min-h-16 items-center justify-between gap-3 rounded-[1.125rem] px-3 py-2.5 ${index === 0 ? "bg-muted" : ""}`}
             >
               <div className="min-w-0">
                 <p className="font-semibold break-words">{guest.displayName}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[0.9375rem] text-muted-foreground">
                   {guest.phone ? `+${guest.phone}` : `@${guest.instagram}`}
                 </p>
               </div>
@@ -323,11 +330,11 @@ function QueueBody({
           <summary className="cursor-pointer font-medium">
             Baru dibuka di sesi ini ({opened.length})
           </summary>
-          <ul className="mt-2 flex flex-col rounded-lg border">
+          <ul className="-mx-3 mt-2 flex flex-col">
             {opened.map((guest) => (
               <li
                 key={guest.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-b p-3 last:border-b-0"
+                className="flex min-h-14 items-center justify-between gap-3 rounded-[1.125rem] px-3 py-2"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="break-words">{guest.displayName}</span>

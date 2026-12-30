@@ -1,6 +1,9 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { unzipSync } from "fflate";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { zipFilesStream } from "../src/services/export.js";
 import {
   adminClient,
   createTestContext,
@@ -9,6 +12,7 @@ import {
   login,
   ORIGIN,
   resetDb,
+  TEST_MEDIA_DIR,
 } from "./helpers.js";
 
 const ctx = createTestContext();
@@ -94,6 +98,24 @@ describe("ekspor data", () => {
     const anonymous = adminClient(ctx.makeApp(), "");
     expect((await anonymous.get("/export/data.json")).status).toBe(401);
     expect((await anonymous.get("/export/media.zip")).status).toBe(401);
+  });
+});
+
+describe("zipFilesStream", () => {
+  it("melewati berkas yang hilang tanpa berhenti di tengah", async () => {
+    const source = join(TEST_MEDIA_DIR, "ada.txt");
+    await writeFile(source, "isi");
+    const lost = (name: string) => ({ name, source: join(TEST_MEDIA_DIR, "tidak-ada", name) });
+    const stream = zipFilesStream([
+      lost("a"),
+      lost("b"),
+      lost("c"),
+      { name: "ada.txt", source },
+      lost("d"),
+      lost("e"),
+    ]);
+    const zip = unzipSync(new Uint8Array(await new Response(stream).arrayBuffer()));
+    expect(Object.keys(zip)).toEqual(["ada.txt"]);
   });
 });
 

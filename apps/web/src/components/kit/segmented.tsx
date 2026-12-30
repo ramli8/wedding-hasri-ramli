@@ -18,7 +18,7 @@ export function Segmented<T extends string>({
     <fieldset
       aria-label={label}
       disabled={disabled}
-      className="flex min-w-0 gap-1 rounded-lg border border-input bg-card p-1"
+      className="flex min-w-0 gap-0.5 rounded-full bg-secondary p-1"
     >
       {options.map((option) => (
         <button
@@ -27,8 +27,8 @@ export function Segmented<T extends string>({
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "h-11 min-w-0 flex-1 rounded-md px-2 text-sm font-medium transition-colors md:h-9",
-            option.value === value ? "bg-primary text-primary-foreground" : "hover:bg-accent",
+            "h-10.5 min-w-0 flex-1 rounded-full px-2 text-[0.9375rem] font-semibold transition-colors",
+            option.value === value ? "bg-primary text-primary-foreground" : "hover:bg-track",
           )}
         >
           {option.label}

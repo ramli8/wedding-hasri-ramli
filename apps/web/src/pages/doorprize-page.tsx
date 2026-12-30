@@ -7,7 +7,6 @@ import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
-import { FlatList } from "@/components/kit/flat-list";
 import { FormFooter } from "@/components/kit/invitation-kit";
 import { Panel } from "@/components/kit/panel";
 import { AddButton, PageHeader } from "@/components/page-header";
@@ -15,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import { doorprizeQuery, useRefresh } from "../lib/queries.js";
-import { formatClock } from "../lib/scan/format.js";
 
 type Editing = { kind: "new" } | { kind: "edit"; prize: Doorprize };
 /** Undian yang sedang tampil di layar: undian baru untuk hadiah, atau undi ulang satu pemenang. */
@@ -41,37 +39,28 @@ export function DoorprizePage() {
     <>
       <PageHeader
         title="Doorprize"
-        summary={
-          data && (
-            <>
-              <b className="font-semibold text-foreground">{data.poolSize} tamu</b> ikut undian
-            </>
-          )
-        }
+        summary={data && <>{data.poolSize} tamu ikut undian</>}
         actions={<AddButton noun="hadiah" onClick={() => setEditing({ kind: "new" })} />}
       />
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
-      <Panel>
-        {prizes.length === 0 ? (
-          <p className="px-4 py-8 text-center text-muted-foreground">
-            {list.isPending ? "Memuat…" : "Belum ada hadiah. Klik “Tambah hadiah”."}
+      {prizes.length === 0 && (
+        <Panel>
+          <p className="px-3 py-8 text-center text-muted-foreground">
+            {list.isPending ? "Memuat…" : "Belum ada hadiah"}
           </p>
-        ) : (
-          <FlatList>
-            {prizes.map((prize) => (
-              <PrizeRow
-                key={prize.id}
-                prize={prize}
-                canDraw={(data?.poolSize ?? 0) > 0}
-                onDraw={(redrawOf) => setDrawing({ prize, redrawOf, round: 0 })}
-                onEdit={() => setEditing({ kind: "edit", prize })}
-                onDelete={() => setDeleting(prize)}
-                onCancel={setCancelling}
-              />
-            ))}
-          </FlatList>
-        )}
-      </Panel>
+        </Panel>
+      )}
+      {prizes.map((prize) => (
+        <PrizeRow
+          key={prize.id}
+          prize={prize}
+          canDraw={(data?.poolSize ?? 0) > 0}
+          onDraw={(redrawOf) => setDrawing({ prize, redrawOf, round: 0 })}
+          onEdit={() => setEditing({ kind: "edit", prize })}
+          onDelete={() => setDeleting(prize)}
+          onCancel={setCancelling}
+        />
+      ))}
 
       <Dialog
         open={editing !== null}
@@ -99,7 +88,7 @@ export function DoorprizePage() {
   );
 }
 
-/** Satu hadiah: namanya di kiri, pemenangnya di tengah (di HP di bawah), Undi di kanan. */
+/** Satu hadiah: namanya dan Undi di atas, pemenangnya di bawah. */
 function PrizeRow({
   prize,
   canDraw,
@@ -117,14 +106,16 @@ function PrizeRow({
 }) {
   const active = activeWinners(prize);
   return (
-    <li className="row-line grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:px-5">
-      <div className="min-w-0 self-center">
-        <p className="text-[0.9375rem] font-semibold break-words md:text-base">{prize.name}</p>
-        <p className="text-[0.8125rem] text-muted-foreground tabular-nums md:text-sm">
-          {active.length} dari {prize.quantity} pemenang
-        </p>
-      </div>
-      <div className="-me-2 flex items-center gap-1 md:col-start-3 md:row-start-1">
+    <Panel>
+      <div className="flex min-h-16 items-center gap-3 px-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold break-words">{prize.name}</h2>
+          <p className="text-[0.9375rem] text-muted-foreground tabular-nums">
+            {active.length === 0
+              ? `${prize.quantity} pemenang`
+              : `${active.length} dari ${prize.quantity} pemenang`}
+          </p>
+        </div>
         {active.length < prize.quantity && (
           <Button variant="outline" onClick={() => onDraw()} disabled={!canDraw}>
             Undi
@@ -139,28 +130,20 @@ function PrizeRow({
         />
       </div>
       {prize.winners.length > 0 && (
-        <ol className="max-md:col-span-full max-md:-me-2 md:col-start-2 md:row-start-1">
+        <ol className="rounded-[1.125rem] bg-muted px-3 py-1 md:mx-3">
           {prize.winners.map((winner) => (
-            <li key={winner.id} className="flex min-h-11 items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <p
-                  className={cn(
-                    "text-[0.9375rem] break-words",
-                    winner.forfeitedAt && "text-muted-foreground line-through",
-                  )}
-                >
-                  {winner.guestName}
-                </p>
-                <p className="text-[0.8125rem] text-muted-foreground md:text-sm">
-                  {[
-                    winner.groupName,
-                    formatClock(winner.drawnAt),
-                    winner.forfeitedAt && "tidak maju",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
+            <li key={winner.id} className="flex min-h-13 items-center gap-3">
+              <p
+                className={cn(
+                  "min-w-0 flex-1 text-base font-semibold break-words text-leaf",
+                  winner.forfeitedAt && "font-normal text-muted-foreground line-through",
+                )}
+              >
+                {winner.guestName}
+              </p>
+              <span className="shrink-0 text-[0.9375rem] text-muted-foreground">
+                {winner.forfeitedAt ? "Tidak maju" : winner.groupName}
+              </span>
               {!winner.forfeitedAt && (
                 <DataTableRowActions
                   actions={[
@@ -183,7 +166,7 @@ function PrizeRow({
           ))}
         </ol>
       )}
-    </li>
+    </Panel>
   );
 }
 
@@ -392,7 +375,6 @@ function PrizeForm({ prize, onDone }: { prize: Doorprize | null; onDone: () => v
     save.mutate();
   }
 
-  const inputClass = "h-11 text-base md:h-9 md:text-sm";
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Field label="Nama hadiah" required error={nameError}>
@@ -404,7 +386,6 @@ function PrizeForm({ prize, onDone }: { prize: Doorprize | null; onDone: () => v
             autoComplete="off"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className={inputClass}
           />
         )}
       </Field>
@@ -418,7 +399,6 @@ function PrizeForm({ prize, onDone }: { prize: Doorprize | null; onDone: () => v
             inputMode="numeric"
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
-            className={inputClass}
           />
         )}
       </Field>

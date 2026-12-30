@@ -68,21 +68,21 @@ export function ItemList<T extends { id: string }>({
           { label: "Hapus", icon: <Trash2 />, destructive: true, onSelect: () => onDelete(item) },
         ];
         return (
-          <li key={item.id} className="row-line px-4 md:px-5">
+          <li key={item.id} className="px-3">
             <div className="relative flex min-h-16 items-center gap-3">
               <button
                 type="button"
                 onClick={() => onEdit(item)}
                 className={cn(
                   "flex min-w-0 flex-1 items-center gap-3 py-2.5 text-start outline-none",
-                  "after:absolute after:inset-y-0 after:-inset-x-4 hover:after:bg-foreground/[0.03] active:after:bg-foreground/5 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
+                  "after:absolute after:inset-y-0 after:-inset-x-3 after:rounded-[1.125rem] hover:after:bg-foreground/4 active:after:bg-foreground/6 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
                 )}
               >
                 {image?.(item)}
                 <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="line-clamp-2 text-[0.9375rem] font-semibold">{title(item)}</span>
+                  <span className="line-clamp-2 text-base font-semibold">{title(item)}</span>
                   {text && (
-                    <span className="line-clamp-1 text-[0.8125rem] text-muted-foreground">
+                    <span className="line-clamp-1 text-[0.9375rem] text-muted-foreground">
                       {text}
                     </span>
                   )}

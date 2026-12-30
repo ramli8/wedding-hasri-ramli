@@ -40,9 +40,13 @@ function QrBody({ guest, group }: { guest: Guest; group: Group | undefined }) {
   return (
     <div className="flex flex-col items-center gap-4">
       {image ? (
-        <img src={image} alt={`QR kode ${code}`} className="size-72 max-w-full border bg-white" />
+        <img
+          src={image}
+          alt={`QR kode ${code}`}
+          className="size-72 max-w-full rounded-2xl bg-white"
+        />
       ) : (
-        <div className="grid size-72 max-w-full place-items-center border text-muted-foreground">
+        <div className="grid size-72 max-w-full place-items-center rounded-2xl bg-muted text-muted-foreground">
           {error ?? "Membuat QR…"}
         </div>
       )}
@@ -65,7 +69,7 @@ function QrBody({ guest, group }: { guest: Guest; group: Group | undefined }) {
         href={image ?? undefined}
         download={`qr-${code}.png`}
         aria-disabled={!image}
-        className={`inline-flex h-11 items-center gap-2 rounded-lg border bg-card px-4 font-semibold hover:bg-accent ${image ? "" : "pointer-events-none opacity-50"}`}
+        className={`inline-flex h-11 items-center gap-2 rounded-full bg-secondary px-5 font-semibold hover:bg-track ${image ? "" : "pointer-events-none opacity-50"}`}
       >
         <Download className="size-4" aria-hidden /> Unduh PNG
       </a>

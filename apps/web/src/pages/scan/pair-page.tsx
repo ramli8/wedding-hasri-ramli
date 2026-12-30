@@ -7,6 +7,7 @@ import { BigButton } from "@/components/device/controls";
 import { PairForm } from "@/components/device/pair-form";
 import { Alert } from "@/components/kit/alert";
 import { useDocumentTitle } from "@/lib/document-title";
+import { requestPersistentStorage } from "../../lib/booth/db.js";
 import { getMeta, pendingCount, releaseDevice, repairDevice } from "../../lib/scan/db.js";
 import { deviceApi } from "../../lib/scan/device-api.js";
 import { syncEngine } from "../../lib/scan/sync.js";
@@ -37,10 +38,12 @@ export function PairPage() {
       deviceId: result.deviceId,
       deviceName: result.deviceName,
     });
+    // Tidak ditunggu, seperti di meja buwuh: peramban boleh bertanya dulu.
+    void requestPersistentStorage();
     syncEngine.clearAuthFlags();
     await syncEngine.start();
     await syncEngine.syncNow();
-    await navigate({ to: "/scan" });
+    await navigate({ to: "/scan", replace: true });
   }
 
   async function release() {

@@ -2,25 +2,25 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Dashboard, ReviewItem } from "@wedding/shared";
-import { ChefHat, Copy, Download, ExternalLink, KeyRound, SquarePen, Undo2 } from "lucide-react";
+import { ChefHat, Copy, Download, ExternalLink, KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
 import { DataTable, PAGE_SIZE } from "@/components/data-table/data-table";
-import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
+import { DetailPanel, DetailRows, Progress, useDetail } from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FlatList, FlatRow } from "@/components/kit/flat-list";
 import { FormFooter } from "@/components/kit/invitation-kit";
-import { ListBar, Panel } from "@/components/kit/panel";
-import { SearchInput } from "@/components/kit/search-input";
+import { Pagination } from "@/components/kit/pagination";
+import { Panel } from "@/components/kit/panel";
 import { TabBar } from "@/components/kit/tab-bar";
 import { toast } from "@/components/kit/toast";
 import { MoreMenu } from "@/components/more-menu";
-import { PageHeader } from "@/components/page-header";
+import { HeaderSearch, PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
+import { useDebounced } from "@/hooks/use-debounced";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { adminApi, downloads } from "../lib/admin-api.js";
 import {
@@ -43,25 +43,32 @@ const METHOD = {
 } as const;
 type Recent = Dashboard["recent"][number];
 
-/** Perangkat dan cara masuknya, mis. "HP Pintu Utama · QR". */
-const via = (row: Recent): string =>
-  [row.deviceName ?? "—", row.method && METHOD[row.method]].filter(Boolean).join(" · ");
+/** Yang perlu diketahui tentang satu catatan masuk, mis. tercatat dua kali. */
+const flags = (row: Recent): string[] =>
+  [
+    row.hasDuplicates && "Tercatat dua kali",
+    row.outsideSession && "Di luar jam kelompoknya",
+  ].filter((text) => text !== false);
 
 export function CheckinPage() {
-  const dashboard = useQuery(dashboardQuery);
+  const [search, setSearch] = useState("");
+  const dashboard = useQuery(dashboardQuery(useDebounced(search.trim(), 300)));
   const review = useQuery(reviewQuery);
   const vip = useVipLink();
   const portions = useQuery(layarQuery);
   const [portionsOpen, setPortionsOpen] = useState(false);
   const navigate = useNavigate();
   const tab = useSearch({ from: "/app/admin/checkin" }).tab ?? "terbaru";
-  const [search, setSearch] = useState("");
   const [correcting, setCorrecting] = useState<Recent | null>(null);
   const [undoing, setUndoing] = useState<Recent | null>(null);
   const isMobile = useIsMobile();
+  const detail = useDetail(dashboard.data?.recent ?? [], (row) => row.checkinId, {
+    keep: true,
+  });
+  const current = tab === "terbaru" ? detail.item : null;
 
   if (dashboard.isPending) return <p className="text-muted-foreground">Memuat…</p>;
-  if (dashboard.isError) {
+  if (dashboard.isError && !dashboard.data) {
     return (
       <>
         <PageHeader title="Check-in" />
@@ -80,22 +87,13 @@ export function CheckinPage() {
 
   const recentColumns: ColumnDef<Recent, unknown>[] = [
     {
-      id: "jam",
-      accessorFn: (row) => row.scannedAt,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Jam" />,
-      cell: ({ row }) => (
-        <span className="font-semibold tabular-nums">{formatClock(row.original.scannedAt)}</span>
-      ),
-      // Di HP jamnya di ujung kanan baris tamu.
-      meta: { card: "hidden" },
-    },
-    {
       id: "tamu",
       meta: { card: "title" },
       accessorFn: (row) => row.displayName,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Tamu" />,
+      header: "Tamu",
       cell: ({ row, table }) => {
         const r = row.original;
+        const onOpen = () => detail.open(r.checkinId);
         if (isMobile)
           return (
             <CompactRow
@@ -103,90 +101,66 @@ export function CheckinPage() {
               table={table}
               title={r.displayName}
               lead={r.groupName ?? "Tanpa kelompok"}
-              details={[
-                r.isVip && "VIP",
-                r.hasDuplicates && "tercatat dua kali",
-                r.outsideSession && "di luar sesi",
-              ]}
+              details={[r.isVip && "VIP"]}
               end={
                 <span className="font-semibold tabular-nums">
                   {formatClock(r.scannedAt)}
-                  <span className="block text-[0.8125rem] font-normal text-muted-foreground">
+                  <span className="block text-sm font-normal text-muted-foreground">
                     {r.pax} orang
                   </span>
                 </span>
               }
-              onOpen={() => setCorrecting(r)}
+              onOpen={onOpen}
             />
           );
         return (
           <TitleCell
-            title={r.displayName}
-            note={[
-              r.groupName ?? "Tanpa kelompok",
-              r.isVip && "VIP",
-              r.hasDuplicates && "tercatat dua kali",
-              r.outsideSession && "di luar sesi",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            onOpen={() => setCorrecting(r)}
+            title={
+              <>
+                {r.displayName}
+                {r.isVip && <span className="ms-2 text-sm text-muted-foreground">VIP</span>}
+              </>
+            }
+            onOpen={onOpen}
           />
         );
       },
     },
     {
-      id: "orang",
+      id: "kelompok",
       meta: { card: "hidden" },
-      accessorFn: (row) => row.pax,
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Orang" />,
-      cell: ({ row }) => <span className="tabular-nums">{row.original.pax}</span>,
+      header: "Kelompok",
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">{row.original.groupName ?? "Tanpa kelompok"}</span>
+      ),
     },
     {
       id: "lewat",
       meta: { card: "hidden" },
-      accessorFn: (row) => row.deviceName ?? "",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Lewat" />,
-      cell: ({ row }) => via(row.original),
+      header: "Lewat",
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">{row.original.deviceName ?? "Admin"}</span>
+      ),
     },
     {
-      id: "aksi",
-      meta: { card: "hidden" },
+      id: "orang",
+      meta: { card: "hidden", className: "text-end" },
+      header: "Orang",
+      cell: ({ row }) => <span className="tabular-nums">{row.original.pax} orang</span>,
+    },
+    {
+      id: "jam",
+      meta: { card: "hidden", className: "text-end" },
+      header: "Jam",
       cell: ({ row }) => (
-        <DataTableRowActions
-          actions={[
-            {
-              label: "Ubah jumlah",
-              icon: <SquarePen />,
-              onSelect: () => setCorrecting(row.original),
-            },
-            "separator",
-            {
-              label: "Batalkan",
-              icon: <Undo2 />,
-              destructive: true,
-              onSelect: () => setUndoing(row.original),
-            },
-          ]}
-        />
+        <span className="font-semibold tabular-nums">{formatClock(row.original.scannedAt)}</span>
       ),
-      enableSorting: false,
-      enableHiding: false,
     },
   ];
   return (
     <>
       <PageHeader
         title="Check-in"
-        summary={
-          <>
-            <b className="font-semibold text-foreground">
-              {d.totals.arrived} dari {d.totals.invited} undangan masuk
-            </b>
-            {` · ${d.totals.arrivedPax} orang`}
-            {d.totals.walkins > 0 && ` · ${d.totals.walkins} tamu baru`}
-          </>
-        }
         actions={
           <MoreMenu
             items={[
@@ -218,37 +192,49 @@ export function CheckinPage() {
         }
       />
 
-      <ListBar
-        tools={
-          tab === "terbaru" && (
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="Cari tamu"
-              className="flex-none @4xl/content:w-75"
-            />
-          )
-        }
-        tabs={
-          <TabBar
-            label="Check-in"
-            value={tab}
-            onChange={(next) =>
-              void navigate({
-                to: "/admin/checkin",
-                search: { tab: next === "terbaru" ? undefined : next },
-                replace: true,
-              })
-            }
-            items={[
-              { value: "terbaru", label: "Terbaru" },
-              { value: "periksa", label: "Perlu diperiksa", count: items.length },
-              { value: "kelompok", label: "Per kelompok" },
-              { value: "perangkat", label: "Perangkat" },
-              { value: "riwayat", label: "Riwayat" },
-            ]}
+      <section
+        aria-label="Kehadiran"
+        className="grid gap-2.5 rounded-[1.5rem] px-5 py-4.5 max-md:bg-card md:bg-muted"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <p className="text-xl font-semibold tracking-[-0.01em] tabular-nums max-md:text-[1.375rem]">
+            {d.totals.arrived} dari {d.totals.invited} tamu datang
+          </p>
+          <p className="text-base text-muted-foreground tabular-nums max-md:order-last">
+            {d.totals.arrivedPax} orang{d.totals.walkins > 0 && `, ${d.totals.walkins} tamu baru`}
+          </p>
+          <Progress
+            value={d.totals.arrived / Math.max(1, d.totals.invited)}
+            className="my-1.5 w-full"
           />
-        }
+        </div>
+      </section>
+
+      {tab === "terbaru" && (
+        <HeaderSearch value={search} onChange={setSearch} placeholder="Cari tamu" />
+      )}
+      <TabBar
+        label="Check-in"
+        value={tab}
+        onChange={(next) => {
+          detail.reset();
+          void navigate({
+            to: "/admin/checkin",
+            search: { tab: next === "terbaru" ? undefined : next },
+            replace: true,
+          });
+        }}
+        items={[
+          { value: "terbaru", label: "Terbaru", count: d.recent.length },
+          { value: "periksa", label: "Perlu diperiksa", count: items.length },
+          { value: "kelompok", label: "Per kelompok", count: d.groups.length },
+          {
+            value: "perangkat",
+            label: "Perangkat",
+            count: d.devices.filter((device) => device.status === "active").length,
+          },
+          { value: "riwayat", label: "Riwayat" },
+        ]}
       />
       {tab === "terbaru" && (
         <DataTable
@@ -256,10 +242,17 @@ export function CheckinPage() {
           data={d.recent}
           getRowId={(row) => row.checkinId}
           hideToolbar
+          selectedId={detail.markedId}
           options={{
             state: { columnFilters: search ? [{ id: "tamu", value: search }] : [] },
           }}
-          emptyText={search ? "Tidak ada tamu yang cocok." : "Belum ada yang masuk."}
+          emptyText={
+            dashboard.isPlaceholderData
+              ? "Memuat…"
+              : search
+                ? "Tidak ada tamu yang cocok"
+                : "Belum ada yang masuk"
+          }
         />
       )}
       {tab === "periksa" && <ReviewSection items={items} />}
@@ -271,7 +264,7 @@ export function CheckinPage() {
                 key={group.id ?? "none"}
                 title={group.name}
                 note={group.isVip && "VIP"}
-                end={`${group.arrived} dari ${group.invited}`}
+                end={`${group.arrived} dari ${group.invited} tamu`}
                 endNote={`${group.pax} orang`}
               />
             ))}
@@ -281,6 +274,43 @@ export function CheckinPage() {
       {tab === "perangkat" && <DeviceRows devices={d.devices} />}
       {tab === "riwayat" && <LogSection />}
 
+      {current && (
+        <DetailPanel
+          open
+          onClose={detail.close}
+          title={current.displayName}
+          note={[current.groupName ?? "Tanpa kelompok", current.isVip && "VIP"]
+            .filter(Boolean)
+            .join(" · ")}
+          footer={
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" size="xl" onClick={() => setUndoing(current)}>
+                Batalkan
+              </Button>
+              <Button size="xl" onClick={() => setCorrecting(current)}>
+                Ubah jumlah
+              </Button>
+            </div>
+          }
+        >
+          <div className="grid gap-1">
+            <p className="text-[2rem] leading-tight font-semibold tracking-[-0.025em] tabular-nums">
+              {current.pax} orang
+            </p>
+            <p className="text-base text-muted-foreground">
+              Masuk {formatClock(current.scannedAt)}
+            </p>
+          </div>
+          <DetailRows
+            rows={[
+              ["Dicatat di", current.deviceName ?? "Admin"],
+              ["Cara", current.method && METHOD[current.method]],
+              ["Catatan", flags(current).join(", ")],
+            ]}
+          />
+        </DetailPanel>
+      )}
+
       <Dialog open={portionsOpen} onClose={() => setPortionsOpen(false)} title="Porsi siap">
         {portionsOpen && portions.data && (
           <PortionsForm
@@ -289,15 +319,8 @@ export function CheckinPage() {
           />
         )}
       </Dialog>
-      <PaxDialog
-        row={correcting}
-        onClose={() => setCorrecting(null)}
-        onUndo={() => {
-          setUndoing(correcting);
-          setCorrecting(null);
-        }}
-      />
-      <UndoDialog row={undoing} onClose={() => setUndoing(null)} />
+      <PaxDialog row={correcting} onClose={() => setCorrecting(null)} />
+      <UndoDialog row={undoing} onClose={() => setUndoing(null)} onUndone={detail.close} />
     </>
   );
 }
@@ -331,25 +354,25 @@ function ReviewSection({ items }: { items: ReviewItem[] }) {
     <>
       <Panel>
         {items.length === 0 && (
-          <p className="px-4 py-8 text-center text-muted-foreground">
-            Tidak ada yang perlu diperiksa.
+          <p className="px-3 py-8 text-center text-muted-foreground">
+            Tidak ada yang perlu diperiksa
           </p>
         )}
         <FlatList>
           {items.map((item) => (
             <li
               key={item.guestId}
-              className="row-line grid gap-3 px-4 py-4 md:grid-cols-[1fr_auto] md:items-center md:px-5"
+              className="grid gap-3 px-3 py-4 @4xl/content:grid-cols-[1fr_auto] @4xl/content:items-center"
             >
               <div className="grid gap-1">
-                <p className="text-[0.9375rem] font-semibold md:text-base">
+                <p className="text-base font-semibold">
                   {item.displayName}
                   <span className="font-normal text-muted-foreground">
                     {" "}
                     · {item.groupName ?? "Tanpa kelompok"}
                   </span>
                 </p>
-                <ul className="grid gap-0.5 text-sm text-muted-foreground">
+                <ul className="grid gap-0.5 text-[0.9375rem] text-muted-foreground">
                   {[item.primary, ...item.duplicates].map((entry) => (
                     <li key={entry.id} className="tabular-nums">
                       {formatClock(entry.scannedAt)} · {entry.pax} orang ·{" "}
@@ -422,11 +445,11 @@ function DeviceRows({ devices }: { devices: Dashboard["devices"] }) {
   return (
     <Panel>
       {active.length === 0 && (
-        <p className="px-4 py-8 text-center text-muted-foreground">Belum ada perangkat aktif.</p>
+        <p className="px-3 py-8 text-center text-muted-foreground">Belum ada perangkat aktif</p>
       )}
       <FlatList>
         {active.map((device) => {
-          const last = device.lastSyncAt ? Date.parse(device.lastSyncAt) : null;
+          const last = device.lastSeenAt ? Date.parse(device.lastSeenAt) : null;
           return (
             <FlatRow
               key={device.id}
@@ -449,101 +472,57 @@ function useLogEntries(page: number) {
   return useQuery(logQuery(page));
 }
 
-const logColumns: ColumnDef<LogEntry, unknown>[] = [
-  {
-    id: "jam",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Jam" />,
-    cell: ({ row }) => (
-      <span className="font-semibold tabular-nums">{formatClock(row.original.scannedAt)}</span>
-    ),
-    meta: { card: "field" },
-    enableSorting: false,
-  },
-  {
-    id: "kejadian",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Kejadian" />,
-    cell: ({ row }) => (
-      <span>
-        {LOG_KIND[row.original.kind]}
-        {row.original.outsideSession && (
-          <span className="text-xs text-muted-foreground"> · luar sesi</span>
-        )}
-      </span>
-    ),
-    enableSorting: false,
-  },
-  {
-    id: "tamu",
-    meta: { card: "title" },
-    accessorFn: (entry) => entry.displayName,
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Tamu" />,
-    enableSorting: false,
-  },
-  {
-    id: "orang",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Orang" />,
-    cell: ({ row }) => <span className="tabular-nums">{row.original.pax ?? "—"}</span>,
-    enableSorting: false,
-  },
-  {
-    id: "oleh",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Oleh" />,
-    cell: ({ row }) => (row.original.byAdmin ? "Admin" : (row.original.deviceName ?? "—")),
-    enableSorting: false,
-  },
-];
+/** "Masuk, 2 orang", "Ubah jumlah, 3 orang", "Dibatalkan". */
+const logText = (entry: LogEntry): string =>
+  [
+    LOG_KIND[entry.kind],
+    entry.kind !== "undo" && entry.pax && `${entry.pax} orang`,
+    entry.outsideSession && "di luar jam kelompoknya",
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 function LogSection() {
-  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: PAGE_SIZE });
-  const log = useLogEntries(pagination.pageIndex + 1);
+  const [page, setPage] = useState(1);
+  const log = useLogEntries(page);
+  const items = log.data?.items ?? [];
+  const pageCount = Math.max(1, Math.ceil((log.data?.total ?? 0) / PAGE_SIZE));
   return (
-    <DataTable
-      columns={logColumns}
-      data={log.data?.items ?? []}
-      hideToolbar
-      emptyText={log.isPending ? "Memuat…" : "Belum ada riwayat."}
-      options={{
-        manualPagination: true,
-        pageCount: Math.max(1, Math.ceil((log.data?.total ?? 0) / PAGE_SIZE)),
-        state: { pagination },
-        onPaginationChange: setPagination,
-      }}
-    />
+    <>
+      <Panel>
+        {items.length === 0 && (
+          <p className="px-3 py-8 text-center text-muted-foreground">
+            {log.isPending ? "Memuat…" : "Belum ada riwayat"}
+          </p>
+        )}
+        <FlatList>
+          {items.map((entry) => (
+            <FlatRow
+              key={entry.id}
+              title={entry.displayName}
+              note={logText(entry)}
+              end={formatClock(entry.scannedAt)}
+              endNote={entry.byAdmin ? "Admin" : entry.deviceName}
+            />
+          ))}
+        </FlatList>
+      </Panel>
+      {pageCount > 1 && <Pagination page={page} pageCount={pageCount} onPage={setPage} />}
+    </>
   );
 }
 
-function PaxDialog({
-  row,
-  onClose,
-  onUndo,
-}: {
-  row: Recent | null;
-  onClose: () => void;
-  onUndo: () => void;
-}) {
+function PaxDialog({ row, onClose }: { row: Recent | null; onClose: () => void }) {
   return (
-    <Dialog
-      open={row !== null}
-      onClose={onClose}
-      title={row?.displayName ?? ""}
-      description={row ? `Masuk ${formatClock(row.scannedAt)} · ${via(row)}` : undefined}
-    >
+    <Dialog open={row !== null} onClose={onClose} title={row?.displayName ?? ""}>
       {/* Formulir dibuat ulang per baris supaya isiannya selalu angka baris itu, bukan sisa
           baris yang dibuka sebelumnya. */}
-      {row && <PaxForm key={row.checkinId} row={row} onClose={onClose} onUndo={onUndo} />}
+      {row && <PaxForm key={row.checkinId} row={row} onClose={onClose} />}
     </Dialog>
   );
 }
 
-function PaxForm({
-  row,
-  onClose,
-  onUndo,
-}: {
-  row: Recent;
-  onClose: () => void;
-  onUndo: () => void;
-}) {
+function PaxForm({ row, onClose }: { row: Recent; onClose: () => void }) {
   const refresh = useRefresh();
   const [pax, setPax] = useState(String(row.pax));
   const save = useMutation({
@@ -563,7 +542,7 @@ function PaxForm({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <Field label="Jumlah orang yang masuk">
+      <Field label="Jumlah orang">
         {(id) => (
           <Input
             id={id}
@@ -579,23 +558,26 @@ function PaxForm({
         )}
       </Field>
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter
-        onCancel={onClose}
-        pending={save.isPending}
-        disabled={!(Number(pax) >= 1)}
-        onDelete={onUndo}
-        deleteLabel="Batalkan check-in"
-      />
+      <FormFooter onCancel={onClose} pending={save.isPending} disabled={!(Number(pax) >= 1)} />
     </form>
   );
 }
 
-function UndoDialog({ row, onClose }: { row: Recent | null; onClose: () => void }) {
+function UndoDialog({
+  row,
+  onClose,
+  onUndone,
+}: {
+  row: Recent | null;
+  onClose: () => void;
+  onUndone: () => void;
+}) {
   const refresh = useRefresh();
   const undo = useMutation({
     mutationFn: (id: string) => adminApi.checkins.undo(id),
     meta: { toast: "Check-in dibatalkan" },
     onSuccess: async () => {
+      onUndone();
       await refresh("checkin");
       onClose();
     },

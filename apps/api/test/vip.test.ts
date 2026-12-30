@@ -64,8 +64,25 @@ describe("kabar VIP", () => {
       scannedAt: new Date(),
     });
 
+    for (const [pax, menit] of [
+      [8, 2],
+      [5, 1],
+    ] as const) {
+      await ctx.db.insert(checkinEvents).values({
+        id: randomUUID(),
+        kind: "set_pax",
+        guestId: kades.id,
+        eventId: event.id,
+        targetId: pertama,
+        pax,
+        scannedAt: new Date(Date.now() + menit * 60_000),
+      });
+    }
+
     const feed = await read<VipFeed & { token: string }>(await api.get("/vip"));
     expect(feed.arrivals.map((a) => a.guestName)).toEqual(["Pak Kades"]);
+    // Jumlah yang diperbaiki penjaga, menurut waktunya, bukan urutan masuknya.
+    expect(feed.arrivals[0]?.pax).toBe(8);
     expect(feed.arrivals[0]?.id).toBe(pertama);
     expect(feed.arrivedCount).toBe(1);
     expect(feed.vipCount).toBe(2);

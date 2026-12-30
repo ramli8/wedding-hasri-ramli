@@ -18,6 +18,7 @@ import {
   listReceivedGifts,
   saveThanksTemplate,
   setThanked,
+  todayWib,
   updateReceivedGift,
 } from "../services/received-gifts.js";
 import { withUndo } from "../services/undo.js";
@@ -39,7 +40,7 @@ export function receivedGiftRoutes({ db, config }: AppDeps) {
         return c.body(await exportReceivedGiftsCsv(db, c.req.valid("query")));
       })
       .get("/export.xlsx", validate("query", receivedGiftListQuerySchema), async (c) => {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayWib();
         c.header(
           "content-type",
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

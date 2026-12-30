@@ -30,12 +30,12 @@ const GLOSSARY = [
 /** Satu langkah: ketuk untuk melihat rinciannya. Langkah berikutnya sudah terbuka. */
 function StepItem({ step, next }: { step: GuideStep; next: boolean }) {
   return (
-    <li className="row-line">
+    <li className="relative">
       <details open={next} className="group">
-        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2.5 outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-[1.125rem] px-3 py-2.5 outline-none hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
           <span className="grid min-w-0 flex-1 gap-0.5">
-            <span className="text-[0.9375rem] font-semibold md:text-base">{step.title}</span>
-            <span className="text-[0.8125rem] text-muted-foreground md:text-sm">{step.why}</span>
+            <span className="text-base font-semibold">{step.title}</span>
+            <span className="text-[0.9375rem] text-muted-foreground">{step.why}</span>
           </span>
           {step.done ? (
             <span className="text-leaf">Selesai</span>
@@ -47,7 +47,7 @@ function StepItem({ step, next }: { step: GuideStep; next: boolean }) {
             className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
           />
         </summary>
-        <div className="grid justify-items-start gap-3 px-4 pb-4 md:px-5">
+        <div className="grid justify-items-start gap-3 px-3 pb-4">
           <ul className="grid list-disc gap-1 ps-5 text-[0.9375rem] marker:text-muted-foreground">
             {step.todo.map((item) => (
               <li key={item}>{item}</li>
@@ -72,15 +72,12 @@ export function GuidePage() {
         summary={
           ready && (
             <>
-              <b className="font-semibold text-foreground">
-                {doneCount} dari {total}
-              </b>{" "}
-              langkah selesai
+              {doneCount} dari {total} langkah selesai
             </>
           )
         }
       />
-      <div className="grid max-w-3xl gap-4">
+      <div className="grid max-w-3xl gap-3 md:gap-6">
         {ready &&
           PHASES.map((phase) => (
             <Panel key={phase} title={phase}>
@@ -96,8 +93,8 @@ export function GuidePage() {
         <Panel title="Istilah">
           <dl>
             {GLOSSARY.map(([term, text]) => (
-              <div key={term} className="row-line px-4 py-3 md:px-5">
-                <dt className="text-[0.9375rem] font-semibold">{term}</dt>
+              <div key={term} className="px-3 py-2.5">
+                <dt className="text-base font-semibold">{term}</dt>
                 <dd className="text-[0.9375rem] text-muted-foreground">{text}</dd>
               </div>
             ))}

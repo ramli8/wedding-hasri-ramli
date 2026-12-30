@@ -42,7 +42,7 @@ const base: HomeResponse = {
   },
   panitia: { total: 1, due: [] },
   gifts: { count: 0, amplopTotal: 0, transferTotal: 0, barangCount: 0, notThanked: 0 },
-  buwuh: { count: 0, amountTotal: 0, goods: [] },
+  buwuh: { count: 0, envelopes: 0, envelopesOpened: 0, amountTotal: 0, goods: [] },
   devices: { active: 0, online: 0, pending: 0, stale: [] },
   guestbookUnreplied: 0,
   coupleFilled: true,
@@ -274,8 +274,8 @@ describe("tahap dan hitung mundur", () => {
 
   it("tanggal tiap acara ditulis lengkap", () => {
     expect(eventDates(events)).toEqual([
-      { name: "Akad Nikah", detail: "Jumat, 21 Mei 2027" },
-      { name: "Resepsi", detail: "Sabtu, 22 Mei 2027" },
+      { name: "Akad Nikah", detail: "21 Mei" },
+      { name: "Resepsi", detail: "22 Mei 2027" },
     ]);
   });
 });
@@ -361,5 +361,8 @@ describe("hari-H", () => {
     expect(todayDetails(events, at("09:00"))).toEqual([
       { name: "Resepsi", detail: "10.00 sampai 15.00 · Gedung Serbaguna" },
     ]);
+    // Acara yang hanya bertanggal tersimpan sebagai 00.00 WIB: jamnya tidak ditulis.
+    const dateOnly = [{ ...event("Akad", "2027-05-20T17:00:00.000Z"), venueName: "Rumah" }];
+    expect(todayDetails(dateOnly, at("09:00"))).toEqual([{ name: "Akad", detail: "Rumah" }]);
   });
 });

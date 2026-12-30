@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import type { MyTasksResponse } from "@wedding/shared";
-import { CheckCircle2, Circle, ClipboardList, Loader2 } from "lucide-react";
+import { CheckCircle2, Circle, Loader2 } from "lucide-react";
 import { Alert } from "@/components/kit/alert";
 import { ThemeProvider } from "@/context/theme-provider";
 import { useDocumentTitle } from "@/lib/document-title";
@@ -53,7 +53,7 @@ export function MyTasksPage() {
 
   return (
     <ThemeProvider>
-      <main className="min-h-svh bg-muted/40 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10">
+      <main className="min-h-svh bg-ground px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10">
         <div className="mx-auto flex max-w-lg flex-col gap-4">
           {query.isPending && (
             <p className="flex items-center gap-2 text-muted-foreground">
@@ -63,13 +63,12 @@ export function MyTasksPage() {
           {query.isError && <Alert tone="error">{query.error.message}</Alert>}
           {data && (
             <>
-              <header className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-background">
-                  <ClipboardList className="size-5" aria-hidden />
-                </span>
+              <header className="px-3">
                 <div>
-                  <h1 className="text-xl font-bold tracking-tight">Tugas {data.name}</h1>
-                  <p className="text-sm text-muted-foreground">
+                  <h1 className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em]">
+                    Tugas {data.name}
+                  </h1>
+                  <p className="text-[0.9375rem] text-muted-foreground">
                     {data.couple ? `Pernikahan ${data.couple} · ` : ""}
                     {done.length} dari {data.tasks.length} selesai
                   </p>
@@ -77,7 +76,7 @@ export function MyTasksPage() {
               </header>
 
               {data.tasks.length === 0 && (
-                <p className="rounded-xl bg-background p-4 text-sm text-muted-foreground">
+                <p className="sheet bg-card p-5 text-base text-muted-foreground">
                   Belum ada tugas untuk Anda.
                 </p>
               )}
@@ -87,7 +86,7 @@ export function MyTasksPage() {
               )}
               {done.length > 0 && (
                 <section className="flex flex-col gap-2">
-                  <h2 className="text-sm font-semibold text-muted-foreground">Sudah selesai</h2>
+                  <h2 className="px-3 text-lg font-semibold">Sudah selesai</h2>
                   <TaskList tasks={done} today={today} onToggle={toggle.mutate} busy={toggle} />
                 </section>
               )}
@@ -112,18 +111,18 @@ function TaskList({
   busy: { isPending: boolean; variables?: Task };
 }) {
   return (
-    <ul className="flex flex-col overflow-hidden rounded-xl border bg-background">
+    <ul className="sheet flex flex-col bg-card p-2">
       {tasks.map((task) => {
         const late = !task.doneAt && !!task.dueOn && task.dueOn < today;
         const pending = busy.isPending && busy.variables?.id === task.id;
         return (
-          <li key={task.id} className="border-b last:border-b-0">
+          <li key={task.id}>
             <button
               type="button"
               onClick={() => onToggle(task)}
               disabled={pending}
               aria-pressed={!!task.doneAt}
-              className="flex min-h-16 w-full items-start gap-3 px-4 py-3 text-start hover:bg-muted/60"
+              className="flex min-h-16 w-full items-start gap-3 rounded-[1.25rem] px-3 py-3 text-start hover:bg-muted"
             >
               {pending ? (
                 <Loader2 className="mt-0.5 size-6 shrink-0 animate-spin" aria-hidden />
@@ -141,11 +140,13 @@ function TaskList({
                 >
                   {task.title}
                 </span>
-                {task.note && <span className="text-sm text-muted-foreground">{task.note}</span>}
+                {task.note && (
+                  <span className="text-[0.9375rem] text-muted-foreground">{task.note}</span>
+                )}
                 {task.dueOn && (
                   <span
                     className={cn(
-                      "text-xs",
+                      "text-[0.9375rem]",
                       late ? "font-semibold text-destructive" : "text-muted-foreground",
                     )}
                   >

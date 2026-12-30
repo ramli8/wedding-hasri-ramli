@@ -57,11 +57,14 @@ export function GalleryGrid() {
         }
       }
       setFailed(failures);
-      return added;
+      return { added, failed: failures.length };
     },
     meta: { toast: false },
-    onSuccess: (added) => {
-      if (added > 0) toast(`${added} foto ditambahkan`);
+    onSuccess: ({ added, failed }) => {
+      // Daftar yang gagal hilang bila admin pindah bagian, jadi jumlahnya ikut disebut di sini.
+      if (failed > 0)
+        toast(`${added} foto ditambahkan, ${failed} gagal`, { tone: "error", ms: 6_000 });
+      else if (added > 0) toast(`${added} foto ditambahkan`);
     },
     onSettled: async () => {
       setProgress(null);
@@ -159,7 +162,7 @@ export function GalleryGrid() {
                   type="button"
                   onClick={() => setEditing(item)}
                   aria-label={`Keterangan foto ${index + 1}`}
-                  className="block size-full overflow-hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="block size-full overflow-hidden rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <img
                     src={item.photo.thumb}
@@ -167,7 +170,7 @@ export function GalleryGrid() {
                     className="size-full object-cover"
                   />
                   {item.caption && (
-                    <span className="absolute inset-x-0 bottom-0 truncate rounded-b-md bg-black/60 px-2 py-1 text-start text-xs text-white">
+                    <span className="absolute inset-x-0 bottom-0 truncate rounded-b-2xl bg-black/60 px-3 py-1.5 text-start text-sm text-white">
                       {item.caption}
                     </span>
                   )}

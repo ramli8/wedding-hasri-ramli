@@ -15,7 +15,7 @@ import {
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { FailureLimiter } from "../auth/rate-limit.js";
+import { FailureLimiter, WRONG_GUEST_CODES } from "../auth/rate-limit.js";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { AppError } from "../http/errors.js";
 import { adminSession, clientIp } from "../http/middleware.js";
@@ -47,7 +47,7 @@ export function publicRoutes(
   { db, config }: AppDeps,
   invitation: InvitationCache = createInvitationCache(db),
 ) {
-  const guessLimiter = new FailureLimiter({ max: 30, windowMs: WINDOW_MS });
+  const guessLimiter = new FailureLimiter({ max: WRONG_GUEST_CODES, windowMs: WINDOW_MS });
   const writeLimiter = new FailureLimiter({ max: 20, windowMs: WINDOW_MS });
   /** Ucapan dari pengunjung umum (tanpa kode) hanya bisa dibatasi per IP. */
   const anonLimiter = new FailureLimiter({ max: 10, windowMs: WINDOW_MS });
@@ -91,7 +91,7 @@ export function publicRoutes(
       // Foto photobooth dari QR di cetakan. 404 = belum terunggah (booth offline; halaman tamu
       // menunggu dan memeriksa ulang), 410 = dihapus admin. Tidak ada pembatas tebakan per IP: id
       // foto punya 74 bit acak sehingga tidak bisa ditebak, sedangkan tamu yang menunggu di Wi-Fi
-      // gedung atau CGNAT berbagi IP dan akan saling memblokir. Batas umum 1200/menit per IP di
+      // gedung atau CGNAT berbagi IP dan akan saling memblokir. Batas umum per IP di
       // app.ts tetap berlaku.
       .get("/foto/:id", validate("param", photoParam), async (c) => {
         const found = await getGuestPhoto(db, c.req.valid("param").id);

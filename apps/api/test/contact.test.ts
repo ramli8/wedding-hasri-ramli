@@ -20,6 +20,8 @@ describe("normalizePhone", () => {
     ["+62 0812 3456 7890", "6281234567890"], // salah ketik umum
     ["(0812) 3456 7890", "6281234567890"],
     ["+60 12-345 6789", "60123456789"], // nomor luar negeri dibiarkan
+    ["+81 90 1234 5678", "819012345678"], // awalan 8 dengan kode negara bukan nomor Indonesia
+    ["0082 10 1234 5678", "821012345678"],
   ])("%s → %s", (input, expected) => {
     expect(normalizePhone(input)).toBe(expected);
   });

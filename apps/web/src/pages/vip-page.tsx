@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { Bell, BellOff, Loader2, Star } from "lucide-react";
+import { Bell, BellOff, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { ThemeProvider } from "@/context/theme-provider";
 import { useDocumentTitle } from "@/lib/document-title";
 import { cn } from "@/lib/utils";
-import { publicApi } from "../lib/public-api.js";
+import { publicApi, refreshUnlessGone } from "../lib/public-api.js";
 import { feedback } from "../lib/scan/feedback.js";
 import { formatAgo, formatClock } from "../lib/scan/format.js";
 
@@ -23,7 +23,7 @@ export function VipPage() {
     queryKey: ["public-vip", token],
     queryFn: () => publicApi.vip(token),
     retry: false,
-    refetchInterval: 10_000,
+    refetchInterval: refreshUnlessGone(10_000),
     refetchIntervalInBackground: true,
   });
   const [sound, setSound] = useState(false);
@@ -60,7 +60,7 @@ export function VipPage() {
 
   return (
     <ThemeProvider>
-      <main className="min-h-svh bg-muted/40 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10">
+      <main className="min-h-svh bg-ground px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10">
         <div className="mx-auto flex max-w-lg flex-col gap-4">
           {query.isPending && (
             <p className="flex items-center gap-2 text-muted-foreground">
@@ -70,13 +70,12 @@ export function VipPage() {
           {query.isError && !data && <Alert tone="error">{query.error.message}</Alert>}
           {data && (
             <>
-              <header className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-background">
-                  <Star className="size-5" aria-hidden />
-                </span>
+              <header className="px-3">
                 <div className="flex-1">
-                  <h1 className="text-xl font-bold tracking-tight">Kabar VIP</h1>
-                  <p className="text-sm text-muted-foreground">
+                  <h1 className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em]">
+                    Kabar VIP
+                  </h1>
+                  <p className="text-[0.9375rem] text-muted-foreground">
                     {data.arrivedCount} dari {data.vipCount} tamu VIP sudah datang
                   </p>
                 </div>
@@ -95,22 +94,22 @@ export function VipPage() {
               )}
 
               {data.arrivals.length === 0 ? (
-                <p className="rounded-xl bg-background p-4 text-sm text-muted-foreground">
+                <p className="sheet bg-card p-5 text-base text-muted-foreground">
                   Belum ada tamu VIP yang datang.
                 </p>
               ) : (
-                <ol className="overflow-hidden rounded-xl border bg-background">
+                <ol className="sheet bg-card p-2">
                   {data.arrivals.map((arrival) => (
                     <li
                       key={arrival.id}
                       className={cn(
-                        "flex items-center gap-4 border-b px-4 py-3 last:border-b-0",
-                        freshIds.has(arrival.id) && "bg-primary/5",
+                        "flex items-center gap-4 rounded-[1.25rem] px-3 py-3",
+                        freshIds.has(arrival.id) && "bg-muted",
                       )}
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-base font-semibold break-words">{arrival.guestName}</p>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-[0.9375rem] text-muted-foreground">
                           {[
                             arrival.groupName,
                             arrival.pax && arrival.pax > 1 ? `${arrival.pax} orang` : null,
@@ -121,7 +120,7 @@ export function VipPage() {
                       </div>
                       <div className="shrink-0 text-end tabular-nums">
                         <p className="font-semibold">{formatClock(arrival.scannedAt)}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           {formatAgo(Date.parse(arrival.scannedAt), now)}
                         </p>
                       </div>

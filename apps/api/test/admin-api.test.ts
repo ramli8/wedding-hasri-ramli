@@ -993,6 +993,37 @@ describe("ekspor dan template CSV", () => {
     });
   });
 
+  it("mengimpor ulang hasil ekspor tidak menggandakan tamu tanpa kontak", async () => {
+    await makeEvent();
+    await makeGuest({ displayName: "Mbah Karto", phone: "", instagram: "" });
+    const exported = await (await api.get("/guests/export.csv")).text();
+    const again = await read<ImportPreview>(
+      await api.post("/guests/import/preview", { csv: exported }),
+    );
+    expect(again.counts).toEqual({ ok: 0, duplicate: 1, error: 0 });
+    // Tanpa kolom kode pun: nama dan kelompok yang sama dianggap orang yang sama.
+    const csv = "nama_undangan,kelompok\nBu Ani,Tetangga\nbu ani,tetangga";
+    const twice = await read<ImportPreview>(await api.post("/guests/import/preview", { csv }));
+    expect(twice.counts).toEqual({ ok: 1, duplicate: 1, error: 0 });
+  });
+
+  it("baris yang tidak diimpor tidak membuat kelompok baru", async () => {
+    await makeEvent();
+    const csv = [
+      "nama_undangan,hp,kelompok,rombongan",
+      "Pak Satu,0812-7777-0001,Tetangga,",
+      "Pak Dua,0812-7777-0001,Tetanga,",
+      "Pak Tiga,0812-7777-0003,Salah Ketik,mungkin",
+    ].join("\n");
+    const preview = await read<ImportPreview>(await api.post("/guests/import/preview", { csv }));
+    expect(preview.newGroups).toEqual(["Tetangga"]);
+    await api.post("/guests/import/commit", { csv });
+    const { items } = await read<{ items: { name: string }[] }>(await api.get("/groups"));
+    expect(items.map((g) => g.name)).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/Tetanga|Salah/)]),
+    );
+  });
+
   it("mengimpor kolom balas_kondangan (ya/tidak, alias balen) dan menolak isian lain", async () => {
     const csv = [
       "nama_undangan,kelompok,balen",

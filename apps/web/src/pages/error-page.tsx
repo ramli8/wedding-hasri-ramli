@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { buttonVariants } from "@/components/kit/button";
+import { reloadOnce } from "@/lib/reload-once";
 
 /** Halaman galat satu layar (404, 500), seperti halaman Errors di shadcn-admin. */
 export function ErrorPage({
@@ -13,8 +15,8 @@ export function ErrorPage({
 }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-2 px-4 text-center">
-      <h1 className="text-[7rem] leading-tight font-bold">{code}</h1>
-      <p className="font-medium">{title}</p>
+      <h1 className="text-[6rem] leading-tight font-semibold tracking-[-0.03em]">{code}</h1>
+      <p className="text-lg font-semibold">{title}</p>
       <p className="text-muted-foreground">{description}</p>
       <div className="mt-6 flex gap-3">
         <button
@@ -42,13 +44,23 @@ export function NotFoundPage() {
   );
 }
 
+/**
+ * Halaman yang galat. Data di HP tetap utuh, jadi jalan keluarnya memuat ulang. Alat hari-H memuat
+ * ulang sendiri: layarnya sering tidak ditunggui.
+ */
 export function CrashPage() {
+  const isDevice = /^\/(scan|buwuh|layar)(\/|$)/.test(window.location.pathname);
+  useEffect(() => {
+    if (isDevice) reloadOnce();
+  }, [isDevice]);
+
   return (
-    <ErrorPage
-      code="500"
-      title="Terjadi kesalahan"
-      description="Mohon maaf atas ketidaknyamanannya. Coba lagi sebentar lagi."
-    />
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 px-4 text-center">
+      <h1 className="text-2xl font-semibold">Halaman ini berhenti bekerja</h1>
+      <button type="button" onClick={() => window.location.reload()} className={buttonVariants()}>
+        Muat ulang
+      </button>
+    </main>
   );
 }
 

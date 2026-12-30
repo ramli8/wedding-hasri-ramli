@@ -517,7 +517,7 @@ Selisih antara rancangan di atas dan yang benar-benar dibangun di fase 1:
 
 **Ucapan dipindah ke fase 5** (keputusan: buku ucapan yang bisa dibaca tamu lain lebih cocok menjadi bagian undangan). Di fase 4 hanya **API dan tabelnya** yang ada; tampilan tamu dan menu admin dikerjakan sebagai slice pertama fase 5 (lihat di bawah). Aturan yang sudah dipasang: ucapan hanya bisa dikirim dari tautan pribadi (kode tamu wajib), nama bawaan = nama undangan (boleh diganti), daftar publik hanya memuat yang tidak disembunyikan dan terbaru dulu. Admin mempelai bisa **membalas** (balasan tampil di bawah ucapan), menyembunyikan, dan menghapus.
 
-**API publik** (`/api/v1/public`, dua pembatas per IP, 15 menit): `GET /ticket/:code`, `POST /rsvp`, `GET /guestbook`, `POST /guestbook`. Tebakan kode salah dibatasi 30 kali (setelah itu semua permintaan IP itu ditolak 429, termasuk kode benar); kiriman RSVP dan ucapan dibatasi 20 kali. Respons tiket tidak memuat HP/Instagram dan memakai `Cache-Control: no-store`. Pembatas hidup di memori proses, seperti pembatas login.
+**API publik** (`/api/v1/public`, dua pembatas per IP, 15 menit): `GET /ticket/:code`, `POST /rsvp`, `GET /guestbook`, `POST /guestbook`. Tebakan kode salah dibatasi 300 kali (semula 30; satu gedung bisa berbagi satu IP) (setelah itu semua permintaan IP itu ditolak 429, termasuk kode benar); kiriman RSVP dan ucapan dibatasi 20 kali. Respons tiket tidak memuat HP/Instagram dan memakai `Cache-Control: no-store`. Pembatas hidup di memori proses, seperti pembatas login.
 
 **Admin:** menu RSVP (rekap hadir/tidak hadir/belum pasti/belum menjawab beserta jumlah orang, filter status dan nama) . Dashboard check-in menampilkan "orang hadir / N RSVP hadir" bila acara check-in memakai RSVP. Modal QR di daftar tamu punya tautan ke halaman undangan tamu.
 
@@ -603,6 +603,8 @@ Menggantikan sebagian "Jatuh tempo pembayaran vendor" dan "Ucapan terima kasih" 
 - **Vendor:** satu kolom `price` (penawaran selama kandidat, harga sepakat setelah dipesan) menggantikan `reference_price` dan `contract_amount`; `due_amount` dihapus, `due_on` jadi satu batas pelunasan yang diisi sekali. Pembayaran punya `kind` (`dp` / `cicilan` / `pelunasan`; Pelunasan mengisi sisa) dan foto bukti opsional (`proof_media_id`, terdaftar di `MEDIA_USERS`). Info hari-H: `arrival_time`, `pic_name`, `pic_phone`. Tampilan: papan kartu per kategori (kategori tanpa kandidat disembunyikan) dengan lembar Bandingkan untuk memilih, tab Hari-H urut jam datang, ekspor Excel (lembar Vendor dan Pembayaran). Anggaran per kategori dan penanggung biaya sengaja tidak dibuat.
 
 ### Meja buwuh (13 Nov 2026)
+
+> Alur dan layarnya diganti 30 Des 2026, lihat "Scan dan meja buwuh baru".
 
 Tamu desa (umumnya orang tua) menyumbang uang dan/atau barang (buwuh, nyumbang, gawan). Catatannya dipakai untuk membalas saat pemberi punya hajat, jadi harus bisa dicari per nama/alamat dan diekspor.
 
@@ -1047,6 +1049,119 @@ Banyak dari "Admin baru" tidak disukai pemilik. Pemeriksaannya menemukan tiga ga
 ### Sidebar laptop baru (29 Des 2026)
 
 Pemilik kurang suka gaya menu samping yang lama: 18 halaman tampil sekaligus dengan baris rapat, dan hanya empat yang berikon sehingga tulisannya mulai dari dua garis. Warnanya tidak dipersoalkan, jadi cokelatnya tetap (versi krem sempat digambar lalu dibuang). Dipilih dari tiga gambar di FigCraft (halaman "Sidebar"): baris lega 40px, semua baris berikon, halaman yang dibuka menjadi kotak krem, dan nama pasangan memakai tulisan tangan undangan. Melipat halaman ke tiga kelompok sempat dipasang lalu dibatalkan: pemilik ingin semua menu terlihat. Sebagai gantinya tinggi baris mengikuti tinggi layar, sehingga semuanya muat tanpa menggulir mulai tinggi jendela sekitar 640px. Kelompok "Undangan" menjadi "Tamu dan undangan" dengan urutan mengisinya (Acara, Kelompok, Isi undangan, Ucapan), karena Kelompok mengatur tamu; Panduan pindah ke dasar menu di atas Pengaturan karena halaman bantuan. Di mode gelap sidebar memakai cokelat yang lebih muda (`#4a3528`), karena cokelat tua menyatu dengan latar (kontras 1,09 banding 1).
+
+### Admin modern minimalis (30 Des 2026)
+
+"Satu gaya untuk semua halaman admin" dan "Sidebar laptop baru" kurang disukai pemilik: terasa sesak dan terikat susunan lama. Setelah riset dasbor modern (Dribbble dan produk jadi), beberapa opsi digambar di FigCraft; yang dipilih "Opsi 4", disetujui, lalu dipasang di semua halaman admin, laptop dan HP, terang dan gelap. Warna krem, garis baris, dan Marcellus di admin tidak berlaku lagi. Pola lengkapnya di `docs/design.md`.
+
+- **Bentuk:** latar abu-abu hangat, lembar putih tanpa garis dan bayangan, tombol dan tab kapsul, kolom isian terisi abu, satu tombol utama per halaman. Cokelat tua undangan tersisa sebagai warna tombol. Hijau tetap hanya untuk yang sudah dibayar atau selesai, merah hanya untuk yang terlambat.
+- **Daftar dan rinciannya berdampingan** di laptop, sehingga memilih baris tidak menutup daftarnya. Di HP rincian menjadi halaman penuh dengan tombol kembali.
+- **Sidebar** menyatu dengan latar; halaman yang dibuka menjadi kapsul putih. Semua menu tetap terlihat dan berikon, sesuai keputusan 29 Des.
+- **Diuji dengan menjalankan aksinya** di jendela Chrome terlihat (laptop dan HP): tambah, ubah, hapus, dan urungkan. Temuannya: vendor baru tidak terlihat di daftar karena hanya terhitung sebagai kandidat, jadi rinciannya sekarang langsung terbuka.
+
+### Scan dan meja buwuh baru (30 Des 2026)
+
+Digambar ulang di FigCraft tanpa terikat susunan lama, disetujui, lalu dipasang. Versi pertama memakai blok warna satu layar penuh dan dinilai jelek setelah dipasang; dari tiga gambar pengganti (FigCraft, halaman "Scan dan buwuh, 3 pilihan") pemilik memilih **A untuk scan** (kartu putih di latar abu-abu, warna hanya di lencana dan bingkai kamera) dan B untuk buwuh (foto mempelai dan lembar putih). Setelah dipasang, fotonya ternyata tidak cocok, jadi **buwuh juga memakai A**; kotak barang dengan + dan − dari B tetap dipakai. Menggantikan bentuk layar di "Alat hari-H dan admin senada undangan" dan "Hasil scan dari riset" (arti warna dan aturan pencatatannya tetap), serta seluruh alur di "Meja buwuh".
+
+**Scan**
+
+- **Cari nama dan Tambah tamu sejajar di layar depan.** Sebelumnya "Tamu baru" tersembunyi di tab pencarian dan membingungkan.
+- **VIP langsung berbeda:** kartu cokelat dengan tulisan VIP besar, sedangkan tamu biasa kartu putih, dengan bunyi dan getar sendiri.
+- **Tambah tamu** menawarkan nama mirip yang sudah ada di daftar sebelum mencatat orang baru.
+
+**Meja buwuh**
+
+- **Urutan sesuai kebiasaan desa.** Barang dicatat saat datang. Amplop dibuka setelah acara, dan nominalnya diisi admin di `/admin/buwuh`. Di HP hanya amplop laki-laki yang ditandai diterima. Tombol pecahan uang di HP dihapus.
+- **Perempuan dan laki-laki dua menu terpisah.** Perempuan: nama dan alamat, Lanjut, lalu barangnya, tanpa pilihan Barang atau Amplop, karena perempuan pasti membawa barang. Nama dan barang sempat dijadikan satu layar, lalu dipisah lagi karena terasa sesak. Amplopnya tidak dicatat di HP: pencarian nama untuk menandai amplop sempat ada lalu dibuang (permintaan pemilik), dan uangnya langsung diisi admin. Akibatnya perempuan yang hanya memberi amplop tanpa barang tidak bisa dicatat di HP. Laki-laki selalu uang, tidak pernah barang. Satu catatan sekarang boleh berisi barang dan amplop sekaligus; aturan lama "uang atau barang, tidak keduanya" tidak berlaku lagi.
+- **Jumlah barang hanya dengan + dan −** (permintaan pemilik); mengurangi sampai nol membatalkan barangnya. Papan angka dihapus, jadi HP tidak bisa mencatat pecahan seperti 2,5 kg; admin bisa membetulkannya.
+- **Kartu tersimpan hanya 1,5 detik** dan tanpa tombol (sebelumnya 6 detik dengan Ubah/Urungkan, dinilai terlalu lama). Membetulkan lewat Riwayat.
+- **Alamat diketik biasa**, tanpa deretan tombol dan tanpa saran (permintaan pemilik, 30 Des 2026). Pelengkap otomatis sempat ada lalu dibuang, bersama menu admin "Atur daftar alamat" dan rutenya; kolom `buwuh_config.addresses` dibiarkan, tidak dipakai.
+- **Admin hanya satu tabel, tanpa tab** (`/admin/buwuh`, `pages/buwuh/gift-table.tsx`, dari coretan pemilik): satu baris per pemberi, satu kolom per barang di daftar yang pernah diterima, lalu kolom **Uang**; "–" bila tidak ada, "Belum dibuka" bila amplop laki-laki belum diisi nominalnya. Satuannya di judul kolom, dan ditulis di sel hanya bila berbeda. Barang di luar daftar berkumpul di "Lainnya". Di HP tetap berbentuk tabel (`DataTable grid`), kolom nama diam saat digeser. Tab "Belum dibuka", "Dibuka", dan "Barang" sempat ada lalu dibuang. Kumulatifnya di atas tabel (`totals.tsx`): uang dan jumlah orang dengan angka besar, lalu daftar barang dengan nama di kiri dan jumlah rata kanan (deretan angka besar per barang terlihat tidak rapi); baris Total di dalam tabel ditolak pemilik karena terlihat seperti isi data. Nominal bisa diisi untuk siapa pun: laptop cari nama, Enter, nominal, Enter; HP ketuk barisnya, Isi amplop, lalu cari nama berikutnya.
+- **Tanpa nomor amplop:** pemilik menilai nomor tidak ada gunanya.
+- **Lebih dari satu HP:** HP pasangan mengunduh catatan HP lain lewat `GET /api/v1/buwuh/entries?sinceRev=`, supaya nama yang dicatat di HP pertama bisa dicari di HP kedua. Nominal tidak pernah dikirim ke HP.
+- **Aturan gabung** (`services/buwuh.ts`): isi catatan (nama, alamat, barang) hanya boleh diubah HP pencatatnya, versi terbaru menang, dan terkunci setelah admin mengubahnya. Tanda amplop ber-id masing-masing; API tetap menerimanya dari HP mana pun karena aplikasi versi lama bisa menandai catatan HP lain. Nominal hanya milik admin; mengisinya otomatis menandai amplop diterima dan catatannya tidak bisa lagi dihapus dari HP. Nominal yang dikosongkan lagi pada pembawa barang berarti tidak ada amplop.
+- **Migrasi `0065_amplop_buwuh.sql`** mengubah catatan uang lama menjadi amplop yang sudah dibuka; diuji di `test/buwuh-migration.test.ts`.
+
+### Versi baru lewat refresh (30 Des 2026)
+
+- **Simpanan di perangkat hanya cadangan** untuk sinyal lambat atau putus; selama ada internet, versi terbaru yang dipakai. Sebelumnya versi baru baru terpasang setelah semua tab ditutup atau "Perbarui" diketuk, dan menyulitkan saat ada perbaikan.
+- **Dipasang saat halaman dibuka atau dimuat ulang** (`lib/pwa.ts`), setelah seluruh berkasnya terunduh, jadi sinyal yang putus di tengah tidak merusak aplikasi. Halaman tetap terbuka seketika dari simpanan.
+- **Tidak pernah di tengah pencatatan:** begitu layar diketuk, diketik, atau memindai, yang muncul tombol "Perbarui" (scanner, buwuh, admin). Begitu juga bila ada tab lain, karena isiannya bisa hilang.
+- **Pindah dari versi sebelum ini:** halaman lama belum bisa memasang versi baru lewat refresh, dan di Safari iPhone menutup tab pun sering tidak cukup. Service worker baru (`public/sw-pindah.js`) mengenali halaman itu lalu memindahkannya sendiri.
+- Versi baru dicari saat halaman dibuka, saat layar kembali dilihat, dan tiap 5 menit. Catatan yang belum terkirim tersimpan terpisah dan tidak ikut berganti.
+
+### QR yang sama dibaca lagi (30 Des 2026)
+
+- Dulu QR yang baru terbaca ditahan sampai 3 detik tidak terlihat, dan setiap kali terlihat hitungannya mulai lagi. Akibatnya, setelah "Sudah masuk" ditutup, QR yang sama tidak pernah terbaca selama terus diarahkan.
+- Sekarang hasil yang ditutup penjaga (tombol ✕ atau batal mengisi jumlah rombongan) membuat QR itu terbaca lagi 1,5 detik kemudian, walau kamera tidak digeser. QR yang disingkirkan lebih dari 1,5 detik lalu diarahkan lagi tidak mengulang hitungan 3 detiknya.
+- Tamu yang baru masuk (hijau) dan masih memegang HP-nya di depan kamera tetap tidak berubah menjadi "Sudah masuk".
+
+### Scan tahan gangguan (30 Des 2026)
+
+Alur penjaga diuji dalam puluhan situasi dengan kamera tiruan; yang ditemukan dan diperbaiki:
+
+- **Kamera mati atau membeku:** kamera yang diputus sistem (HP terkunci, telepon masuk) dibuka lagi sendiri. Gambar yang membeku padahal kameranya "menyala" dikenali dari tidak adanya gambar baru dan isi yang persis sama (`lib/scan/freeze-watch.ts`), lalu dibuka lagi setelah ±4 detik. Bila gagal, pesannya tampil dengan tombol "Aktifkan kamera".
+- **Pembaca QR macet:** 25 kegagalan berturut-turut menampilkan pesan, bukan diam.
+- **Gagal menyimpan:** pesannya berbahasa Indonesia dengan langkahnya (`lib/device-error.ts`), dan QR yang sama dicoba lagi sendiri selama masih terlihat.
+- **Check-in yang dicatat saat sinkron berjalan** langsung dikirim sesudahnya; dulu menunggu putaran berikutnya (±5 detik), jadi pintu lain terlambat tahu.
+- **Permintaan ke server dibatasi 30 detik** (scan dan buwuh), supaya sinyal yang menggantung tidak menahan kiriman berikutnya.
+- **HP kecil dipegang mendatar:** kamera dan hasilnya berdampingan; bertumpuk, gambar kameranya tinggal 43 px.
+
+### Pemeriksaan menyeluruh sebelum hari-H (30 Des 2026)
+
+Dicari lewat tinjauan kode, uji beban, dan alur yang dijalankan di Chrome. Yang diperbaiki:
+
+**Tamu**
+- Undangan, tiket QR, dan daftar ucapan yang sudah tampil tidak hilang saat penyegaran di latar gagal. Pola yang dipakai: `isError && !data`.
+- Batas permintaan dinaikkan karena semua tamu di gedung bisa berbagi satu IP: 6000 permintaan tamu per menit, 1200 untuk login dan pairing (hitungan terpisah), 300 kode salah per 15 menit. Uji 500 tamu di satu Wi-Fi: sebelumnya 2504 permintaan ditolak, sekarang tidak ada.
+- Pesan suara memakai antrean unggahan (`uploadGate`), jadi kiriman yang lambat tidak menahan halaman tamu.
+
+**Alat hari-H**
+- **Tombol atau usapan Kembali** menutup layar yang terbuka, bukan meninggalkan halaman (`lib/back-close.ts`): layar di `/scan` dan `/buwuh` hanya keadaan React. HP buwuh yang sudah terpasang langsung ke mejanya bila halaman pasang terbuka.
+- **HP yang dihapus admin** (401 selain `DEVICE_REVOKED`) ditawari kode baru; dulu macet tanpa jalan keluar.
+- **Penyimpanan HP terputus** (iPhone setelah lama di latar, bugs.webkit.org 197050) dan halaman galat: `/scan` memuat ulang sendiri, paling sering sekali semenit (`lib/reload-once.ts`). Di `/buwuh` saat menyimpan hanya ada pesannya, supaya isian tidak terbuang.
+- **Enter di pencarian** hanya memilih nama yang benar-benar diketik (`isTyped`); dulu "Rudi" bisa mencatat Budi.
+- **Daftar tamu belum terunduh** disebut apa adanya, bukan "Tidak ditemukan". Saat acara check-in diganti, data lama baru dibuang setelah yang baru diterima.
+- **Koreksi** selalu bertanggal sesudah check-in dan koreksi sebelumnya, walau perkiraan jam server mundur.
+- Tamu baru dikirim bertahap (100) dan lebih dulu daripada check-in-nya; namanya paling panjang 200 huruf.
+- Layar Sapa mengikuti kedatangan saat ramai (3 detik per nama, antrean paling banyak 8) dan tanda terputusnya langsung tampil.
+
+**Server**
+- Check-in untuk acara sebelumnya tetap diterima setelah acara check-in diganti.
+- **Database dipulihkan dari cadangan:** penanda HP lebih besar dari milik server, jadi dulu check-in pintu lain tidak pernah sampai lagi. Snapshot sekarang membawa `reset: true` (tambahan, `SYNC_PROTOCOL_VERSION` tetap) dan HP mengunduh ulang semuanya lalu mengirim lagi catatannya yang hilang; meja buwuh juga.
+- Halaman VIP menampilkan jumlah orang yang sudah diperbaiki. Halaman VIP dan rundown berhenti bertanya bila tautannya sudah diganti, supaya tidak menghabiskan jatah tebakan satu Wi-Fi.
+- Berkas `/assets/*` yang sudah tidak ada dijawab 404; dulu `index.html` yang disimpan setahun.
+
+### Gambar kamera di iPhone (30 Des 2026)
+
+- Di iPhone, gambar kamera scanner hanya mengisi ±56% kartunya. Itu bug Safari iOS 27 (bugs.webkit.org 330932): halaman meminta gambar memenuhi kotak dan semua ukurannya benar, tetapi Safari melukisnya kecil. Halaman tidak bisa mendeteksinya.
+- Di iPhone dan iPad gambarnya dilukis sendiri di kanvas di atas `<video>` (`lib/scan/preview.ts`), ±30 gambar per detik. Android dan laptop tetap memakai `<video>` langsung karena lebih hemat daya. Bila bug itu sudah lama diperbaiki, kanvasnya boleh dihapus.
+
+### Pemeriksaan admin (30 Des 2026)
+
+Semua menu admin dijalankan di Chrome (laptop dan HP): tambah, ubah, hapus, urungkan, ketuk dua kali, sinyal putus, server galat, dan dua admin sekaligus. Yang diperbaiki dan perlu diingat:
+
+**Berlaku di semua halaman**
+- **Ketuk dua kali** tidak lagi membuat data ganda: permintaan selain GET yang alamat dan isinya sama, selama yang pertama belum dijawab, memakai jawaban yang sama (`lib/api.ts`).
+- **Simpan menunggu foto** yang masih diunggah (`useUploading` di `image-field.tsx`), tombolnya bertuliskan "Mengunggah…". Dulu data tersimpan tanpa fotonya.
+- **Dua admin:** Isi undangan dan Pengaturan situs mengambil isi terbaru sebelum menyimpan dan hanya menimpa yang diubah (`withEdits`). Formulir buwuh hanya mengirim nominal bila nominalnya diubah. Kolom lain di formulir vendor, seserahan, dan buwuh tetap memakai simpanan terakhir.
+- **Sinyal putus** tidak menyembunyikan editor yang sedang diisi, dan pesan gagalnya langsung tampil.
+- Aksi satu ketukan tanpa formulir (centang, pilih vendor, ganti tautan) menampilkan kegagalannya sebagai notifikasi: `meta.errorToast` pada mutasinya.
+- Tabel tidak kembali ke halaman pertama saat data disegarkan, dan tidak kosong saat baris terakhir di halaman terakhir dihapus.
+- Aksi massal yang menemukan baris sudah dihapus orang lain menganggapnya beres (`lib/settle.ts`).
+
+**Angka dan isi**
+- Sisa bayar vendor dihitung per vendor. Kelebihan bayar satu vendor tidak mengurangi sisa vendor lain. Vendor terpilih yang pindah ke kategori tanpa pilihan tetap dipesan.
+- Jumlah orang yang diketik admin sesudah catatan dobel digabung adalah totalnya.
+- Pencarian di Check-in mencari ke semua tamu yang sudah datang, bukan hanya daftar terbaru (`q` pada dashboard).
+- Undian doorprize hanya dari tamu yang datang ke acara yang check-in-nya aktif.
+- Kirim pengingat di tab "Belum jawab" hanya untuk tamu yang sudah dikirimi undangan.
+- Rundown untuk MC tidak menampilkan vendor yang dihapus. Geseran jam yang melewati tengah malam ditolak.
+
+**Impor dan ekspor**
+- Mengimpor ulang hasil ekspor tidak menggandakan tamu tanpa kontak: dicocokkan lewat kode, atau nama dan kelompok yang sama. Kelompok baru hanya dibuat dari baris yang diimpor.
+- Nomor luar negeri berawalan 8 (misalnya +81) tidak lagi diubah menjadi +62.
+- ZIP foto tidak macet saat ada berkas yang hilang. Nama berkas unduhan memakai tanggal WIB.
 
 ## 15. Belum diputuskan (tidak memblokir fase 1–4)
 

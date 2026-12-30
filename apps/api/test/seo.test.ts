@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { Media, SeoResponse } from "@wedding/shared";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { WRONG_GUEST_CODES } from "../src/auth/rate-limit.js";
 import { boothPhotos, guests } from "../src/db/schema.js";
 import { adminClient, createTestContext, insertAdmin, login, ORIGIN, resetDb } from "./helpers.js";
 
@@ -194,7 +195,7 @@ describe("halaman tamu dengan tag Open Graph", () => {
   it("tebakan kode berulang dari satu IP tidak lagi membocorkan nama tamu", async () => {
     await saveSettings();
     await addGuest();
-    for (let i = 0; i < 30; i++) await app.request("/u/ZZZZZZ");
+    for (let i = 0; i < WRONG_GUEST_CODES; i++) await app.request("/u/ZZZZZZ");
     const html = await (await app.request("/u/ABC234")).text();
     expect(html).not.toContain("Bpk. Budi");
     expect(html).toContain('<div id="root">');

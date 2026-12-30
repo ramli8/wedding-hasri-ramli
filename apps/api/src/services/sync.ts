@@ -16,6 +16,7 @@ import type { Db } from "../db/client.js";
 import {
   checkinEvents,
   devices,
+  events,
   groupSessions,
   guestEvents,
   guestGroups,
@@ -43,7 +44,7 @@ function endOfDayWib(at: Date): Date {
 export async function buildSnapshot(
   db: Db,
   device: DeviceRow,
-  since: { rev: number; seq: number },
+  cursor: { rev: number; seq: number },
 ): Promise<SnapshotResponse> {
   const event = await getCheckinEvent(db);
 
@@ -65,6 +66,12 @@ export async function buildSnapshot(
     .from(checkinEvents);
   const maxRev = revRow?.rev ?? 0;
   const maxSeq = seqRow?.seq ?? 0;
+
+  // Perangkat lebih maju dari database: database baru dipulihkan dari cadangan. Nomor berikutnya akan
+  // memakai ulang nomor yang sudah dilewati perangkat, jadi tanpa unduhan penuh check-in pintu lain
+  // tidak pernah sampai lagi.
+  const reset = cursor.rev > maxRev || cursor.seq > maxSeq;
+  const since = reset ? { rev: 0, seq: 0 } : cursor;
 
   // Unduhan penuh hanya memuat tamu yang diundang. Pembaruan (delta) juga memuat tamu yang
   // dihapus atau tidak lagi diundang, supaya perangkat bisa membuangnya.
@@ -173,6 +180,7 @@ export async function buildSnapshot(
     events: eventRows.map(toStoredEvent),
     checkinSeq: maxSeq,
     devices: deviceRows,
+    ...(reset ? { reset: true } : {}),
   };
 }
 
@@ -236,7 +244,16 @@ async function validateEvent(
   eventId: string,
   e: DeviceEvent,
 ): Promise<Rejection | null> {
-  if (e.eventId !== eventId) return { reason: "Acara ini tidak memakai check-in" };
+  // Acara check-in bisa diganti admin saat HP masih menyimpan check-in acara sebelumnya; catatan itu
+  // tetap sah dan tidak boleh hilang.
+  if (e.eventId !== eventId) {
+    const [event] = await tx
+      .select({ id: events.id })
+      .from(events)
+      .where(eq(events.id, e.eventId))
+      .limit(1);
+    if (!event) return { reason: "Acara tidak dikenal" };
+  }
 
   const [guest] = await tx
     .select({ id: guests.id })
@@ -323,7 +340,7 @@ export async function pushEvents(
 
       const scannedAt = new Date(e.scannedAt);
       let outsideSession = false;
-      if (e.kind === "checkin") {
+      if (e.kind === "checkin" && e.eventId === event.id) {
         const groupId = groupOfGuest.get(e.guestId);
         const session = groupId ? sessions.get(groupId) : undefined;
         outsideSession =

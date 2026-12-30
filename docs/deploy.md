@@ -69,6 +69,11 @@ Cadangan terjadwal ke R2 (database + folder foto) dan cara memulihkannya ada di
 - Pantau URL itu dengan UptimeRobot (notifikasi ke HP).
 - Log: `docker compose -p wedding-prod ... logs -f api`.
 
+### Hari-H
+
+- Jangan memasang versi baru sejak tiga hari sebelum acara, kecuali untuk memperbaiki galat.
+- Naikkan cadangan menjadi tiap jam (`BACKUP_INTERVAL_HOURS=1`, lihat `docs/backup.md`).
+
 ## 7. Pengamanan dari serangan (DDoS, peretas)
 
 Tidak ada server kecil yang bisa menahan DDoS sendirian. Serangan besar ditahan **Cloudflare**; VPS
@@ -82,7 +87,7 @@ hanya perlu memastikan tidak ada jalan memutar dan satu sumber tidak bisa mengha
 | IP asli dari edge (`X-Client-Ip`) | `edge.Caddyfile`, `clientIp` | Pemalsuan IP untuk mengakali pembatas |
 | Batas waktu koneksi | `edge.Caddyfile` (`timeouts`), `apps/api/src/index.ts` | Koneksi lambat (slowloris) |
 | Batas body 4 MB (unggahan punya batas sendiri) | `apps/api/src/app.ts` | Permintaan raksasa yang menghabiskan RAM |
-| 1.200 permintaan/menit per IP untuk rute tanpa login (300 terbukti memblokir tamu yang berbagi IP) | `apps/api/src/app.ts` | Banjir permintaan ke halaman tamu, login, pairing |
+| Per IP: 6.000 permintaan/menit untuk rute tamu (1.200 terbukti habis oleh ±150 tamu di satu Wi-Fi gedung), 1.200 terpisah untuk login dan pairing | `apps/api/src/app.ts` | Banjir permintaan ke halaman tamu, login, pairing |
 | Batas tebakan kode tamu, login, dan pairing | `routes/public.ts`, `routes/share.ts`, `routes/auth.ts`, `routes/device.ts` | Menebak kode tamu, sandi admin, atau kode pairing |
 | Argon2 maksimal 4 serentak | `apps/api/src/auth/password.ts` | Banjir login yang menghabiskan RAM |
 | Isi undangan di-cache (dibuang saat admin mengubah) dan rute tamu memakai maks. 6 koneksi DB | `services/layout.ts`, `apps/api/src/app.ts` | Lonjakan pengunjung tidak menahan sinkron HP pintu dan admin |
@@ -100,13 +105,15 @@ hanya perlu memastikan tidak ada jalan memutar dan satu sumber tidak bisa mengha
 3. Security → WAF → **Managed rules** (gratis): aktifkan Cloudflare Free Managed Ruleset.
 4. Security → WAF → **Rate limiting rules** (paket gratis mendapat 1 aturan). Sarankan:
    - Jika URI Path diawali `/api/v1/auth/` **atau** `/api/v1/public/` **atau** `/api/v1/device/`
-   - lebih dari 60 permintaan per 10 detik per IP → Block selama 10 detik.
+   - lebih dari 1.000 permintaan per 10 detik per IP → Block selama 10 detik.
+   - Jangan lebih ketat: semua tamu di gedung bisa memakai satu IP (Wi-Fi gedung atau CGNAT), dan
+     satu tamu membuka undangan dengan ±8 permintaan. Batas 60 memblokir setelah 7 tamu.
 5. **Jangan** aktifkan *Bot Fight Mode*: ia bisa menantang crawler WhatsApp/Instagram sehingga
    pratinjau tautan `/u/KODE` tidak muncul.
 6. Saat diserang: aktifkan **Under Attack Mode**. Mode ini memberi tantangan JavaScript yang tidak bisa
    dijawab HP scanner dan laptop booth (mereka memakai `fetch`, bukan browser biasa). Buat dulu
    Custom rule *Skip* (lewati "Security Level" dan "Super Bot Fight Mode") untuk path yang diawali
-   `/api/v1/sync/`, `/api/v1/booth/`, dan `/api/v1/device/`, supaya check-in tetap jalan. Matikan
+   `/api/v1/sync/`, `/api/v1/buwuh/`, `/api/v1/layar/`, `/api/v1/booth/`, dan `/api/v1/device/`, supaya check-in tetap jalan. Matikan
    lagi setelah serangan reda. Check-in di pintu tetap jalan offline selama server tidak terjangkau.
 
 ### Pengaturan VPS (wajib)

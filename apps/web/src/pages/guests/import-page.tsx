@@ -10,6 +10,7 @@ import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
 import { Checkbox } from "@/components/kit/checkbox";
 import { useFileDrop } from "@/components/kit/file-drop";
+import { Panel } from "@/components/kit/panel";
 import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -158,9 +159,8 @@ export function ImportPage() {
         }
       />
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">1. Masukkan data tamu</h2>
-        <p className="text-sm text-muted-foreground">
+      <Panel title="1. Masukkan data tamu" padded>
+        <p className="text-[0.9375rem] text-muted-foreground">
           Kolom: {IMPORT_COLUMNS.join(", ")}. Wajib: <b>nama_undangan</b> dan <b>kelompok</b>.{" "}
           {groupNames.length > 0
             ? `Kelompok yang ada: ${groupNames.join(", ")}.`
@@ -183,8 +183,8 @@ export function ImportPage() {
             <div
               {...drop}
               className={cn(
-                "flex flex-wrap items-center gap-3 rounded-lg border border-input bg-card p-4",
-                over && "border-primary bg-accent",
+                "flex flex-wrap items-center gap-3 rounded-[1.125rem] bg-muted p-4",
+                over && "bg-accent ring-2 ring-primary",
               )}
             >
               <input
@@ -200,7 +200,7 @@ export function ImportPage() {
                 <FileUp aria-hidden />
                 Pilih berkas Excel
               </Button>
-              <span className="min-w-0 text-sm break-all text-muted-foreground">
+              <span className="min-w-0 text-[0.9375rem] break-all text-muted-foreground">
                 {fileName ?? (
                   <>
                     <span className="md:hidden">Belum ada berkas dipilih</span>
@@ -211,10 +211,7 @@ export function ImportPage() {
             </div>
             {fileError && <Alert tone="error">{fileError}</Alert>}
             <div className="flex flex-wrap items-center gap-3">
-              <a
-                href={downloads.templateXlsx}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
+              <a href={downloads.templateXlsx} className={buttonVariants({ variant: "outline" })}>
                 <FileSpreadsheet aria-hidden />
                 Unduh template Excel
               </a>
@@ -231,7 +228,7 @@ export function ImportPage() {
               value={pasted}
               onChange={(e) => setPasted(e.target.value)}
               placeholder={"nama_undangan\thp\tkelompok\nBpk. Budi & Keluarga\t0812…\tKeluarga"}
-              className="min-h-40 font-mono text-sm"
+              className="min-h-40 font-mono"
             />
 
             <div>
@@ -244,11 +241,11 @@ export function ImportPage() {
 
         {preview.isPending && <p className="text-muted-foreground">Memeriksa data…</p>}
         {preview.error && <Alert tone="error">{preview.error.message}</Alert>}
-      </section>
+      </Panel>
 
       {data && !result && (
         <section className="flex flex-col gap-4">
-          <h2 className="text-base font-semibold">2. Pratinjau</h2>
+          <h2 className="px-3 text-lg font-semibold">2. Pratinjau</h2>
           {data.rows.length === 0 ? (
             <Alert>
               {data.examplesSkipped > 0
@@ -257,7 +254,7 @@ export function ImportPage() {
             </Alert>
           ) : (
             data.examplesSkipped > 0 && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-[0.9375rem] text-muted-foreground">
                 {data.examplesSkipped} baris contoh dari template dilewati.
               </p>
             )
@@ -312,8 +309,7 @@ export function ImportPage() {
       )}
 
       {result && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">Selesai</h2>
+        <Panel title="Selesai" padded>
           <p>
             {result.imported} tamu diimpor, {result.skipped} baris dilewati.
             {result.createdGroups.length > 0 &&
@@ -324,7 +320,7 @@ export function ImportPage() {
               Lihat daftar tamu
             </Link>
           </div>
-        </section>
+        </Panel>
       )}
     </>
   );

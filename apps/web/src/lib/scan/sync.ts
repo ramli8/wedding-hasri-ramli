@@ -1,4 +1,4 @@
-import type { PushRequest, SnapshotGuest } from "@wedding/shared";
+import type { PushRequest, SnapshotGuest, SnapshotResponse } from "@wedding/shared";
 import { useSyncExternalStore } from "react";
 import { ApiError } from "../api.js";
 import { loadClockOffset, updateClockOffset } from "./clock.js";
@@ -21,6 +21,8 @@ export type SyncStatus = {
 const BASE_INTERVAL_MS = 5_000;
 const MAX_INTERVAL_MS = 30_000;
 const PUSH_CHUNK = 200;
+/** Batas server 200 tamu baru sekali kirim. */
+const WALKIN_CHUNK = 100;
 
 /**
  * Mengirim outbox lalu menarik perubahan dari server, berulang selama aplikasi terbuka.
@@ -91,7 +93,11 @@ export class SyncEngine {
   /** Sinkronkan segera (mis. setelah check-in baru). */
   trigger = () => {
     if (!this.started) return;
-    this.schedule(300);
+    // Putaran yang sedang berjalan menjadwalkan ulang saat selesai dan akan menimpa jadwal ini;
+    // check-in yang dicatat di tengahnya lalu menunggu putaran berikutnya (±5 detik, lebih lama saat
+    // sinyal buruk).
+    if (this.running) this.rerun = true;
+    else this.schedule(300);
   };
 
   /** Sinkronkan sekarang dan tunggu selesai (untuk tombol "Sinkron sekarang"). */
@@ -140,7 +146,8 @@ export class SyncEngine {
   private async handleError(err: unknown) {
     this.failures += 1;
     if (err instanceof ApiError) {
-      if (err.code === "DEVICE_REVOKED") {
+      // 401 lain: perangkatnya sudah dihapus admin. Tanpa ini HP tidak pernah ditawari kode baru.
+      if (err.code === "DEVICE_REVOKED" || err.status === 401) {
         await setMeta("revoked", true);
         this.update({ revoked: true, online: true, lastError: err.message });
         return;
@@ -159,12 +166,16 @@ export class SyncEngine {
   private async push(token: string) {
     // Kirim berkala meski kosong: itu yang memberi tahu dashboard bahwa perangkat hidup.
     for (let round = 0; round < 20; round++) {
-      const events = await db.outbox
+      const queued = await db.outbox
         .orderBy("createdAt")
         .filter((e) => !e.sentAt)
         .limit(PUSH_CHUNK)
         .toArray();
-      const walkins = round === 0 ? await db.walkins.orderBy("createdAt").toArray() : [];
+      const walkins = await db.walkins.orderBy("createdAt").limit(WALKIN_CHUNK).toArray();
+      // Tamu baru harus lebih dulu dikenal server daripada check-in-nya. Selama masih mungkin ada
+      // sisa tamu baru, check-in menunggu kiriman berikutnya.
+      const moreWalkins = walkins.length === WALKIN_CHUNK;
+      const events = moreWalkins ? [] : queued;
 
       const body: PushRequest = {
         deviceTime: new Date().toISOString(),
@@ -203,7 +214,7 @@ export class SyncEngine {
         await db.walkins.bulkDelete(walkins.map((w) => w.id));
       });
 
-      if (events.length < PUSH_CHUNK) break;
+      if (!moreWalkins && events.length < PUSH_CHUNK) break;
     }
   }
 
@@ -214,6 +225,7 @@ export class SyncEngine {
       seq: (await getMeta("checkinSeq")) ?? 0,
     };
 
+    let replace = false;
     for (let attempt = 0; attempt < 2; attempt++) {
       const sentAt = Date.now();
       const snap = await deviceApi.snapshot(token, since);
@@ -221,20 +233,28 @@ export class SyncEngine {
 
       // Acara check-in berganti: data lama tidak berlaku, unduh ulang dari nol.
       if (storedEvent && storedEvent.id !== snap.event.id && (since.rev > 0 || since.seq > 0)) {
-        await db.transaction("rw", [db.guests, db.events], async () => {
-          await db.guests.clear();
-          await db.events.clear();
-        });
+        // Data lama baru dibuang setelah yang baru diterima, supaya sinyal yang putus di tengahnya tidak
+        // meninggalkan HP tanpa daftar tamu.
+        replace = true;
         since = { rev: 0, seq: 0 };
         continue;
       }
 
-      const isFull = since.rev === 0;
+      const isFull = since.rev === 0 || !!snap.reset;
       await db.transaction(
         "rw",
-        [db.guests, db.groups, db.sessions, db.events, db.devices, db.outbox, db.meta],
+        [db.guests, db.groups, db.sessions, db.events, db.devices, db.outbox, db.walkins, db.meta],
         async () => {
-          if (isFull) await db.guests.clear();
+          if (snap.reset) {
+            await requeueLost(snap);
+            this.rerun = true;
+          }
+          if (replace || snap.reset) await db.events.clear();
+          if (isFull) {
+            await db.guests.clear();
+            // Tamu baru dari HP ini yang belum terkirim belum ada di data server.
+            await db.guests.bulkPut((await db.walkins.toArray()).map(walkinToGuest));
+          }
           const toDelete: string[] = [];
           const toPut: SnapshotGuest[] = [];
           for (const guest of snap.guests) {
@@ -262,13 +282,64 @@ export class SyncEngine {
 
           await setMeta("event", snap.event);
           await setMeta("protocol", snap.protocol);
-          await setMeta("guestRev", Math.max(since.rev, snap.guestRev));
-          await setMeta("checkinSeq", Math.max(since.seq, snap.checkinSeq));
+          await setMeta(
+            "guestRev",
+            snap.reset ? snap.guestRev : Math.max(since.rev, snap.guestRev),
+          );
+          await setMeta(
+            "checkinSeq",
+            snap.reset ? snap.checkinSeq : Math.max(since.seq, snap.checkinSeq),
+          );
         },
       );
       return;
     }
   }
+}
+
+/**
+ * Database dipulihkan dari cadangan: check-in dan tamu baru dari HP ini yang hilang di server masuk
+ * antrean lagi. Server mengenali id-nya, jadi yang ternyata masih ada tidak tercatat dua kali.
+ */
+async function requeueLost(snap: SnapshotResponse) {
+  const auth = await getMeta("auth");
+  const kept = new Set(snap.events.map((e) => e.id));
+  const lost = await db.events
+    .filter((e) => e.deviceId === auth?.deviceId && e.eventId === snap.event.id && !kept.has(e.id))
+    .toArray();
+  const known = new Set(snap.guests.map((g) => g.id));
+  for (const [i, event] of lost.sort((a, b) => a.seq - b.seq).entries()) {
+    const createdAt = i + 1;
+    const { id, guestId, eventId, targetId, scannedAt } = event;
+    const base = { id, guestId, eventId, scannedAt, createdAt };
+    if (event.kind === "checkin") {
+      const { pax, method } = event;
+      await db.outbox.put({ ...base, kind: "checkin", pax: pax ?? 1, method: method ?? "qr" });
+      const guest = known.has(guestId) ? undefined : await db.guests.get(guestId);
+      if (guest?.source === "walkin") {
+        const { displayName, groupId, isRombongan, usherNote } = guest;
+        await db.walkins.put({
+          id: guestId,
+          eventId,
+          displayName,
+          groupId,
+          isRombongan,
+          usherNote,
+          createdAt,
+        });
+      }
+    } else if (targetId && event.kind === "undo") {
+      await db.outbox.put({ ...base, kind: "undo", targetId });
+    } else if (targetId && event.kind === "set_pax") {
+      await db.outbox.put({ ...base, kind: "set_pax", targetId, pax: event.pax ?? 1 });
+    }
+  }
+  // Yang sudah terkirim tetapi belum terlihat kembali juga ikut hilang: kirim ulang.
+  await db.outbox
+    .filter((e) => !!e.sentAt && !kept.has(e.id))
+    .modify((e) => {
+      delete e.sentAt;
+    });
 }
 
 /** Bentuk tamu walk-in yang belum terkirim sebagai tamu lokal (belum punya kode). */

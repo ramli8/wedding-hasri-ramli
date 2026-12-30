@@ -16,6 +16,12 @@ import {
 import type { z } from "zod";
 import { ApiError } from "../api.js";
 
+/**
+ * Sinyal yang menggantung tidak menjawab dan tidak gagal; tanpa batas ini satu permintaan menahan semua
+ * kiriman berikutnya sampai beberapa menit.
+ */
+export const requestTimeout = () => AbortSignal.timeout?.(30_000);
+
 async function call<T>(
   path: string,
   schema: z.ZodType<T>,
@@ -25,6 +31,7 @@ async function call<T>(
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
+      signal: requestTimeout(),
       ...init,
       headers: {
         "content-type": "application/json",

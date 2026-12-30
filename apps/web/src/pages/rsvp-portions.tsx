@@ -70,7 +70,7 @@ function Portions({
   ] as const;
   return (
     <>
-      <dl className="divide-y">
+      <dl>
         {parts.map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
             <dt className="text-muted-foreground">{label}</dt>
@@ -147,7 +147,6 @@ function PortionsForm({ config, onDone }: { config: PortionConfig; onDone: () =>
               maxLength={6}
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              className="h-11 text-base md:h-9 md:text-sm"
             />
           )}
         </Field>

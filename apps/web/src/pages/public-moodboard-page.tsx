@@ -35,7 +35,7 @@ export function PublicMoodboardPage() {
           </div>
         )}
         {query.data && (
-          <div className="px-4 pt-[env(safe-area-inset-top)]">
+          <div className="pt-[env(safe-area-inset-top)]">
             <MoodboardView board={query.data} />
             <div className="mx-auto mt-10 flex max-w-3xl justify-center print:hidden">
               <Button variant="outline" onClick={() => window.print()}>

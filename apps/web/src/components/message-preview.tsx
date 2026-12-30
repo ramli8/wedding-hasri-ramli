@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { DEFAULT_SEO_TITLE, renderSeoText, type Settings } from "@wedding/shared";
 import { CheckCheck } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Segmented } from "@/components/kit/segmented";
 import { seoQuery, settingsQuery } from "../lib/queries.js";
 
 type App = "whatsapp" | "instagram";
@@ -18,28 +19,16 @@ export function MessagePreview({ text, guestName }: { text: string; guestName: s
   const card = linkCard(seo.data, settings.data, guestName);
 
   return (
-    <div className="grid gap-2">
-      <div role="tablist" aria-label="Aplikasi" className="flex gap-1 rounded-lg bg-muted p-1">
-        {(
-          [
-            ["whatsapp", "WhatsApp"],
-            ["instagram", "Instagram"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={app === value}
-            onClick={() => setApp(value)}
-            className={`min-h-9 flex-1 rounded-md text-sm font-medium transition-colors ${
-              app === value ? "bg-background shadow-sm" : "text-muted-foreground"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+    <div className="grid gap-3">
+      <Segmented
+        label="Aplikasi"
+        options={[
+          { value: "whatsapp", label: "WhatsApp" },
+          { value: "instagram", label: "Instagram" },
+        ]}
+        value={app}
+        onChange={setApp}
+      />
 
       {app === "whatsapp" ? (
         <WhatsAppChat text={text} card={card} />
@@ -131,8 +120,8 @@ function CardImage({ image, className }: { image: string | null; className: stri
 
 function WhatsAppChat({ text, card }: { text: string; card: Card }) {
   return (
-    <div className="rounded-lg bg-[#efeae2] p-3 text-[#111b21]">
-      <div className="ms-auto max-w-[min(100%,22rem)] rounded-lg rounded-tr-none bg-[#d9fdd3] p-1 shadow-sm">
+    <div className="rounded-2xl bg-[#efeae2] p-3 text-[#111b21]">
+      <div className="ms-auto max-w-[min(100%,22rem)] rounded-lg rounded-tr-none bg-[#d9fdd3] p-1">
         {hasLink(text) && (
           <div className="mb-1 overflow-hidden rounded-md bg-[#c8ecc0]">
             <CardImage image={card.image} className="aspect-[1.91/1] w-full" />
@@ -160,7 +149,7 @@ function WhatsAppChat({ text, card }: { text: string; card: Card }) {
 
 function InstagramChat({ text, card }: { text: string; card: Card }) {
   return (
-    <div className="grid justify-items-end gap-1.5 rounded-lg bg-white p-3 text-[#000]">
+    <div className="grid justify-items-end gap-1.5 rounded-2xl bg-white p-3 text-[#000] dark:p-4">
       <p className="max-w-[min(100%,20rem)] rounded-[22px] bg-[#3797f0] px-3.5 py-2 text-[14px] leading-[1.35] break-words whitespace-pre-wrap text-white">
         {formatted(text, { whatsapp: false, linkClass: "text-white" })}
       </p>

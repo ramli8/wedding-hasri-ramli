@@ -1,20 +1,21 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { GuestUpload } from "@wedding/shared";
 import { Download, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Pagination } from "@/components/kit/pagination";
-import { ListBar, Panel } from "@/components/kit/panel";
+import { Panel } from "@/components/kit/panel";
+import { HeaderTools } from "@/components/page-header";
 import { adminApi, downloads } from "../lib/admin-api.js";
-import { formatDateTime } from "../lib/datetime.js";
+import { formatShortDateTime } from "../lib/datetime.js";
 import { guestUploadsQuery, useRefresh } from "../lib/queries.js";
 
 const PAGE_SIZE = 24;
 
 /** Foto kiriman tamu dari halaman undangan: dilihat, diunduh, dan dihapus di sini. */
-export function GuestUploads({ tabs }: { tabs: ReactNode }) {
+export function GuestUploads() {
   const [page, setPage] = useState(1);
   const [viewing, setViewing] = useState<GuestUpload | null>(null);
   const [deleting, setDeleting] = useState<GuestUpload | null>(null);
@@ -30,30 +31,23 @@ export function GuestUploads({ tabs }: { tabs: ReactNode }) {
 
   return (
     <>
-      <ListBar
-        tabs={tabs}
-        tools={
-          zipParts > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {Array.from({ length: zipParts }, (_, i) => i + 1).map((part) => (
-                <Button key={part} variant="outline" size="lg" asChild>
-                  <a href={downloads.guestUploadsZip(part)}>
-                    {zipParts > 1 ? `Unduh ZIP ${part}` : "Unduh ZIP"}
-                  </a>
-                </Button>
-              ))}
-            </div>
-          )
-        }
-      />
+      {zipParts > 0 && (
+        <HeaderTools>
+          {Array.from({ length: zipParts }, (_, i) => i + 1).map((part) => (
+            <Button key={part} variant="outline" size="lg" asChild>
+              <a href={downloads.guestUploadsZip(part)}>
+                {zipParts > 1 ? `ZIP ${part}` : "Unduh ZIP"}
+              </a>
+            </Button>
+          ))}
+        </HeaderTools>
+      )}
 
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
 
       <Panel padded>
         {list.data && total === 0 ? (
-          <p className="py-4 text-center text-muted-foreground">
-            Belum ada foto. Tamu bisa mengirim foto mulai hari acara.
-          </p>
+          <p className="py-4 text-center text-muted-foreground">Belum ada foto</p>
         ) : (
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
             {list.data?.items.map((photo) => (
@@ -61,9 +55,9 @@ export function GuestUploads({ tabs }: { tabs: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setViewing(photo)}
-                  className="group grid w-full gap-2 rounded-xl text-start focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                  className="group grid w-full gap-2 rounded-2xl text-start focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
-                  <span className="block overflow-hidden rounded-lg bg-muted">
+                  <span className="block overflow-hidden rounded-2xl bg-muted">
                     <img
                       src={photo.media.thumb}
                       alt={`Foto dari ${photo.guestName}`}
@@ -72,9 +66,11 @@ export function GuestUploads({ tabs }: { tabs: ReactNode }) {
                     />
                   </span>
                   <span className="grid gap-0.5 px-0.5">
-                    <span className="truncate text-sm font-medium">{photo.guestName}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {[photo.groupName, formatDateTime(photo.createdAt)]
+                    <span className="truncate text-[0.9375rem] font-semibold">
+                      {photo.guestName}
+                    </span>
+                    <span className="truncate text-sm text-muted-foreground">
+                      {[photo.groupName, formatShortDateTime(photo.createdAt)]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
@@ -101,7 +97,7 @@ export function GuestUploads({ tabs }: { tabs: ReactNode }) {
               width={viewing.media.width}
               height={viewing.media.height}
               alt={`Foto dari ${viewing.guestName}`}
-              className="mx-auto h-auto max-h-[60vh] w-auto max-w-full rounded-lg border object-contain"
+              className="mx-auto h-auto max-h-[60vh] w-auto max-w-full rounded-2xl object-contain"
             />
             <DialogActions>
               <Button

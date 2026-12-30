@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +18,12 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
+/** Menandai isian dialog berubah dari kontrol yang tidak memicu input/change, mis. unggahan foto. */
+export const DialogDirtyContext = createContext<() => void>(() => {});
+
+/** Tombol di formulir yang mengubah isian: pilihan, +/−, tambah atau hapus baris. */
+const FORM_BUTTON = 'form button:not([type="submit"]):not([aria-haspopup])';
+
 type DialogProps = {
   open: boolean;
   onClose: () => void;
@@ -32,8 +38,8 @@ type DialogProps = {
 
 /**
  * Baris tombol di dasar dialog (Batal lalu aksi utama). Di HP tetap satu baris supaya lembar tidak
- * banyak tertutup: tombol terakhir (aksi utama) melebar, Batal selebar isinya. Menempel di dasar
- * lembar dan memberi bayangan selama masih ada isian di bawahnya (lihat styles.css).
+ * banyak tertutup: tombol terakhir (aksi utama) melebar. Menempel di dasar lembar dan isian di
+ * atasnya memudar selama masih bisa digulir (lihat styles.css).
  */
 export function DialogActions({ children }: { children: ReactNode }) {
   return (
@@ -43,8 +49,9 @@ export function DialogActions({ children }: { children: ReactNode }) {
   );
 }
 
-/** Huruf judul yang sama dengan judul halaman (`PageHeader`). */
-export const DIALOG_TITLE = "pe-6 font-serif text-2xl leading-tight font-normal break-words";
+/** Huruf judul yang sama dengan judul rincian (`DetailPanel`). */
+export const DIALOG_TITLE =
+  "flex min-h-10.5 items-center pe-13 text-[1.375rem] leading-tight font-semibold tracking-[-0.015em] break-words";
 
 /** Berapa lama setelah Simpan ditekan pesan galat yang muncul masih dianggap hasil Simpan itu. */
 const SUBMIT_ERROR_WINDOW_MS = 15_000;
@@ -68,6 +75,9 @@ export function Dialog({
   children,
 }: DialogProps) {
   const dirty = useRef(false);
+  const markDirty = useCallback(() => {
+    dirty.current = true;
+  }, []);
   const [confirming, setConfirming] = useState(false);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const submittedAt = useRef(0);
@@ -124,11 +134,11 @@ export function Dialog({
     <>
       <ShadcnDialog open={open} onOpenChange={(next) => !next && requestClose()}>
         <DialogContent
-          onInputCapture={() => {
-            dirty.current = true;
-          }}
-          onChangeCapture={() => {
-            dirty.current = true;
+          onInputCapture={markDirty}
+          onChangeCapture={markDirty}
+          onClickCapture={(event) => {
+            const button = (event.target as Element).closest(FORM_BUTTON);
+            if (button && !button.closest("[data-pick-file]")) markDirty();
           }}
           ref={setContent}
           // Mengetuk notifikasi (tombol "Urungkan") bukan ketukan di luar dialog.
@@ -147,7 +157,7 @@ export function Dialog({
           className={cn(
             "max-h-[calc(100dvh-2rem)] overflow-y-auto",
             wide && "sm:max-w-2xl",
-            "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[92dvh] max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+            "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[92dvh] max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:p-5 max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]",
           )}
         >
           <DialogHeader className="text-start">
@@ -156,7 +166,7 @@ export function Dialog({
               {description ?? lastTitle.current}
             </DialogDescription>
           </DialogHeader>
-          {children}
+          <DialogDirtyContext value={markDirty}>{children}</DialogDirtyContext>
         </DialogContent>
       </ShadcnDialog>
 

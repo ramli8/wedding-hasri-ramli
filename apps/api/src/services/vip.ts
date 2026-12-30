@@ -22,7 +22,10 @@ export async function vipFeed(db: Db, limit = 50): Promise<VipFeed> {
       seq: checkinEvents.seq,
       guestName: guests.displayName,
       groupName: guestGroups.name,
-      pax: checkinEvents.pax,
+      // Jumlah yang sudah diperbaiki penjaga atau admin (perubahan terakhir), seperti resolveCheckins.
+      pax: sql<
+        number | null
+      >`coalesce((select s.pax from checkin_events s where s.kind = 'set_pax' and s.target_id = ${checkinEvents.id} order by s.scanned_at desc, s.id desc limit 1), ${checkinEvents.pax})`,
       scannedAt: checkinEvents.scannedAt,
     })
     .from(checkinEvents)

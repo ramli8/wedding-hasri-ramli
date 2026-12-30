@@ -9,7 +9,7 @@ import {
 } from "@wedding/shared";
 import { parse } from "csv-parse/sync";
 import { stringify } from "csv-stringify/sync";
-import { asc, inArray, isNotNull, isNull } from "drizzle-orm";
+import { asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { events, groupEvents, guestEvents, guestGroups, guests } from "../db/schema.js";
 import { generateUniqueCodes } from "../domain/guest-code.js";
@@ -119,17 +119,30 @@ async function analyze(db: Db, csv: string) {
     .from(guestGroups);
   const knownGroups = new Set(groupRows.map((g) => g.name.toLowerCase()));
   const existing = await db
-    .select({ displayName: guests.displayName, phone: guests.phone, instagram: guests.instagram })
+    .select({
+      displayName: guests.displayName,
+      phone: guests.phone,
+      instagram: guests.instagram,
+      code: guests.code,
+      groupName: guestGroups.name,
+    })
     .from(guests)
+    .leftJoin(guestGroups, eq(guestGroups.id, guests.groupId))
     .where(isNull(guests.deletedAt));
   const phoneOwner = new Map<string, string>();
   const instagramOwner = new Map<string, string>();
+  const codeOwner = new Map<string, string>();
+  // Tanpa HP dan Instagram, nama dan kelompok yang sama dianggap orang yang sama.
+  const nameKey = (name: string, group: string | null) =>
+    `${name.trim().toLowerCase()}|${(group ?? "").toLowerCase()}`;
+  const names = new Map<string, string>();
   for (const g of existing) {
+    if (g.code) codeOwner.set(g.code, `tamu "${g.displayName}"`);
+    names.set(nameKey(g.displayName, g.groupName), `tamu "${g.displayName}"`);
     if (g.phone) phoneOwner.set(g.phone, `tamu "${g.displayName}"`);
     if (g.instagram) instagramOwner.set(g.instagram, `tamu "${g.displayName}"`);
   }
 
-  const newGroups = new Map<string, string>(); // lowercase → nama asli
   // Baris contoh dari template Excel dilewati, tapi nomor barisnya tetap dihitung.
   const rows: Candidate[] = records.flatMap((record, index) => {
     if (isExampleRow(record)) return [];
@@ -167,10 +180,6 @@ async function analyze(db: Db, csv: string) {
     });
     if (!parsed.success) for (const issue of parsed.error.issues) fail(issue.message);
 
-    if (groupName && !knownGroups.has(groupName.toLowerCase())) {
-      newGroups.set(groupName.toLowerCase(), newGroups.get(groupName.toLowerCase()) ?? groupName);
-    }
-
     let status: Candidate["status"] = failed ? "error" : "ok";
     if (parsed.success && !failed) {
       const { phone, instagram } = parsed.data;
@@ -179,10 +188,19 @@ async function analyze(db: Db, csv: string) {
       if (instagram && instagramOwner.has(instagram)) {
         clash.push(`Instagram sama dengan ${instagramOwner.get(instagram)}`);
       }
+      // Hasil ekspor yang diimpor lagi membawa kode tamunya.
+      const code = record.kode?.trim().toUpperCase();
+      const key = nameKey(parsed.data.displayName, groupName);
+      if (clash.length === 0 && code && codeOwner.has(code)) {
+        clash.push(`Kode sama dengan ${codeOwner.get(code)}`);
+      } else if (clash.length === 0 && !phone && !instagram && names.has(key)) {
+        clash.push(`Nama dan kelompok sama dengan ${names.get(key)}`);
+      }
       if (clash.length) {
         status = "duplicate";
         messages.push(...clash);
       }
+      if (!names.has(key)) names.set(key, `baris ${line}`);
       if (phone && !phoneOwner.has(phone)) phoneOwner.set(phone, `baris ${line}`);
       if (instagram && !instagramOwner.has(instagram))
         instagramOwner.set(instagram, `baris ${line}`);
@@ -199,7 +217,16 @@ async function analyze(db: Db, csv: string) {
   });
 
   const examplesSkipped = records.filter((record) => isExampleRow(record)).length;
-  return { rows, newGroups: [...newGroups.values()], examplesSkipped };
+  /** Kelompok yang belum ada di baris-baris ini; baris yang tidak diimpor tidak membuat kelompok. */
+  const newGroups = (chosen: Candidate[]): string[] => {
+    const found = new Map<string, string>(); // lowercase → nama asli
+    for (const { groupName } of chosen) {
+      const key = groupName?.toLowerCase();
+      if (groupName && key && !knownGroups.has(key) && !found.has(key)) found.set(key, groupName);
+    }
+    return [...found.values()];
+  };
+  return { rows, newGroups, examplesSkipped };
 }
 
 export async function previewImport(db: Db, csv: string): Promise<ImportPreview> {
@@ -218,7 +245,7 @@ export async function previewImport(db: Db, csv: string): Promise<ImportPreview>
       isRombongan: row.data?.isRombongan ?? null,
       isBalasKondangan: row.data?.isBalasKondangan ?? null,
     })),
-    newGroups,
+    newGroups: newGroups(rows.filter((row) => row.status === "ok")),
     counts,
     examplesSkipped,
   };
@@ -229,11 +256,12 @@ export async function commitImport(
   csv: string,
   skipDuplicates: boolean,
 ): Promise<ImportCommitResponse> {
-  const { rows, newGroups } = await analyze(db, csv);
+  const { rows, newGroups: groupsIn } = await analyze(db, csv);
   const chosen = rows.filter(
     (row) => row.data && (row.status === "ok" || (row.status === "duplicate" && !skipDuplicates)),
   );
   const skipped = rows.length - chosen.length;
+  const newGroups = groupsIn(chosen);
 
   await db.transaction(async (tx) => {
     await lockGuestRev(tx);

@@ -22,7 +22,27 @@ export const okSchema = z.object({ ok: z.literal(true) });
 /** Jawaban rute hapus; `undoId` untuk tombol "Urungkan" di notifikasi (lihat main.tsx). */
 export const deletedSchema = okSchema.extend({ undoId: z.uuid().nullish() });
 
-export async function request<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}) {
+/** Kiriman yang masih berjalan, supaya ketukan ganda pada satu tombol tidak terkirim dua kali. */
+const inFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Tombol Simpan baru terkunci setelah layar digambar ulang; ketukan kedua yang datang sebelum itu
+ * mendapat jawaban kiriman pertama. Isi yang sama setelah jawabannya tiba tetap kiriman baru.
+ */
+export function request<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
+  const { method = "GET", body } = init;
+  if (method === "GET" || (body != null && typeof body !== "string")) {
+    return send(path, schema, init);
+  }
+  const key = `${method} ${path} ${body ?? ""}`;
+  const running = inFlight.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const sent = send(path, schema, init).finally(() => inFlight.delete(key));
+  inFlight.set(key, sent);
+  return sent;
+}
+
+async function send<T>(path: string, schema: z.ZodType<T>, init: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {

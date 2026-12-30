@@ -93,9 +93,9 @@ export function BoothPhotosPage() {
               <button
                 type="button"
                 onClick={() => setViewing(photo)}
-                className="group grid w-full gap-2 rounded-xl text-start focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="group grid w-full gap-2 rounded-2xl text-start focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
               >
-                <span className="block overflow-hidden rounded-xl border bg-muted shadow-xs">
+                <span className="block overflow-hidden rounded-2xl bg-muted">
                   <img
                     src={photo.media.thumb}
                     alt={`Foto booth ${formatDateTime(photo.takenAt)}`}
@@ -105,7 +105,7 @@ export function BoothPhotosPage() {
                 </span>
                 <span className="grid gap-0.5 px-0.5">
                   <span className="text-sm font-medium">{formatDateTime(photo.takenAt)}</span>
-                  <span className="truncate text-xs text-muted-foreground">
+                  <span className="truncate text-sm text-muted-foreground">
                     {BOOTH_FRAME_LABELS[photo.frame]}
                     {photo.deviceName ? ` · ${photo.deviceName}` : ""}
                   </span>
@@ -164,7 +164,7 @@ function ViewDialog({
             width={photo.media.width}
             height={photo.media.height}
             alt={`Foto booth ${formatDateTime(photo.takenAt)}`}
-            className="mx-auto h-auto max-h-[60vh] w-auto max-w-full rounded-lg border object-contain"
+            className="mx-auto h-auto max-h-[60vh] w-auto max-w-full rounded-2xl object-contain"
           />
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Badge variant="outline">{BOOTH_FRAME_LABELS[photo.frame]}</Badge>
@@ -230,7 +230,7 @@ function DeleteDialog({ photo, onClose }: { photo: BoothPhoto | null; onClose: (
           <img
             src={photo.media.thumb}
             alt=""
-            className="aspect-[3/2] w-full rounded-lg border object-cover"
+            className="aspect-[3/2] w-full rounded-2xl object-cover"
           />
           <p>
             Foto dihapus permanen dari server, dan QR di cetakannya tidak bisa dibuka lagi. Salinan

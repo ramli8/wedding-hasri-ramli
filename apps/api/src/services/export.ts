@@ -104,19 +104,17 @@ export function zipFilesStream(
     },
     async pull() {
       if (finished) return;
-      const next = queue.shift();
-      if (!next) {
-        zip.end();
-        return;
-      }
-      try {
-        const data = await readFile(next.source);
+      // Berkas hilang (mis. dihapus saat ekspor berjalan) dilewati sampai ada yang terkirim: tarikan
+      // yang tidak mengirim apa pun tidak dipanggil lagi, dan unduhannya berhenti di tengah.
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const data = await readFile(next.source).catch(() => null);
+        if (!data) continue;
         const entry = new ZipPassThrough(next.name);
         zip.add(entry);
         entry.push(data, true);
-      } catch {
-        // Berkas hilang (mis. dihapus saat ekspor berjalan): dilewati.
+        return;
       }
+      zip.end();
     },
   });
 }

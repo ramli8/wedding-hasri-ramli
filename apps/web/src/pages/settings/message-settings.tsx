@@ -16,10 +16,10 @@ import { ArrowRight, RotateCcw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { Button, buttonVariants } from "@/components/kit/button";
+import { SidePanel } from "@/components/kit/detail-panel";
 import { Field } from "@/components/kit/field";
 import { Panel } from "@/components/kit/panel";
 import { Select } from "@/components/kit/select";
-import { TabBar } from "@/components/kit/tab-bar";
 import { useUnsaved } from "@/components/kit/unsaved";
 import { useCaretInsert, VariableChips } from "@/components/kit/variable-chips";
 import { MessagePreview } from "@/components/message-preview";
@@ -28,9 +28,6 @@ import { adminApi } from "../../lib/admin-api.js";
 import { coupleNames, MESSAGE_KINDS } from "../../lib/message.js";
 import { eventsQuery, settingsQuery, thanksTemplateQuery, useRefresh } from "../../lib/queries.js";
 import { SettingsPage } from "./settings-layout.js";
-
-/** Laptop: isi pesan dan pratinjaunya berdampingan. */
-const EDITOR = "grid items-start gap-4 @5xl/content:grid-cols-2";
 
 const SAMPLE_GUEST = "Bpk. Budi & Keluarga";
 
@@ -70,20 +67,12 @@ export function MessageSettings() {
 
   return (
     <SettingsPage>
-      {/* HP: dua kotak pilih, supaya tidak ada dua baris tab bertumpuk. */}
-      <div className="flex items-center gap-2 @4xl/content:gap-6">
-        <TabBar
-          label="Jenis pesan"
-          value={kind}
-          onChange={(jenis) => go({ acara: selected?.id, jenis })}
-          items={TABS}
-          className="flex-1 @max-4xl/content:hidden"
-        />
+      <div className="flex items-center gap-2 max-md:*:bg-card! md:px-3">
         <Select
           aria-label="Jenis pesan"
           value={kind}
           onChange={(event) => go({ acara: selected?.id, jenis: event.target.value as Kind })}
-          className="min-w-0 flex-1 bg-card @4xl/content:hidden"
+          className="min-w-0 flex-1"
         >
           {TABS.map((tab) => (
             <option key={tab.value} value={tab.value}>
@@ -96,7 +85,7 @@ export function MessageSettings() {
             aria-label="Acara"
             value={selected.id}
             onChange={(event) => go({ acara: event.target.value })}
-            className="min-w-0 bg-card @max-4xl/content:flex-1 @4xl/content:w-48"
+            className="min-w-0 flex-1"
           >
             {list.map((event) => (
               <option key={event.id} value={event.id}>
@@ -133,7 +122,7 @@ function EventMessages({
         <p className="text-muted-foreground">Memuat…</p>
       ) : !selected ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-muted-foreground">
             {kind === "pengingat"
               ? "Belum ada acara dengan RSVP. Nyalakan RSVP pada acara di menu Acara."
               : "Belum ada acara. Pesan undangan dibuat otomatis setiap kali Anda menambah acara."}
@@ -165,7 +154,7 @@ function MessageForm({
   settings: Settings | null | undefined;
 }) {
   const refresh = useRefresh();
-  const { defaultText, label } = MESSAGE_KINDS[kind];
+  const { defaultText } = MESSAGE_KINDS[kind];
   const saved = MESSAGE_KINDS[kind].saved(event) || defaultText;
   const [text, setText] = useState(saved);
   const template = useCaretInsert(text, setText);
@@ -198,9 +187,9 @@ function MessageForm({
   });
 
   return (
-    <div className={EDITOR}>
-      <Panel title={label} count={event.name}>
-        <form onSubmit={onSubmit} className="grid gap-4 p-4 md:px-5">
+    <>
+      <Panel padded>
+        <form onSubmit={onSubmit} className="grid gap-4">
           <Field label="Isi pesan">
             {(id) => (
               <Textarea
@@ -208,7 +197,7 @@ function MessageForm({
                 ref={template.ref}
                 value={text}
                 spellCheck={false}
-                className={`${kind === "undangan" ? "min-h-96" : "min-h-64"} text-sm leading-relaxed`}
+                className={`${kind === "undangan" ? "min-h-96" : "min-h-64"} leading-relaxed`}
                 onChange={(e) => setText(e.target.value)}
                 onSelect={template.trackCaret}
               />
@@ -224,16 +213,16 @@ function MessageForm({
             {text !== defaultText && (
               <Button variant="outline" onClick={() => setText(defaultText)}>
                 <RotateCcw aria-hidden />
-                Kembalikan ke contoh bawaan
+                Pakai pesan bawaan
               </Button>
             )}
           </div>
         </form>
       </Panel>
-      <Panel title="Pratinjau" padded>
+      <SidePanel title="Pratinjau">
         <MessagePreview text={preview} guestName={SAMPLE_GUEST} />
-      </Panel>
-    </div>
+      </SidePanel>
+    </>
   );
 }
 
@@ -276,9 +265,9 @@ function ThanksForm({ saved, settings }: { saved: string; settings: Settings | n
   });
 
   return (
-    <div className={EDITOR}>
-      <Panel title="Terima kasih">
-        <form onSubmit={onSubmit} className="grid gap-4 p-4 md:px-5">
+    <>
+      <Panel padded>
+        <form onSubmit={onSubmit} className="grid gap-4">
           <Field label="Isi pesan">
             {(id) => (
               <Textarea
@@ -286,7 +275,7 @@ function ThanksForm({ saved, settings }: { saved: string; settings: Settings | n
                 ref={template.ref}
                 value={text}
                 spellCheck={false}
-                className="min-h-48 text-sm leading-relaxed"
+                className="min-h-48 leading-relaxed"
                 onChange={(e) => setText(e.target.value)}
                 onSelect={template.trackCaret}
               />
@@ -302,15 +291,15 @@ function ThanksForm({ saved, settings }: { saved: string; settings: Settings | n
             {text !== DEFAULT_THANKS_TEMPLATE && (
               <Button variant="outline" onClick={() => setText(DEFAULT_THANKS_TEMPLATE)}>
                 <RotateCcw aria-hidden />
-                Kembalikan ke contoh bawaan
+                Pakai pesan bawaan
               </Button>
             )}
           </div>
         </form>
       </Panel>
-      <Panel title="Pratinjau" padded>
+      <SidePanel title="Pratinjau">
         <MessagePreview text={preview} guestName={SAMPLE_GIVER} />
-      </Panel>
-    </div>
+      </SidePanel>
+    </>
   );
 }

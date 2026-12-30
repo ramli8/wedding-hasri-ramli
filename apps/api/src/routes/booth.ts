@@ -21,6 +21,7 @@ import {
   saveBoothPhoto,
 } from "../services/booth.js";
 import { touchDevice } from "../services/devices.js";
+import { todayWib } from "../services/received-gifts.js";
 import { withUndo } from "../services/undo.js";
 
 const MAX_MB = BOOTH_MAX_UPLOAD_BYTES / (1024 * 1024);
@@ -89,7 +90,7 @@ export function boothAdminRoutes({ db, config }: AppDeps) {
       c.json(await listBoothPhotos(db, c.req.valid("query"))),
     )
     .get("/photos.zip", async (c) => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayWib();
       c.header("content-disposition", `attachment; filename="photobooth-${today}.zip"`);
       c.header("content-type", "application/zip");
       c.header("cache-control", "no-store");

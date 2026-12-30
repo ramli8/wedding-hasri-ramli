@@ -4,8 +4,9 @@ import {
   type RundownItem,
   type RundownItemData,
   shiftTime,
+  timeInDay,
 } from "@wedding/shared";
-import { and, asc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { events, rundownConfig, rundownItems, vendors } from "../db/schema.js";
 import { AppError } from "../http/errors.js";
@@ -105,6 +106,10 @@ export async function shiftRundown(db: Db, id: string, minutes: number) {
       .from(rundownItems)
       .where(and(eq(rundownItems.eventId, from.eventId), gte(rundownItems.time, from.time)))
       .for("update");
+    // Jam yang mentok di 00:00 atau 23:59 menghapus jarak antarkegiatan dan tidak bisa dikembalikan.
+    if (later.some((row) => !timeInDay(row.time, minutes))) {
+      throw new AppError(409, "CONFLICT", "Ada kegiatan yang akan lewat tengah malam");
+    }
     const now = new Date();
     for (const row of later) {
       await tx
@@ -133,7 +138,7 @@ export async function publicRundown(db: Db): Promise<PublicRundown> {
           picPhone: vendors.picPhone,
         })
         .from(vendors)
-        .where(inArray(vendors.id, vendorIds))
+        .where(and(inArray(vendors.id, vendorIds), isNull(vendors.deletedAt)))
     : [];
   const vendorById = new Map(vendorRows.map((v) => [v.id, v]));
   return {

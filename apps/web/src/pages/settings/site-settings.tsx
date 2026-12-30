@@ -13,7 +13,7 @@ import {
   SITE_NAME_MAX,
 } from "@wedding/shared";
 import { type FormEvent, useId, useRef, useState } from "react";
-import { ImageField } from "@/components/image-field";
+import { ImageField, useUploading } from "@/components/image-field";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
 import { Field } from "@/components/kit/field";
@@ -26,7 +26,6 @@ import { seoQuery, settingsQuery, useRefresh } from "../../lib/queries.js";
 import { SettingsPage } from "./settings-layout.js";
 
 const SAMPLE_GUEST = "Bpk. Budi & Keluarga";
-const INPUT = "h-11 text-base md:h-9 md:text-sm";
 
 /** Kartu tautan seperti di WhatsApp; gambar dipotong tengah persis seperti di server (ogSize). */
 function LinkCard(props: {
@@ -37,8 +36,8 @@ function LinkCard(props: {
 }) {
   const size = props.image ? ogSize(props.image.width, props.image.height) : null;
   return (
-    <div className="overflow-hidden rounded-lg bg-[#d9fdd3] p-1 text-[#111b21] shadow-sm">
-      <div className="overflow-hidden rounded-md bg-[#c8ecc0]">
+    <div className="overflow-hidden rounded-xl bg-[#d9fdd3] p-1 text-[#111b21]">
+      <div className="overflow-hidden rounded-lg bg-[#c8ecc0]">
         {props.image ? (
           <img
             src={props.image.thumb}
@@ -66,9 +65,10 @@ function LinkCard(props: {
 export function SiteSettings() {
   const settings = useQuery(settingsQuery);
   const seo = useQuery(seoQuery);
+  // Yang sudah termuat tetap tampil walau penyegarannya gagal: isiannya jangan hilang.
+  if (settings.data !== undefined && seo.data)
+    return <SiteForm settings={settings.data} seo={seo.data} />;
   const error = settings.error ?? seo.error;
-  if (!error && settings.isSuccess && seo.isSuccess)
-    return <SiteForm settings={settings.data ?? null} seo={seo.data} />;
   return (
     <SettingsPage>
       {error ? (
@@ -88,17 +88,48 @@ function hostOf(url: string) {
   }
 }
 
+type SiteValues = {
+  siteName: string;
+  brideName: string;
+  groomName: string;
+  publicBaseUrl: string;
+  logo: MediaRef | null;
+  image: MediaRef | null;
+  title: string;
+  description: string;
+};
+
+const siteValues = (settings: Settings | null, seo: Seo): SiteValues => ({
+  siteName: settings?.siteName ?? "",
+  brideName: settings?.brideName ?? "",
+  groomName: settings?.groomName ?? "",
+  publicBaseUrl: settings?.publicBaseUrl ?? "",
+  logo: seo.logo,
+  image: seo.image,
+  title: seo.title,
+  description: seo.description,
+});
+
+const plain = (value: string | MediaRef | null) =>
+  typeof value === "string" ? value.trim() : (value?.id ?? null);
+
+/** Isian yang diubah admin saja; sisanya mengikuti server. */
+const editsOf = (form: SiteValues, loaded: SiteValues): Partial<SiteValues> =>
+  Object.fromEntries(
+    Object.entries(form).filter(
+      ([key, value]) => plain(value) !== plain(loaded[key as keyof SiteValues]),
+    ),
+  );
+
 function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
   const refresh = useRefresh();
   const queryClient = useQueryClient();
-  const [siteName, setSiteName] = useState(settings?.siteName ?? "");
-  const [brideName, setBrideName] = useState(settings?.brideName ?? "");
-  const [groomName, setGroomName] = useState(settings?.groomName ?? "");
-  const [publicBaseUrl, setPublicBaseUrl] = useState(settings?.publicBaseUrl ?? "");
-  const [logo, setLogo] = useState<MediaRef | null>(seo.logo);
-  const [image, setImage] = useState<MediaRef | null>(seo.image);
-  const [title, setTitle] = useState(seo.title);
-  const [description, setDescription] = useState(seo.description);
+  const uploading = useUploading();
+  const [loaded, setLoaded] = useState(() => siteValues(settings, seo));
+  const [form, setForm] = useState(loaded);
+  const { siteName, brideName, groomName, publicBaseUrl, logo, image, title, description } = form;
+  const set = (patch: Partial<SiteValues>) => setForm((current) => ({ ...current, ...patch }));
+  const setTitle = (next: string) => set({ title: next });
   const [submitted, setSubmitted] = useState(false);
 
   // Variabel disisipkan di posisi kursor terakhir pada kolom judul.
@@ -118,21 +149,32 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
   const save = useMutation({
     // Data pernikahan dulu: pengaturan kartu link ditolak server selama data itu belum ada.
     mutationFn: async () => {
+      // Dikirim utuh, jadi yang tidak diubah diambil dari server saat itu: admin lain bisa saja baru
+      // mengganti foto atau judulnya.
+      const [latestSettings, latestSeo] = await Promise.all([
+        queryClient.fetchQuery({ ...settingsQuery, staleTime: 0, retry: false }),
+        queryClient.fetchQuery({ ...seoQuery, staleTime: 0, retry: false }),
+      ]);
+      const next = { ...siteValues(latestSettings, latestSeo), ...editsOf(form, loaded) };
       await adminApi.settings.save({
-        siteName,
-        brideName,
-        groomName,
-        publicBaseUrl: publicBaseUrl.trim(),
+        siteName: next.siteName,
+        brideName: next.brideName,
+        groomName: next.groomName,
+        publicBaseUrl: next.publicBaseUrl.trim(),
       });
-      return adminApi.seo.save({
-        title,
-        description,
-        imageMediaId: image?.id ?? null,
-        logoMediaId: logo?.id ?? null,
+      await adminApi.seo.save({
+        title: next.title,
+        description: next.description,
+        imageMediaId: next.image?.id ?? null,
+        logoMediaId: next.logo?.id ?? null,
       });
+      return next;
     },
     meta: { toast: "Pengaturan situs disimpan" },
-    onSuccess: async () => {
+    onSuccess: async (next) => {
+      setLoaded(next);
+      // Yang diketik lagi selama menyimpan tetap menjadi isian.
+      setForm((current) => ({ ...next, ...editsOf(current, form) }));
       await Promise.all([
         refresh("settings"),
         refresh("seo"),
@@ -140,19 +182,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
       ]);
     },
   });
-  const changed = (value: string, stored: string | null | undefined) =>
-    value.trim() !== (stored ?? "").trim();
-  useUnsaved(
-    changed(siteName, settings?.siteName) ||
-      changed(brideName, settings?.brideName) ||
-      changed(groomName, settings?.groomName) ||
-      // Server membuang garis miring di ujung alamat.
-      changed(publicBaseUrl.trim().replace(/\/+$/, ""), settings?.publicBaseUrl) ||
-      changed(title, seo.title) ||
-      changed(description, seo.description) ||
-      (logo?.id ?? null) !== (seo.logo?.id ?? null) ||
-      (image?.id ?? null) !== (seo.image?.id ?? null),
-  );
+  useUnsaved(Object.keys(editsOf(form, loaded)).length > 0);
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -182,12 +212,12 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
   return (
     <SettingsPage
       action={
-        <Button type="submit" form={formId} size="lg" disabled={save.isPending}>
-          {save.isPending ? "Menyimpan…" : "Simpan"}
+        <Button type="submit" form={formId} size="lg" disabled={uploading || save.isPending}>
+          {save.isPending ? "Menyimpan…" : uploading ? "Mengunggah…" : "Simpan"}
         </Button>
       }
     >
-      <form id={formId} onSubmit={onSubmit} noValidate className="grid max-w-3xl gap-4">
+      <form id={formId} onSubmit={onSubmit} noValidate className="grid gap-3 md:gap-6">
         {save.error && <Alert tone="error">{save.error.message}</Alert>}
         <Panel title="Pernikahan" padded>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -196,8 +226,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
                 <Input
                   id={id}
                   value={brideName}
-                  onChange={(e) => setBrideName(e.target.value)}
-                  className={INPUT}
+                  onChange={(e) => set({ brideName: e.target.value })}
                 />
               )}
             </Field>
@@ -206,8 +235,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
                 <Input
                   id={id}
                   value={groomName}
-                  onChange={(e) => setGroomName(e.target.value)}
-                  className={INPUT}
+                  onChange={(e) => set({ groomName: e.target.value })}
                 />
               )}
             </Field>
@@ -219,8 +247,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
                 maxLength={SITE_NAME_MAX}
                 placeholder={DEFAULT_SITE_NAME}
                 value={siteName}
-                onChange={(e) => setSiteName(e.target.value)}
-                className={INPUT}
+                onChange={(e) => set({ siteName: e.target.value })}
               />
             )}
           </Field>
@@ -234,8 +261,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
                 spellCheck={false}
                 placeholder="https://"
                 value={publicBaseUrl}
-                onChange={(e) => setPublicBaseUrl(e.target.value)}
-                className={INPUT}
+                onChange={(e) => set({ publicBaseUrl: e.target.value })}
               />
             )}
           </Field>
@@ -245,13 +271,13 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
           <ImageField
             label="Logo / ikon situs"
             value={logo}
-            onChange={setLogo}
+            onChange={(next) => set({ logo: next })}
             recommendation="PNG persegi 1:1, 1024 × 1024 px"
           />
         </Panel>
 
         <Panel title="Saat tautan dibagikan" padded>
-          <div className="rounded-lg bg-[#efeae2] p-3">
+          <div className="rounded-2xl bg-[#efeae2] p-4">
             <div className="ms-auto max-w-80">
               <LinkCard
                 title={renderSeoText(title.trim() || DEFAULT_SEO_TITLE, values)}
@@ -264,7 +290,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
           <ImageField
             label="Gambar kartu"
             value={image}
-            onChange={setImage}
+            onChange={(next) => set({ image: next })}
             recommendation="potret 4:5, 1200 × 1500 px"
           />
           <Field label={`Judul (${title.length}/${SEO_TITLE_MAX})`}>
@@ -276,7 +302,6 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
                 placeholder={DEFAULT_SEO_TITLE}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className={INPUT}
               />
             )}
           </Field>
@@ -287,8 +312,7 @@ function SiteForm({ settings, seo }: { settings: Settings | null; seo: Seo }) {
                 id={id}
                 maxLength={SEO_DESCRIPTION_MAX}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className={INPUT}
+                onChange={(e) => set({ description: e.target.value })}
               />
             )}
           </Field>

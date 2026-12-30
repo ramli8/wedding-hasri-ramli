@@ -29,6 +29,14 @@ export async function lockGuestRev(tx: Executor) {
   await tx.execute(sql`select pg_advisory_xact_lock(7302)`);
 }
 
+/**
+ * Kunci yang sama untuk `buwuh_entries.rev`: HP meja menarik catatan `rev > terakhir`. Tidak pernah
+ * dipegang bersama dua kunci di atas.
+ */
+export async function lockBuwuhRev(tx: Executor) {
+  await tx.execute(sql`select pg_advisory_xact_lock(7303)`);
+}
+
 /** Acara dengan check-in aktif (yang paling awal mulainya), atau `preferredId` bila diberikan. */
 export async function getCheckinEvent(db: Executor, preferredId?: string): Promise<EventRow> {
   const rows = await db

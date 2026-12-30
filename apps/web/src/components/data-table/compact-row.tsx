@@ -36,16 +36,19 @@ export function CompactRow<TData>({
     <>
       <span className="min-w-0 flex-1">
         <span
-          className={cn("line-clamp-2 font-semibold", done && "text-muted-foreground line-through")}
+          className={cn(
+            "line-clamp-2 text-base font-semibold",
+            done && "text-muted-foreground line-through",
+          )}
         >
           {title}
         </span>
-        <span className="flex text-[0.8125rem] font-normal text-muted-foreground">
+        <span className="flex text-[0.9375rem] font-normal text-muted-foreground">
           <span className="truncate">{lead}</span>
           {rest && <span className="shrink-0 whitespace-pre"> · {rest}</span>}
         </span>
       </span>
-      {end && <span className="shrink-0 text-end text-sm">{end}</span>}
+      {end && <span className="shrink-0 text-end text-[0.9375rem]">{end}</span>}
     </>
   );
   const className = "flex min-h-11 w-full min-w-0 items-center gap-3 text-start";
@@ -55,7 +58,10 @@ export function CompactRow<TData>({
       type="button"
       onClick={onClick}
       // Lapisan setinggi baris: mengetuk di mana pun di baris sama dengan mengetuk namanya.
-      className={cn(className, "after:absolute after:inset-0 active:after:bg-foreground/5")}
+      className={cn(
+        className,
+        "after:absolute after:inset-0 after:rounded-[1.125rem] active:after:bg-foreground/6",
+      )}
     >
       {content}
     </button>
@@ -76,7 +82,8 @@ export function TitleCell({
   onOpen?: () => void;
 }) {
   const className = cn(
-    "max-w-80 truncate font-semibold",
+    // `w-max`: kolomnya selalu selebar nama terpanjang, jadi tidak menimpa kolom di sebelahnya.
+    "w-max max-w-80 truncate text-base font-semibold",
     done && "font-normal text-muted-foreground line-through",
   );
   return (
@@ -85,14 +92,18 @@ export function TitleCell({
         <button
           type="button"
           onClick={onOpen}
-          className={cn(className, "text-start underline-offset-4 hover:underline")}
+          className={cn(className, "text-start after:absolute after:inset-0")}
         >
           {title}
         </button>
       ) : (
         <span className={className}>{title}</span>
       )}
-      {note && <span className="max-w-80 truncate text-sm text-muted-foreground">{note}</span>}
+      {note && (
+        <span className="w-max max-w-80 truncate text-[0.9375rem] text-muted-foreground">
+          {note}
+        </span>
+      )}
     </div>
   );
 }

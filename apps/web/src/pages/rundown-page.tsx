@@ -1,13 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { type RundownItem, shiftTime } from "@wedding/shared";
-import { Clock, Copy, ExternalLink, KeyRound, MoveVertical, SquarePen, Trash2 } from "lucide-react";
+import { Clock, Copy, ExternalLink, KeyRound, Link2, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { CompactRow, TitleCell } from "@/components/data-table/compact-row";
 import { DataTable } from "@/components/data-table/data-table";
-import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import { DetailNote, DetailPanel, DetailRows, useDetail } from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { FormFooter } from "@/components/kit/invitation-kit";
@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
 import { adminApi } from "../lib/admin-api.js";
 import {
   eventsQuery,
@@ -72,7 +71,7 @@ export function RundownPage() {
 
   const resetToken = useMutation({
     mutationFn: () => adminApi.rundown.resetToken(),
-    meta: { toast: "Tautan baru dibuat; tautan lama tidak berlaku" },
+    meta: { toast: "Tautan baru dibuat; tautan lama tidak berlaku", errorToast: true },
     onSuccess: () => refresh("rundown"),
   });
 
@@ -86,39 +85,41 @@ export function RundownPage() {
     }
   }
 
-  const edit = (item: RundownItem) => setEditing({ kind: "edit", item });
+  const detail = useDetail(items, (item) => item.id);
+  const current = detail.item;
   /** Penanggung jawab dan vendornya. */
   const crew = (item: RundownItem) =>
-    [item.pic, vendorName(item.vendorId)].filter(Boolean).join(" · ");
+    [item.pic, vendorName(item.vendorId)].filter(Boolean).join(", ");
+  const duration = (item: RundownItem) =>
+    item.durationMin && <span className="text-muted-foreground">{item.durationMin} menit</span>;
 
   const columns: ColumnDef<RundownItem, unknown>[] = [
     {
       id: "jam",
       header: "Jam",
-      cell: ({ row }) => <span className="font-semibold tabular-nums">{row.original.time}</span>,
-      meta: { card: "check", className: "w-28", tdClassName: "max-md:w-12" },
+      cell: ({ row }) => (
+        <span className="text-base font-semibold tabular-nums">{row.original.time}</span>
+      ),
+      meta: { card: "check", className: "w-22", tdClassName: "max-md:w-12" },
     },
     {
       id: "kegiatan",
       header: "Kegiatan",
       cell: ({ row, table }) => {
         const item = row.original;
+        const onOpen = () => detail.open(item.id);
         return isMobile ? (
           <CompactRow
             row={row}
             table={table}
             title={item.title}
-            lead={[crew(item), item.note].filter(Boolean).join(" · ")}
+            lead={crew(item)}
             details={[]}
-            end={
-              item.durationMin && (
-                <span className="text-muted-foreground">{item.durationMin} menit</span>
-              )
-            }
-            onOpen={() => edit(item)}
+            end={duration(item)}
+            onOpen={onOpen}
           />
         ) : (
-          <TitleCell title={item.title} note={item.note} onOpen={() => edit(item)} />
+          <TitleCell title={item.title} onOpen={onOpen} />
         );
       },
       meta: { card: "title" },
@@ -126,44 +127,14 @@ export function RundownPage() {
     {
       id: "pj",
       header: "Penanggung jawab",
-      cell: ({ row }) => crew(row.original),
+      cell: ({ row }) => <span className="text-muted-foreground">{crew(row.original)}</span>,
       meta: { card: "hidden" },
     },
     {
       id: "lama",
       header: "Lama",
-      cell: ({ row }) =>
-        row.original.durationMin && (
-          <span className="text-muted-foreground">
-            {row.original.durationMin} menit, sampai {endTime(row.original)}
-          </span>
-        ),
-      meta: { card: "hidden" },
-    },
-    {
-      id: "aksi",
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          <DataTableRowActions
-            actions={[
-              { label: "Ubah", icon: <SquarePen />, onSelect: () => edit(row.original) },
-              {
-                label: "Geser jam mulai dari sini",
-                icon: <MoveVertical />,
-                onSelect: () => setShifting(row.original),
-              },
-              "separator",
-              {
-                label: "Hapus",
-                icon: <Trash2 />,
-                destructive: true,
-                onSelect: () => setDeleting(row.original),
-              },
-            ]}
-          />
-        </div>
-      ),
-      meta: { card: "actions" },
+      cell: ({ row }) => duration(row.original),
+      meta: { card: "hidden", className: "text-end" },
     },
   ];
 
@@ -176,6 +147,7 @@ export function RundownPage() {
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="lg" className="max-md:hidden" disabled={!shareLink}>
+                  <Link2 aria-hidden />
                   Tautan MC
                 </Button>
               </DropdownMenuTrigger>
@@ -245,12 +217,16 @@ export function RundownPage() {
           data={rundown.data?.items ?? []}
           getRowId={(item) => item.id}
           hideToolbar
-          emptyText={rundown.isPending ? "Memuat…" : "Belum ada kegiatan. Klik “Tambah kegiatan”."}
+          selectedId={detail.markedId}
+          emptyText={rundown.isPending ? "Memuat…" : "Belum ada kegiatan"}
           tabs={{
             label: "Acara",
             all: null,
             value: eventId,
-            onChange: setEventId,
+            onChange: (id) => {
+              setEventId(id);
+              detail.reset();
+            },
             items: eventList.map((event) => ({
               value: event.id,
               label: event.name,
@@ -259,6 +235,34 @@ export function RundownPage() {
           }}
           options={ALL_ROWS}
         />
+      )}
+
+      {current && (
+        <DetailPanel
+          open
+          onClose={detail.close}
+          title={current.title}
+          note={eventList.find((event) => event.id === current.eventId)?.name}
+          onEdit={() => setEditing({ kind: "edit", item: current })}
+          more={[{ label: "Hapus", icon: <Trash2 />, onSelect: () => setDeleting(current) }]}
+          footer={
+            <Button variant="outline" size="xl" onClick={() => setShifting(current)}>
+              <Clock aria-hidden />
+              Geser jam mulai dari sini
+            </Button>
+          }
+        >
+          <DetailRows
+            rows={[
+              ["Jam mulai", current.time],
+              ["Sampai", endTime(current)],
+              ["Durasi", current.durationMin && `${current.durationMin} menit`],
+              ["Vendor", vendorName(current.vendorId)],
+              ["Penanggung jawab", current.pic],
+            ]}
+          />
+          <DetailNote>{current.note}</DetailNote>
+        </DetailPanel>
       )}
 
       <Dialog
@@ -277,7 +281,7 @@ export function RundownPage() {
         )}
       </Dialog>
       <ShiftDialog item={shifting} onClose={() => setShifting(null)} />
-      <DeleteDialog item={deleting} onClose={() => setDeleting(null)} />
+      <DeleteDialog item={deleting} onClose={() => setDeleting(null)} onDeleted={detail.close} />
     </>
   );
 }
@@ -336,7 +340,6 @@ function ItemForm({
     save.mutate();
   }
 
-  const inputClass = "h-11 text-base md:h-9 md:text-sm";
   // Vendor yang sudah dipesan lebih dulu.
   const sorted = [...vendors].sort((a, b) => Number(b.selected) - Number(a.selected));
   return (
@@ -344,13 +347,7 @@ function ItemForm({
       <div className="grid grid-cols-2 gap-4">
         <Field label="Jam mulai" required error={submitted ? errors.time : null}>
           {(id) => (
-            <Input
-              id={id}
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className={inputClass}
-            />
+            <Input id={id} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           )}
         </Field>
         <Field label="Durasi (menit)">
@@ -363,7 +360,6 @@ function ItemForm({
               max={1440}
               value={duration}
               onChange={(e) => setDuration(e.target.value)}
-              className={inputClass}
             />
           )}
         </Field>
@@ -377,7 +373,6 @@ function ItemForm({
             autoComplete="off"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className={inputClass}
           />
         )}
       </Field>
@@ -390,7 +385,6 @@ function ItemForm({
               autoComplete="off"
               value={pic}
               onChange={(e) => setPic(e.target.value)}
-              className={inputClass}
             />
           )}
         </Field>
@@ -415,7 +409,6 @@ function ItemForm({
             autoComplete="off"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className={inputClass}
           />
         )}
       </Field>
@@ -453,9 +446,8 @@ function ShiftDialog({ item, onClose }: { item: RundownItem | null; onClose: () 
                 variant={minutes === value ? "default" : "outline"}
                 aria-pressed={minutes === value}
                 onClick={() => setMinutes(value)}
-                className={cn("h-11 md:h-10 tabular-nums")}
+                className="tabular-nums"
               >
-                <Clock aria-hidden />
                 {value > 0 ? `+${value}` : value} mnt
               </Button>
             ))}
@@ -478,12 +470,21 @@ function ShiftDialog({ item, onClose }: { item: RundownItem | null; onClose: () 
   );
 }
 
-function DeleteDialog({ item, onClose }: { item: RundownItem | null; onClose: () => void }) {
+function DeleteDialog({
+  item,
+  onClose,
+  onDeleted,
+}: {
+  item: RundownItem | null;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.rundown.remove(id),
     meta: { toast: "Kegiatan dihapus" },
     onSuccess: async () => {
+      onDeleted();
       await refresh("rundown");
       onClose();
     },

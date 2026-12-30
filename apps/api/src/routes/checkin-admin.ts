@@ -60,7 +60,8 @@ export function deviceAdminRoutes({ db, config }: AppDeps) {
 export function checkinAdminRoutes({ db }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/dashboard", validate("query", dashboardQuerySchema), async (c) => {
-      return c.json(await buildDashboard(db, c.req.valid("query").eventId));
+      const { eventId, q } = c.req.valid("query");
+      return c.json(await buildDashboard(db, eventId, q));
     })
     .get("/export.xlsx", validate("query", dashboardQuerySchema), async (c) => {
       c.header("content-type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

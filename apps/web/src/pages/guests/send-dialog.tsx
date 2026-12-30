@@ -155,7 +155,7 @@ function EventMessage({
       {noLink && <NoSiteAlert />}
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor={`pesan-${event.id}`} className="text-sm leading-none font-medium">
+          <label htmlFor={`pesan-${event.id}`} className="text-sm font-medium">
             Isi pesan
           </label>
           {sentAt ? (
@@ -171,7 +171,7 @@ function EventMessage({
           spellCheck={false}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="min-h-44 text-base md:text-sm"
+          className="min-h-44"
         />
         {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
       </div>

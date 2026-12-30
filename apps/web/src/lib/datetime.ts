@@ -53,3 +53,14 @@ export function formatDateTime(iso: string | null): string {
     hourCycle: "h23",
   }).format(new Date(iso));
 }
+
+/** "28 Des, 13.02": tanpa tahun, untuk riwayat yang selalu dari bulan-bulan terakhir. */
+export const formatShortDateTime = (iso: string): string =>
+  new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(iso));

@@ -20,7 +20,6 @@ import { FlatList, FlatRow } from "@/components/kit/flat-list";
 import { Panel } from "@/components/kit/panel";
 import { TabBar } from "@/components/kit/tab-bar";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -36,8 +35,6 @@ import { type InvitationSection, SECTION_INFO } from "./sections.js";
 import { StoryList } from "./story-list.js";
 import { WishList } from "./wish-list.js";
 
-const INPUT = "h-11 bg-card text-base md:h-10 md:text-sm";
-
 /** Yang sedang diisi, supaya pratinjau membuka tempat yang memuatnya. */
 export type FocusKey = InvitationTextKey | "openingPhoto" | null;
 
@@ -50,13 +47,11 @@ type FormProps = {
   nameError: string | null;
   onToggle: (key: Section["key"], visible: boolean) => void;
   toggling: boolean;
-  /** Judul dan saklar di lembar pertama (laptop); di HP keduanya ada di judul halaman. */
-  head?: { title: string; action?: ReactNode };
 };
 
 /** Isian satu bagian undangan: lembar teks dan foto, lalu lembar daftar isinya bila ada. */
 export function SectionForm({ section, ...props }: FormProps & { section: InvitationSection }) {
-  const { draft, onFocus, head } = props;
+  const { draft, onFocus } = props;
   const { values, change } = draft;
   if (!values) return null;
   const text = (key: InvitationTextKey) => (
@@ -66,7 +61,7 @@ export function SectionForm({ section, ...props }: FormProps & { section: Invita
   switch (section) {
     case "sampul":
       return (
-        <Panel {...head} padded>
+        <Panel padded>
           <ImageField
             label="Foto sampul"
             value={values.cover.photo}
@@ -93,7 +88,7 @@ export function SectionForm({ section, ...props }: FormProps & { section: Invita
     case "cerita":
       return (
         <>
-          <Panel {...head} padded>
+          <Panel padded>
             {text("ceritaJudul")}
             <Field label="Instagram kisah lengkap">
               {(id) => (
@@ -122,18 +117,14 @@ export function SectionForm({ section, ...props }: FormProps & { section: Invita
     case "galeri":
       return (
         <>
-          <Panel {...head} padded>
-            {text("galeriJudul")}
-          </Panel>
+          <Panel padded>{text("galeriJudul")}</Panel>
           <GalleryGrid />
         </>
       );
     case "acara":
       return (
         <>
-          <Panel {...head} padded>
-            {text("acaraJudul")}
-          </Panel>
+          <Panel padded>{text("acaraJudul")}</Panel>
           <Panel>
             <FlatList>
               {(draft.events ?? []).map((event) => (
@@ -162,7 +153,7 @@ export function SectionForm({ section, ...props }: FormProps & { section: Invita
     case "foto":
       return (
         <>
-          <Panel {...head} padded>
+          <Panel padded>
             {text("fotoJudul")}
             {text("fotoPengantar")}
           </Panel>
@@ -178,7 +169,7 @@ export function SectionForm({ section, ...props }: FormProps & { section: Invita
     case "faq":
       return (
         <>
-          <Panel {...head} padded>
+          <Panel padded>
             {text("infoJudul")}
             {text("infoPengantar")}
           </Panel>
@@ -188,15 +179,13 @@ export function SectionForm({ section, ...props }: FormProps & { section: Invita
     case "ucapan":
       return (
         <>
-          <Panel {...head} padded>
-            {text("ucapanJudul")}
-          </Panel>
+          <Panel padded>{text("ucapanJudul")}</Panel>
           <GuestbookLink />
         </>
       );
     case "penutup":
       return (
-        <Panel {...head} padded>
+        <Panel padded>
           <ImageField
             label="Foto penutup"
             value={values.extras.closingPhoto}
@@ -209,17 +198,13 @@ export function SectionForm({ section, ...props }: FormProps & { section: Invita
     case "musik":
       return (
         draft.layout && (
-          <Panel {...head} padded>
+          <Panel padded>
             <MusicField music={draft.layout.music} />
           </Panel>
         )
       );
     default:
-      return (
-        <Panel {...head} padded>
-          {SECTION_INFO[section].texts.map(({ key }) => text(key))}
-        </Panel>
-      );
+      return <Panel padded>{SECTION_INFO[section].texts.map(({ key }) => text(key))}</Panel>;
   }
 }
 
@@ -252,14 +237,13 @@ function TextField({
           <Textarea
             {...shared}
             id={id}
-            className="min-h-20 bg-card text-base md:text-sm"
+            className="min-h-24"
             onChange={(event) => draft.setText(name, event.target.value)}
           />
         ) : (
           <Input
             {...shared}
             id={id}
-            className={INPUT}
             onChange={(event) => draft.setText(name, event.target.value)}
           />
         )
@@ -289,7 +273,6 @@ function InstagramInput({
       autoCorrect="off"
       spellCheck={false}
       value={value}
-      className={INPUT}
       onChange={(event) => {
         const next = event.target.value.replace(/^\s*@/, "");
         const pasted = (event.nativeEvent as InputEvent).inputType === "insertFromPaste";
@@ -308,20 +291,22 @@ const ROLES: { value: CoupleRole; label: string }[] = [
   { value: "groom", label: "Pria" },
 ];
 
-function CoupleFields({ draft, onFocus, role, onRole, nameError, head }: FormProps) {
+function CoupleFields({ draft, onFocus, role, onRole, nameError }: FormProps) {
   const profile = draft.values?.[role];
   if (!profile) return null;
   const set = (patch: Partial<ProfileValues>) => draft.change(role, patch);
   return (
-    <Panel {...head} padded>
+    <Panel padded>
       <TabBar
         label="Mempelai"
         items={ROLES}
         value={role}
         onChange={onRole}
-        className="-mt-2 max-md:mx-0 max-md:border-b-0 max-md:px-0"
+        className="max-md:*:bg-muted"
       />
       <ImageField
+        // Unggahan yang masih berjalan tetap milik mempelai yang dipilih saat fotonya diambil.
+        key={role}
         label="Foto"
         value={profile.photo}
         onChange={(photo) => set({ photo })}
@@ -334,7 +319,6 @@ function CoupleFields({ draft, onFocus, role, onRole, nameError, head }: FormPro
             maxLength={120}
             value={profile.fullName}
             onChange={(event) => set({ fullName: event.target.value })}
-            className={INPUT}
           />
         )}
       </Field>
@@ -346,7 +330,6 @@ function CoupleFields({ draft, onFocus, role, onRole, nameError, head }: FormPro
               maxLength={60}
               value={profile.nickname}
               onChange={(event) => set({ nickname: event.target.value })}
-              className={INPUT}
             />
           )}
         </Field>
@@ -368,7 +351,6 @@ function CoupleFields({ draft, onFocus, role, onRole, nameError, head }: FormPro
             }
             value={profile.parents}
             onChange={(event) => set({ parents: event.target.value })}
-            className={INPUT}
           />
         )}
       </Field>
@@ -390,7 +372,6 @@ function GiftFields({
   draft,
   onToggle,
   toggling,
-  head,
   text,
 }: FormProps & { text: (key: InvitationTextKey) => ReactNode }) {
   const values = draft.values;
@@ -418,7 +399,7 @@ function GiftFields({
   );
   return (
     <>
-      <Panel {...head} padded>
+      <Panel padded>
         {text("kadoJudul")}
         {text("kadoPengantar")}
       </Panel>
@@ -437,7 +418,6 @@ function GiftFields({
                 onChange={(event) =>
                   draft.change("extras", { giftAddressName: event.target.value })
                 }
-                className={INPUT}
               />
             )}
           </Field>
@@ -445,7 +425,7 @@ function GiftFields({
             {(id) => (
               <Textarea
                 id={id}
-                className="min-h-20 bg-card text-base md:text-sm"
+                className="min-h-24"
                 maxLength={400}
                 value={values.extras.giftAddress}
                 onChange={(event) => draft.change("extras", { giftAddress: event.target.value })}
@@ -472,15 +452,12 @@ export function VisibleSwitch({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <Label className="flex min-h-11 shrink-0 items-center gap-2.5 text-sm font-normal text-muted-foreground md:min-h-9">
-      {checked ? "Tampil" : "Disembunyikan"}
-      <Switch
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-        aria-label={`Tampilkan ${title} di undangan`}
-      />
-    </Label>
+    <Switch
+      checked={checked}
+      disabled={disabled}
+      onCheckedChange={onChange}
+      aria-label={`Tampilkan ${title} di undangan`}
+    />
   );
 }
 
@@ -535,9 +512,9 @@ function MusicField({ music }: { music: Music | null }) {
   return (
     <div
       {...drop}
-      className={cn("-m-2 grid gap-3 rounded-lg p-2", over && "bg-accent ring-2 ring-primary")}
+      className={cn("-m-2 grid gap-3 rounded-2xl p-2", over && "bg-accent ring-2 ring-primary")}
     >
-      <p className={cn("truncate", music ? "font-medium" : "text-muted-foreground")}>
+      <p className={cn("truncate", music ? "text-base font-semibold" : "text-muted-foreground")}>
         {music?.name ?? "Belum ada musik"}
       </p>
       {music && (

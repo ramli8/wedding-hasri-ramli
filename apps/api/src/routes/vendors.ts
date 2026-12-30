@@ -8,6 +8,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { validate } from "../http/validate.js";
+import { todayWib } from "../services/received-gifts.js";
 import { withUndo } from "../services/undo.js";
 import {
   addCommonCategories,
@@ -34,7 +35,7 @@ export function vendorRoutes({ db, config }: AppDeps) {
     new Hono<AppEnv>()
       .get("/", async (c) => c.json(await getOverview(db)))
       .get("/export.xlsx", async (c) => {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayWib();
         c.header(
           "content-type",
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

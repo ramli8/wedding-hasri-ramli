@@ -435,6 +435,35 @@ describe("push check-in", () => {
     expect(res.results[0]?.reason).toContain("Tamu tidak dikenal");
   });
 
+  it("check-in acara sebelumnya tetap diterima setelah acara check-in diganti", async () => {
+    const queued = checkinEvent(world, world.sari.id);
+    await api.post("/events", {
+      slug: "akad",
+      name: "Akad",
+      startsAt: "2027-05-20T03:00:00Z",
+      checkinEnabled: true,
+    });
+    const res = await read<PushResponse>(await world.gateA.client.push(pushBody([queued])));
+    expect(res.results).toEqual([{ id: queued.id, status: "stored" }]);
+  });
+
+  it("perangkat yang lebih maju dari database (habis dipulihkan) mendapat unduhan penuh", async () => {
+    await world.gateA.client.push(pushBody([checkinEvent(world, world.sari.id)]));
+    const now = await read<SnapshotResponse>(await world.gateB.client.snapshot());
+    expect(now.reset).toBeUndefined();
+
+    for (const cursor of [
+      `?sinceRev=${now.guestRev}&sinceSeq=${now.checkinSeq + 50}`,
+      `?sinceRev=${now.guestRev + 50}&sinceSeq=${now.checkinSeq}`,
+    ]) {
+      const snap = await read<SnapshotResponse>(await world.gateB.client.snapshot(cursor));
+      expect(snap.reset).toBe(true);
+      expect(snap.guests).toHaveLength(now.guests.length);
+      expect(snap.events).toHaveLength(1);
+      expect(snap.checkinSeq).toBe(now.checkinSeq);
+    }
+  });
+
   it("menolak body yang tidak valid", async () => {
     const res = await world.gateA.client.push(
       pushBody([{ ...checkinEvent(world, world.sari.id), pax: 0 }]),
@@ -637,6 +666,24 @@ describe("duplikat dan keputusan admin", () => {
     expect((await resolve("merge_pax")).status).toBe(200);
     dash = await dashboard();
     expect(dash.totals).toMatchObject({ needsReview: 0, arrivedPax: 7 });
+
+    // Jumlah yang diketik admin setelah digabung adalah totalnya, bukan ditambah catatan dobelnya.
+    const row = dash.recent.find((r) => r.guestId === world.budi.id);
+    expect((await api.post(`/checkins/${row?.checkinId}/pax`, { pax: 5 })).status).toBe(200);
+    expect((await dashboard()).totals.arrivedPax).toBe(5);
+  });
+
+  it("pencarian dashboard menemukan tamu yang sudah tergeser dari daftar terbaru", async () => {
+    await world.gateA.client.push(
+      pushBody([
+        checkinEvent(world, world.budi.id, { pax: 4, scannedAt: "2026-01-01T00:00:00.000Z" }),
+        checkinEvent(world, world.joko.id, { scannedAt: "2026-01-01T01:00:00.000Z" }),
+      ]),
+    );
+    const found = await read<Dashboard>(await api.get("/checkins/dashboard?q=BUDI"));
+    expect(found.recent.map((r) => r.displayName)).toEqual(["Bpk. Budi"]);
+    // Angka ringkasannya tetap untuk semua tamu.
+    expect(found.totals.arrived).toBe(2);
   });
 
   it("admin membatalkan tamu dobel: semua catatan masuknya batal, bukan digantikan duplikatnya", async () => {

@@ -17,6 +17,7 @@ import {
   Check,
   ChevronDown,
   Clock,
+  Columns2,
   Download,
   Eye,
   MessageCircle,
@@ -24,20 +25,27 @@ import {
   Phone,
   Tags,
   Trash2,
-  Upload,
+  X,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
-import { ImageField, uploadSizeError } from "@/components/image-field";
+import { ImageField } from "@/components/image-field";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import {
+  DetailGroup,
+  DetailPanel,
+  DetailRows,
+  Progress,
+  useDetail,
+} from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
-import { useFileDrop } from "@/components/kit/file-drop";
-import { FlatRow } from "@/components/kit/flat-list";
+import { FlatList, FlatRow } from "@/components/kit/flat-list";
 import { FormFooter } from "@/components/kit/invitation-kit";
 import { MoneyInput } from "@/components/kit/money-input";
 import { Panel, SHEET } from "@/components/kit/panel";
+import { Segmented } from "@/components/kit/segmented";
 import { Select } from "@/components/kit/select";
 import { toast } from "@/components/kit/toast";
 import { MoreMenu } from "@/components/more-menu";
@@ -59,9 +67,6 @@ const dayFormat = new Intl.DateTimeFormat("id-ID", {
 });
 /** "2027-05-01" -> "1 Mei 2027". */
 const formatDay = (ymd: string) => dayFormat.format(new Date(`${ymd}T00:00:00Z`));
-
-/** Kelas isian: 16px dan 44px di HP (iOS memperbesar layar di bawah 16px). */
-const INPUT = "h-11 text-base md:h-9 md:text-sm";
 
 type FormState = { kind: "new"; categoryId?: string } | { kind: "edit"; vendor: Vendor };
 type PayState = { vendorId: string; payment: VendorPayment | null };
@@ -86,7 +91,7 @@ export function VendorsPage() {
 
   const select = useMutation({
     mutationFn: (v: { id: string; selected: boolean }) => adminApi.vendors.select(v.id, v.selected),
-    meta: { toast: false },
+    meta: { toast: false, errorToast: true },
     onSuccess: async ({ vendor }) => {
       await refresh("vendors");
       toast(vendor.isSelected ? `${vendor.name} dipesan` : `${vendor.name} kembali jadi kandidat`);
@@ -103,12 +108,25 @@ export function VendorsPage() {
       Number(b.isSelected) - Number(a.isSelected) ||
       (a.price ?? Number.MAX_SAFE_INTEGER) - (b.price ?? Number.MAX_SAFE_INTEGER),
   );
-  const detail = data?.vendors.find((v) => v.id === detailId) ?? null;
+  const booked = vendors
+    .filter((v) => v.isSelected)
+    .sort((a, b) => bookedOrder(a).localeCompare(bookedOrder(b)));
+  const {
+    item: detail,
+    markedId,
+    close,
+  } = useDetail([...booked, ...vendors.filter((v) => !v.isSelected)], (v) => v.id, {
+    value: detailId,
+    onChange: setDetailId,
+  });
   const payingVendor = data?.vendors.find((v) => v.id === paying?.vendorId) ?? null;
 
   const actions: RowActions = {
     busy: select.isPending,
-    onDetail: (vendor) => setDetailId(vendor.id),
+    onDetail: (vendor) => {
+      setComparingId(null);
+      setDetailId(vendor.id);
+    },
     onEdit: (vendor) => setForm({ kind: "edit", vendor }),
     onSelect: (vendor, selected) => select.mutate({ id: vendor.id, selected }),
     onPay: (vendor) => setPaying({ vendorId: vendor.id, payment: null }),
@@ -119,21 +137,6 @@ export function VendorsPage() {
     <>
       <PageHeader
         title="Vendor"
-        summary={
-          data &&
-          data.summary.selectedCount > 0 && (
-            <>
-              <b className="font-semibold text-foreground">
-                {data.summary.remaining > 0
-                  ? `Sisa ${formatRupiah(data.summary.remaining)}`
-                  : "Semua lunas"}
-              </b>
-              {data.summary.remaining > 0
-                ? ` dari ${formatRupiah(data.summary.contractTotal)}`
-                : ` · ${formatRupiah(data.summary.paidTotal)}`}
-            </>
-          )
-        }
         actions={
           <>
             <AddButton
@@ -158,7 +161,6 @@ export function VendorsPage() {
       />
 
       {overview.isError && <Alert tone="error">{overview.error.message}</Alert>}
-      {select.error && <Alert tone="error">{select.error.message}</Alert>}
 
       {data &&
         (data.categories.length === 0 ? (
@@ -167,8 +169,10 @@ export function VendorsPage() {
           <VendorList
             categories={data.categories}
             vendors={vendors}
+            booked={booked}
             summary={data.summary}
-            actions={actions}
+            markedId={markedId}
+            onOpen={(vendor) => setDetailId(vendor.id)}
             onCompare={setComparingId}
             onAdd={(categoryId) => setForm({ kind: "new", categoryId })}
           />
@@ -203,43 +207,33 @@ export function VendorsPage() {
             categories={data.categories}
             vendor={form.kind === "edit" ? form.vendor : null}
             defaultCategoryId={form.kind === "new" ? form.categoryId : undefined}
-            onDone={() => setForm(null)}
+            onDone={(addedId) => {
+              setForm(null);
+              if (!addedId) return;
+              setComparingId(null);
+              setDetailId(addedId);
+            }}
           />
         )}
       </Dialog>
 
-      <Dialog
-        open={detail !== null}
-        onClose={() => setDetailId(null)}
-        wide
-        title={detail?.name ?? ""}
-        description={detail ? categoryName.get(detail.categoryId) : undefined}
-      >
-        {detail && (
-          <VendorDetail
-            vendor={detail}
-            busy={select.isPending}
-            onSelect={(selected) => select.mutate({ id: detail.id, selected })}
-            onEdit={() => {
-              setDetailId(null);
-              setForm({ kind: "edit", vendor: detail });
-            }}
-            onPay={(payment) => setPaying({ vendorId: detail.id, payment })}
-            onCompare={
-              vendors.filter((v) => v.categoryId === detail.categoryId).length > 1
-                ? () => {
-                    setDetailId(null);
-                    setComparingId(detail.categoryId);
-                  }
-                : undefined
-            }
-            onDelete={() => {
-              setDetailId(null);
-              setDeleting(detail);
-            }}
-          />
-        )}
-      </Dialog>
+      {detail && (
+        <VendorDetail
+          vendor={detail}
+          category={categoryName.get(detail.categoryId) ?? ""}
+          busy={select.isPending}
+          onClose={close}
+          onSelect={(selected) => select.mutate({ id: detail.id, selected })}
+          onEdit={() => setForm({ kind: "edit", vendor: detail })}
+          onPay={(payment) => setPaying({ vendorId: detail.id, payment })}
+          onCompare={
+            vendors.filter((v) => v.categoryId === detail.categoryId).length > 1
+              ? () => setComparingId(detail.categoryId)
+              : undefined
+          }
+          onDelete={() => setDeleting(detail)}
+        />
+      )}
 
       <Dialog
         open={payingVendor !== null}
@@ -259,11 +253,12 @@ export function VendorsPage() {
         open={categoriesOpen}
         onClose={() => setCategoriesOpen(false)}
         title="Kategori vendor"
+        instant
       >
         {data && <CategoriesPanel overview={data} />}
       </Dialog>
 
-      <DeleteVendorDialog vendor={deleting} onClose={() => setDeleting(null)} />
+      <DeleteVendorDialog vendor={deleting} onClose={() => setDeleting(null)} onDeleted={close} />
     </>
   );
 }
@@ -283,159 +278,182 @@ function bookedOrder(vendor: Vendor): string {
   return vendor.dueOn ? `1${vendor.dueOn}` : "2";
 }
 
-/** Garis bagian harga yang sudah dibayar. */
-function PaidLine({ vendor, className }: { vendor: Vendor; className?: string }) {
-  const part = vendor.price ? Math.min(1, vendor.paidTotal / vendor.price) : 0;
-  return (
-    <span
-      aria-hidden
-      className={cn("block h-1.5 overflow-hidden rounded-full bg-foreground/10", className)}
-    >
-      <span className="block h-full rounded-full bg-leaf" style={{ width: `${part * 100}%` }} />
-    </span>
-  );
-}
+const paidPart = (paid: number, price: number | null) => (price ? paid / price : 0);
+const priceText = (vendor: Vendor) =>
+  vendor.price === null ? "Harga belum diisi" : formatRupiah(vendor.price);
 
-/** Kolom nama, harga, dibayar, sisa, tombol; di HP nama di atas dan tiga angka di bawahnya. */
-const VENDOR_GRID =
-  "grid grid-cols-3 gap-x-2 px-4 md:px-5 @4xl/content:grid-cols-[minmax(0,1fr)_7.5rem_7.25rem_7.75rem_4.75rem] @4xl/content:gap-x-4";
-
-/** Satu angka vendor; namanya ditulis di atasnya di HP, di kepala kolom di laptop. */
-function Amount({
+/** Sisa bayar dengan batang kemajuannya, untuk semua vendor (HP) atau satu vendor (rincian). */
+function Money({
   label,
-  className,
-  children,
+  price,
+  paid,
+  remaining,
 }: {
   label: string;
-  className?: string;
-  children: ReactNode;
+  price: number | null;
+  paid: number;
+  remaining: number | null;
 }) {
+  const done = remaining !== null && remaining <= 0;
   return (
-    <span className="relative min-w-0 text-sm whitespace-nowrap tabular-nums max-md:self-start @4xl/content:text-end @4xl/content:text-base">
-      <span className="block text-[0.8125rem] font-normal text-muted-foreground @4xl/content:sr-only">
-        {label}
-      </span>
-      <span className={className}>{children}</span>
+    <div className="grid gap-3 tabular-nums">
+      <div>
+        <p className="text-[0.9375rem] text-muted-foreground">{label}</p>
+        <p
+          className={cn(
+            "text-[2.25rem] leading-tight font-semibold tracking-[-0.03em]",
+            done && "text-leaf",
+          )}
+        >
+          {done ? "Lunas" : remaining === null ? "Harga belum diisi" : formatRupiah(remaining)}
+        </p>
+      </div>
+      <Progress value={paidPart(paid, price)} />
+      <p className="flex flex-wrap justify-between gap-x-4 text-[0.90625rem]">
+        <span className={paid > 0 ? "font-semibold text-leaf" : "text-muted-foreground"}>
+          Dibayar {formatRupiah(paid)}
+        </span>
+        {price !== null && (
+          <span className="text-muted-foreground">Harga {formatRupiah(price)}</span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function DueText({ vendor }: { vendor: Vendor }) {
+  if (!vendor.dueOn || vendor.paymentStatus === "lunas") return null;
+  const late = vendor.dueState === "terlambat";
+  return (
+    <span
+      className={cn("text-sm", late ? "font-semibold text-destructive" : "text-muted-foreground")}
+    >
+      {late ? "Lewat" : "Sebelum"} {formatDue(vendor.dueOn)}
     </span>
   );
 }
+
+/** Kolom nama, harga, dibayar, sisa di layar lebar; di HP tiga baris: nama, kategori, angkanya. */
+const VENDOR_GRID =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 @2xl/content:grid-cols-[minmax(0,1fr)_8.5rem_8.25rem_9rem]";
+const NUMBER = "text-end text-[0.9375rem] tabular-nums";
+const NARROW = "@2xl/content:hidden";
+const WIDE = "@max-2xl/content:hidden";
 
 function BookedRow({
   vendor,
   category,
-  actions,
+  marked,
+  onOpen,
 }: {
   vendor: Vendor;
   category: string;
-  actions: RowActions;
+  marked: boolean;
+  onOpen: () => void;
 }) {
   const paid = vendor.paymentStatus === "lunas";
-  const late = vendor.dueState === "terlambat";
+  const paidColor = vendor.paidTotal > 0 ? "text-leaf" : "text-muted-foreground";
+  const price = vendor.price === null ? "Belum diisi" : formatRupiah(vendor.price);
   return (
-    <li className={cn("row-line relative items-center py-3", VENDOR_GRID)}>
+    <li
+      className={cn(
+        "relative min-h-14.5 rounded-[1.125rem] py-2 @max-2xl/content:py-3",
+        VENDOR_GRID,
+        marked && "bg-muted",
+      )}
+    >
       <button
         type="button"
-        onClick={() => actions.onDetail(vendor)}
-        className="col-span-2 min-w-0 text-start outline-none after:absolute after:inset-0 hover:after:bg-foreground/[0.03] active:after:bg-foreground/5 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset @4xl/content:col-span-1"
+        onClick={onOpen}
+        className="min-w-0 text-start outline-none after:absolute after:inset-0 after:rounded-[1.125rem] hover:after:bg-foreground/4 active:after:bg-foreground/6 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
       >
-        <span className="block text-[0.9375rem] font-semibold break-words md:text-base">
-          {vendor.name}
+        <span className="block text-base font-semibold break-words">{vendor.name}</span>
+        <span className={cn("block text-[0.90625rem] text-muted-foreground", WIDE)}>
+          {category}
         </span>
-        <span className="block text-[0.8125rem] text-muted-foreground md:text-sm">{category}</span>
       </button>
-      <div className="relative z-1 justify-self-end @4xl/content:order-last">
-        {!paid && (
-          <Button
-            variant="outline"
-            aria-label={`Bayar ${vendor.name}`}
-            onClick={() => actions.onPay(vendor)}
-          >
-            Bayar
-          </Button>
+      <span className={cn(NUMBER, WIDE)}>{price}</span>
+      <span className={cn(NUMBER, WIDE, paidColor)}>{formatRupiah(vendor.paidTotal)}</span>
+      <span className="grid justify-items-end text-base font-semibold tabular-nums">
+        {paid ? (
+          <span className="text-leaf">Lunas</span>
+        ) : vendor.remaining === null ? (
+          "–"
+        ) : (
+          formatRupiah(vendor.remaining)
         )}
-      </div>
-      <PaidLine vendor={vendor} className="col-span-3 my-2 @4xl/content:hidden" />
-      <Amount label="Harga" className={cn(vendor.price === null && "text-muted-foreground")}>
-        {vendor.price === null ? "Belum diisi" : formatRupiah(vendor.price)}
-      </Amount>
-      <Amount
-        label="Dibayar"
-        className={vendor.paidTotal > 0 ? "text-leaf" : "text-muted-foreground"}
+        <span className={cn("leading-snug", WIDE)}>
+          <DueText vendor={vendor} />
+        </span>
+      </span>
+      <span className={cn("text-[0.90625rem] text-muted-foreground", NARROW)}>{category}</span>
+      <span className={cn("text-end", NARROW)}>
+        <DueText vendor={vendor} />
+      </span>
+      <span
+        className={cn(
+          "col-span-2 flex flex-wrap justify-between gap-x-3 text-[0.90625rem] tabular-nums",
+          NARROW,
+        )}
       >
-        {formatRupiah(vendor.paidTotal)}
-        <PaidLine
-          vendor={vendor}
-          className="absolute inset-x-0 top-full mt-1.5 @max-4xl/content:hidden"
-        />
-      </Amount>
-      <Amount label="Sisa" className={paid ? "text-leaf" : "font-semibold"}>
-        {paid ? "Lunas" : vendor.remaining === null ? "–" : formatRupiah(vendor.remaining)}
-        {vendor.dueOn && !paid && (
-          <span
-            className={cn(
-              "block text-[0.8125rem] font-normal",
-              late ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {late ? "Lewat" : "Sebelum"} {formatDue(vendor.dueOn)}
-          </span>
-        )}
-      </Amount>
+        <span className="text-muted-foreground">Harga {price}</span>
+        <span className={paidColor}>Dibayar {formatRupiah(vendor.paidTotal)}</span>
+      </span>
     </li>
   );
 }
 
 /** Vendor yang dipesan dengan harga, yang sudah dibayar, dan sisanya; jumlahnya di baris akhir. */
-function BookedPanel({
+function BookedList({
   vendors,
   summary,
   categoryName,
-  actions,
+  markedId,
+  onOpen,
 }: {
   vendors: Vendor[];
   summary: VendorOverview["summary"];
   categoryName: Map<string, string>;
-  actions: RowActions;
+  markedId: string | null;
+  onOpen: (vendor: Vendor) => void;
 }) {
-  const rows = [...vendors].sort((a, b) => bookedOrder(a).localeCompare(bookedOrder(b)));
   return (
     <section aria-labelledby="vendor-dipesan" className={SHEET}>
-      <div className={cn("row-line min-h-12.5 items-center", VENDOR_GRID)}>
-        <h2 id="vendor-dipesan" className="col-span-3 text-base font-bold @4xl/content:col-span-1">
+      <div className={cn("min-h-9 @max-2xl/content:sr-only", VENDOR_GRID)}>
+        <h2 id="vendor-dipesan" className="text-[0.9375rem] font-semibold">
           Sudah dipesan
-          <span className="ms-2 font-normal text-muted-foreground tabular-nums">
-            {vendors.length}
-          </span>
         </h2>
         {["Harga", "Dibayar", "Sisa"].map((label) => (
-          <span
-            key={label}
-            aria-hidden
-            className="text-end text-sm text-muted-foreground @max-4xl/content:hidden"
-          >
+          <span key={label} aria-hidden className="text-end text-sm text-muted-foreground">
             {label}
           </span>
         ))}
       </div>
       <ul>
-        {rows.map((vendor) => (
+        {vendors.map((vendor) => (
           <BookedRow
             key={vendor.id}
             vendor={vendor}
             category={categoryName.get(vendor.categoryId) ?? ""}
-            actions={actions}
+            marked={vendor.id === markedId}
+            onOpen={() => onOpen(vendor)}
           />
         ))}
-        {rows.length > 1 && (
-          <li className={cn("items-center py-3 font-semibold @4xl/content:min-h-14", VENDOR_GRID)}>
-            <span className="col-span-3 text-[0.9375rem] max-md:mb-1 md:text-base @4xl/content:col-span-1">
-              Jumlah
+        {vendors.length > 1 && (
+          <li
+            className={cn(
+              "mt-1 min-h-12 rounded-full bg-secondary font-semibold",
+              VENDOR_GRID,
+              // Di HP jumlahnya sudah ada di lembar "Sisa bayar vendor".
+              WIDE,
+            )}
+          >
+            <span className="text-[0.9375rem]">Jumlah</span>
+            <span className={NUMBER}>{formatRupiah(summary.contractTotal)}</span>
+            <span className={cn(NUMBER, "text-leaf")}>{formatRupiah(summary.paidTotal)}</span>
+            <span className={cn(NUMBER, "text-base")}>
+              {summary.remaining > 0 ? formatRupiah(summary.remaining) : "Lunas"}
             </span>
-            <Amount label="Harga">{formatRupiah(summary.contractTotal)}</Amount>
-            <Amount label="Dibayar" className="text-leaf">
-              {formatRupiah(summary.paidTotal)}
-            </Amount>
-            <Amount label="Sisa">{formatRupiah(summary.remaining)}</Amount>
           </li>
         )}
       </ul>
@@ -443,140 +461,82 @@ function BookedPanel({
   );
 }
 
-const priceText = (vendor: Vendor) =>
-  vendor.price === null ? "Harga belum diisi" : formatRupiah(vendor.price);
-
-/** Kategori yang belum ada vendornya: kandidat dan harganya, atau tombol menambah yang pertama. */
-function UnbookedPanel({
-  rows,
-  actions,
-  onCompare,
-  onAdd,
-}: {
-  rows: { category: VendorCategory; candidates: Vendor[] }[];
-  actions: RowActions;
-  onCompare: (categoryId: string) => void;
-  onAdd: (categoryId?: string) => void;
-}) {
-  const chosen = rows.filter((row) => row.candidates.length > 0);
-  const empty = rows.filter((row) => row.candidates.length === 0);
-  return (
-    <Panel title="Belum dipesan" count={rows.length}>
-      <ul>
-        {chosen.map(({ category, candidates }) => (
-          <li key={category.id} className="row-line grid gap-2 px-4 py-3.5 md:px-5">
-            <p className="text-[0.9375rem] font-semibold md:text-base">{category.name}</p>
-            <ul>
-              {candidates.map((vendor) => (
-                <li key={vendor.id}>
-                  <button
-                    type="button"
-                    onClick={() => actions.onDetail(vendor)}
-                    className="flex min-h-9 w-full items-center justify-between gap-3 text-start text-[0.9375rem] underline-offset-4 outline-none hover:underline focus-visible:underline max-md:min-h-11"
-                  >
-                    <span className="min-w-0 break-words">{vendor.name}</span>
-                    <span
-                      className={cn(
-                        "shrink-0 tabular-nums",
-                        vendor.price === null && "text-muted-foreground",
-                      )}
-                    >
-                      {priceText(vendor)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <Button
-              variant="outline"
-              aria-label={`${candidates.length > 1 ? "Bandingkan" : "Pilih"} vendor ${category.name}`}
-              onClick={() => onCompare(category.id)}
-              className="justify-self-start"
-            >
-              {candidates.length > 1 ? "Bandingkan" : "Pilih"}
-            </Button>
-          </li>
-        ))}
-        {empty.map(({ category }) => (
-          <FlatRow
-            key={category.id}
-            title={category.name}
-            className={cn(empty.length > 2 && "@max-5xl/content:hidden")}
-            action={
-              <Button
-                variant="outline"
-                aria-label={`Tambah vendor ${category.name}`}
-                onClick={() => onAdd(category.id)}
-              >
-                Tambah
-              </Button>
-            }
-          />
-        ))}
-        {/* HP: kategori kosong cukup satu baris, supaya vendor yang dipesan tidak jauh di bawah. */}
-        {empty.length > 2 && (
-          <FlatRow
-            title={`${empty.length} kategori${chosen.length > 0 ? " lagi" : ""}`}
-            note={empty.map((row) => row.category.name).join(", ")}
-            className="@5xl/content:hidden"
-            action={
-              <Button variant="outline" aria-label="Tambah vendor" onClick={() => onAdd()}>
-                Tambah
-              </Button>
-            }
-          />
-        )}
-      </ul>
-    </Panel>
-  );
+/** "2 kandidat, mulai Rp 32.000.000" */
+function candidatesText(candidates: Vendor[]): string {
+  if (candidates.length === 0) return "Belum ada kandidat";
+  const prices = candidates.flatMap((v) => (v.price === null ? [] : [v.price]));
+  const from = prices.length > 0 ? `, mulai ${formatRupiah(Math.min(...prices))}` : "";
+  return `${candidates.length} kandidat${from}`;
 }
 
-/** Dua lembar: yang sudah dipesan dengan pembayarannya, dan kategori yang belum ada vendornya. */
+/** Yang dipesan dengan pembayarannya, lalu kategori yang belum ada vendornya. */
 function VendorList({
   categories,
   vendors,
+  booked,
   summary,
-  actions,
+  markedId,
+  onOpen,
   onCompare,
   onAdd,
 }: {
   categories: VendorCategory[];
   vendors: Vendor[];
+  booked: Vendor[];
   summary: VendorOverview["summary"];
-  actions: RowActions;
+  markedId: string | null;
+  onOpen: (vendor: Vendor) => void;
   onCompare: (categoryId: string) => void;
   onAdd: (categoryId?: string) => void;
 }) {
-  const booked = vendors.filter((v) => v.isSelected);
   const bookedCategories = new Set(booked.map((v) => v.categoryId));
-  const unbooked = categories
-    .filter((category) => !bookedCategories.has(category.id))
-    .map((category) => ({
-      category,
-      candidates: vendors.filter((v) => v.categoryId === category.id),
-    }));
-  const both = booked.length > 0 && unbooked.length > 0;
+  const unbooked = categories.filter((category) => !bookedCategories.has(category.id));
   return (
-    <div
-      className={cn(
-        "grid items-start gap-4",
-        both && "@5xl/content:grid-cols-[minmax(0,1fr)_21.625rem]",
-      )}
-    >
-      {unbooked.length > 0 && (
-        <div className={cn("min-w-0", both && "@5xl/content:order-last")}>
-          <UnbookedPanel rows={unbooked} actions={actions} onCompare={onCompare} onAdd={onAdd} />
-        </div>
-      )}
+    <>
       {booked.length > 0 && (
-        <BookedPanel
-          vendors={booked}
-          summary={summary}
-          categoryName={new Map(categories.map((c) => [c.id, c.name]))}
-          actions={actions}
-        />
+        <>
+          <div className={cn(SHEET, "p-5 md:hidden")}>
+            <Money
+              label="Sisa bayar vendor"
+              price={summary.contractTotal}
+              paid={summary.paidTotal}
+              remaining={summary.remaining}
+            />
+          </div>
+          <BookedList
+            vendors={booked}
+            summary={summary}
+            categoryName={new Map(categories.map((c) => [c.id, c.name]))}
+            markedId={markedId}
+            onOpen={onOpen}
+          />
+        </>
       )}
-    </div>
+      {unbooked.length > 0 && (
+        <Panel title="Belum dipesan">
+          <FlatList>
+            {unbooked.map((category) => {
+              const candidates = vendors.filter((v) => v.categoryId === category.id);
+              return (
+                <FlatRow
+                  key={category.id}
+                  title={category.name}
+                  end={
+                    <span className="font-normal text-muted-foreground">
+                      {candidatesText(candidates)}
+                    </span>
+                  }
+                  onClick={() =>
+                    candidates.length > 0 ? onCompare(category.id) : onAdd(category.id)
+                  }
+                  className="min-h-12.5"
+                />
+              );
+            })}
+          </FlatList>
+        </Panel>
+      )}
+    </>
   );
 }
 
@@ -598,7 +558,7 @@ function CompareList({
       {vendors.length === 0 ? (
         <p className="text-muted-foreground">Belum ada kandidat.</p>
       ) : (
-        <ul className="divide-y">
+        <ul>
           {vendors.map((vendor) => (
             <li key={vendor.id} className="flex items-center gap-3 py-3">
               <button
@@ -700,7 +660,7 @@ function DayOfList({
     .filter((v) => v.isSelected)
     .sort((a, b) => (a.arrivalTime ?? "99:99").localeCompare(b.arrivalTime ?? "99:99"));
   return (
-    <ul className="divide-y">
+    <ul>
       {booked.map((vendor) => {
         const phone = vendor.picPhone ?? vendor.phone;
         return (
@@ -742,34 +702,12 @@ function DayOfList({
 
 // --- Detail ---------------------------------------------------------------------------------------
 
-/** Satu baris rincian: namanya di kiri, isinya di kanan. */
-function InfoRow({
-  label,
-  strong,
-  children,
-}: {
-  label: string;
-  strong?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-6 py-2.5">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd
-        className={cn(
-          "min-w-0 text-end break-words tabular-nums",
-          strong && "text-lg font-semibold",
-        )}
-      >
-        {children}
-      </dd>
-    </div>
-  );
-}
-
+/** Harga, pembayaran, dan data satu vendor; "Catat bayar" di dasar. */
 function VendorDetail({
   vendor,
+  category,
   busy,
+  onClose,
   onSelect,
   onEdit,
   onPay,
@@ -777,9 +715,11 @@ function VendorDetail({
   onDelete,
 }: {
   vendor: Vendor;
+  category: string;
   busy: boolean;
   /** Ada kandidat lain di kategori yang sama. */
   onCompare?: () => void;
+  onClose: () => void;
   onSelect: (selected: boolean) => void;
   onEdit: () => void;
   onPay: (payment: VendorPayment | null) => void;
@@ -792,177 +732,199 @@ function VendorDetail({
     meta: { toast: "Pembayaran dihapus" },
     onSuccess: () => refresh("vendors"),
   });
+  const paid = vendor.paymentStatus === "lunas";
+  const late = vendor.dueState === "terlambat";
 
   return (
-    <div className="flex flex-col gap-5">
-      {vendor.isSelected && vendor.price !== null && <PaidLine vendor={vendor} />}
-
-      <dl className="-my-2.5 divide-y text-[0.9375rem]">
-        <InfoRow label="Harga">{priceText(vendor)}</InfoRow>
-        {(vendor.isSelected || vendor.paidTotal > 0) && (
-          <InfoRow label="Dibayar">{formatRupiah(vendor.paidTotal)}</InfoRow>
-        )}
-        {vendor.isSelected && vendor.remaining !== null && (
-          <InfoRow label="Sisa" strong>
-            {vendor.paymentStatus === "lunas" ? (
-              <span className="text-leaf">Lunas</span>
-            ) : (
-              formatRupiah(vendor.remaining)
-            )}
-          </InfoRow>
-        )}
-        {vendor.dueOn && (
-          <InfoRow label="Batas pelunasan">
-            <span className={cn(vendor.dueState === "terlambat" && "font-medium text-destructive")}>
-              {formatDay(vendor.dueOn)}
-            </span>
-          </InfoRow>
-        )}
-        {vendor.instagram && (
-          <InfoRow label="Instagram">
-            <a
-              href={instagramDmUrl(vendor.instagram)}
-              target="_blank"
-              rel="noopener"
-              className="underline underline-offset-4 max-md:-my-3 max-md:inline-block max-md:py-3"
-            >
-              @{vendor.instagram}
-            </a>
-          </InfoRow>
-        )}
-        {vendor.contactPerson && <InfoRow label="Kontak">{vendor.contactPerson}</InfoRow>}
-        {vendor.address && <InfoRow label="Alamat">{vendor.address}</InfoRow>}
-        {vendor.arrivalTime && <InfoRow label="Datang hari-H">{vendor.arrivalTime} WIB</InfoRow>}
-        {(vendor.picName || vendor.picPhone) && (
-          <InfoRow label="PIC hari-H">
-            {vendor.picName}
-            {vendor.picName && vendor.picPhone && " · "}
-            {vendor.picPhone && (
-              <a
-                href={whatsappUrl(vendor.picPhone, "")}
-                target="_blank"
-                rel="noopener"
-                className="underline underline-offset-4"
-              >
-                {formatPhone(vendor.picPhone)}
-              </a>
-            )}
-          </InfoRow>
-        )}
-        {vendor.note && (
-          <InfoRow label="Catatan">
-            <span className="whitespace-pre-wrap">{vendor.note}</span>
-          </InfoRow>
-        )}
-      </dl>
+    <DetailPanel
+      open
+      onClose={onClose}
+      title={vendor.name}
+      note={category}
+      onEdit={onEdit}
+      more={[
+        onCompare !== undefined && {
+          label: "Bandingkan",
+          icon: <Columns2 />,
+          onSelect: onCompare,
+        },
+        vendor.isSelected && {
+          label: "Batalkan pilihan",
+          icon: <X />,
+          disabled: busy,
+          onSelect: () => onSelect(false),
+        },
+        { label: "Hapus vendor", icon: <Trash2 />, onSelect: onDelete },
+      ]}
+      footer={
+        <>
+          {vendor.phone && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" size="xl" className="text-[0.9375rem]" asChild>
+                <a
+                  href={whatsappUrl(vendor.phone, "")}
+                  target="_blank"
+                  rel="noopener"
+                  aria-label={`WhatsApp ${formatPhone(vendor.phone)}`}
+                >
+                  <MessageCircle aria-hidden />
+                  WhatsApp
+                </a>
+              </Button>
+              <Button variant="outline" size="xl" className="text-[0.9375rem]" asChild>
+                <a href={`tel:+${vendor.phone}`}>
+                  <Phone aria-hidden />
+                  Telepon
+                </a>
+              </Button>
+            </div>
+          )}
+          {vendor.isSelected ? (
+            <Button size="xl" variant={paid ? "outline" : "default"} onClick={() => onPay(null)}>
+              Catat bayar
+            </Button>
+          ) : (
+            <Button size="xl" disabled={busy} onClick={() => onSelect(true)}>
+              Pilih vendor ini
+            </Button>
+          )}
+        </>
+      }
+    >
+      {vendor.isSelected ? (
+        <Money
+          label="Sisa"
+          price={vendor.price}
+          paid={vendor.paidTotal}
+          remaining={vendor.remaining}
+        />
+      ) : (
+        <DetailRows
+          rows={[
+            ["Harga", priceText(vendor)],
+            ["Dibayar", vendor.paidTotal > 0 && formatRupiah(vendor.paidTotal)],
+          ]}
+        />
+      )}
 
       {(vendor.isSelected || vendor.payments.length > 0) && (
-        <section className="grid gap-1">
-          <h3 className="font-bold">Pembayaran</h3>
+        <DetailGroup title="Pembayaran">
+          <DetailRows
+            rows={[
+              [
+                "Batas pelunasan",
+                vendor.dueOn && (
+                  <span className={cn(late && "font-semibold text-destructive")}>
+                    {formatDay(vendor.dueOn)}
+                  </span>
+                ),
+              ],
+            ]}
+          />
           {vendor.payments.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada pembayaran.</p>
+            <p className="py-1.5 text-[0.9375rem] text-muted-foreground">Belum ada pembayaran</p>
           ) : (
-            <ul className="divide-y">
+            <ul>
               {vendor.payments.map((payment) => (
-                <li key={payment.id} className="flex items-center gap-3 py-3">
-                  {payment.proof ? (
+                <li key={payment.id} className="flex min-h-14 items-center gap-3">
+                  {payment.proof && (
                     <a
                       href={payment.proof.large}
                       target="_blank"
                       rel="noopener"
-                      className="size-11 shrink-0 overflow-hidden rounded-md border"
+                      className="size-11 shrink-0 overflow-hidden rounded-[0.75rem]"
                       aria-label="Lihat bukti bayar"
                     >
                       <img src={payment.proof.thumb} alt="" className="size-full object-cover" />
                     </a>
-                  ) : (
-                    <ProofUpload vendorId={vendor.id} payment={payment} />
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium tabular-nums">{formatRupiah(payment.amount)}</p>
-                    <p className="text-[0.8125rem] text-muted-foreground">
-                      {VENDOR_PAYMENT_KIND_LABEL[payment.kind]} · {formatDay(payment.paidOn)}
-                      {payment.note ? ` · ${payment.note}` : ""}
+                    <p className="text-[0.9375rem] font-semibold">
+                      {VENDOR_PAYMENT_KIND_LABEL[payment.kind]}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {[formatDay(payment.paidOn), payment.note].filter(Boolean).join(", ")}
                     </p>
                   </div>
-                  <DataTableRowActions
-                    actions={[
-                      { label: "Ubah", icon: <Pencil />, onSelect: () => onPay(payment) },
-                      "separator",
-                      {
-                        label: "Hapus",
-                        icon: <Trash2 />,
-                        destructive: true,
-                        disabled: remove.isPending,
-                        onSelect: () => setDeleting(payment),
-                      },
-                    ]}
-                  />
+                  <span className="shrink-0 text-[0.9375rem] font-medium text-leaf tabular-nums">
+                    {formatRupiah(payment.amount)}
+                  </span>
+                  <span className="-me-2.5 shrink-0">
+                    <DataTableRowActions
+                      actions={[
+                        {
+                          label: payment.proof ? "Ubah" : "Ubah, tambah bukti",
+                          icon: <Pencil />,
+                          onSelect: () => onPay(payment),
+                        },
+                        "separator",
+                        {
+                          label: "Hapus",
+                          icon: <Trash2 />,
+                          destructive: true,
+                          disabled: remove.isPending,
+                          onSelect: () => setDeleting(payment),
+                        },
+                      ]}
+                    />
+                  </span>
                 </li>
               ))}
             </ul>
           )}
           {remove.error && <Alert tone="error">{remove.error.message}</Alert>}
-        </section>
+        </DetailGroup>
       )}
 
-      <div className="-mx-3 -my-2 flex flex-wrap max-md:grid max-md:grid-cols-2 max-md:justify-items-start">
-        <Button variant="ghost" onClick={onEdit}>
-          Ubah data
-        </Button>
-        {onCompare && (
-          <Button variant="ghost" onClick={onCompare}>
-            Bandingkan
-          </Button>
-        )}
-        {vendor.isSelected && (
-          <Button variant="ghost" disabled={busy} onClick={() => onSelect(false)}>
-            Batalkan pilihan
-          </Button>
-        )}
-        <Button
-          variant="ghost"
-          onClick={onDelete}
-          aria-label="Hapus vendor"
-          className="text-destructive hover:text-destructive"
-        >
-          Hapus
-        </Button>
-      </div>
+      {(vendor.arrivalTime || vendor.picName || vendor.picPhone) && (
+        <DetailGroup title="Hari-H">
+          <DetailRows
+            rows={[
+              ["Datang", vendor.arrivalTime && `${vendor.arrivalTime} WIB`],
+              ["Penanggung jawab", vendor.picName],
+              [
+                "No. HP",
+                vendor.picPhone && (
+                  <ExternalLink href={whatsappUrl(vendor.picPhone, "")}>
+                    {formatPhone(vendor.picPhone)}
+                  </ExternalLink>
+                ),
+              ],
+            ]}
+          />
+        </DetailGroup>
+      )}
 
-      <DialogActions>
-        {vendor.phone && (
-          <Button variant="outline" asChild>
-            <a
-              href={whatsappUrl(vendor.phone, "")}
-              target="_blank"
-              rel="noopener"
-              aria-label={`WhatsApp ${formatPhone(vendor.phone)}`}
-            >
-              WhatsApp
-            </a>
-          </Button>
-        )}
-        {vendor.isSelected ? (
-          <Button
-            variant={vendor.paymentStatus === "lunas" ? "outline" : "default"}
-            onClick={() => onPay(null)}
-          >
-            Bayar
-          </Button>
-        ) : (
-          <Button disabled={busy} onClick={() => onSelect(true)}>
-            Pilih vendor ini
-          </Button>
-        )}
-      </DialogActions>
+      {(vendor.contactPerson || vendor.instagram || vendor.address || vendor.note) && (
+        <DetailGroup title="Kontak">
+          <DetailRows
+            rows={[
+              ["Nama", vendor.contactPerson],
+              [
+                "Instagram",
+                vendor.instagram && (
+                  <ExternalLink href={instagramDmUrl(vendor.instagram)}>
+                    @{vendor.instagram}
+                  </ExternalLink>
+                ),
+              ],
+              ["Alamat", vendor.address],
+              [
+                "Catatan",
+                vendor.note && <span className="whitespace-pre-wrap">{vendor.note}</span>,
+              ],
+            ]}
+          />
+        </DetailGroup>
+      )}
 
       <Dialog open={deleting !== null} onClose={() => setDeleting(null)} title="Hapus pembayaran?">
         {deleting && (
           <>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-base text-muted-foreground">
               {VENDOR_PAYMENT_KIND_LABEL[deleting.kind]} {formatRupiah(deleting.amount)} tanggal{" "}
-              {formatDay(deleting.paidOn)} dihapus permanen, beserta foto buktinya.
+              {formatDay(deleting.paidOn)}
+              {deleting.proof && ", beserta foto buktinya"}.
             </p>
             <DialogActions>
               <Button variant="outline" onClick={() => setDeleting(null)}>
@@ -975,13 +937,21 @@ function VendorDetail({
                   setDeleting(null);
                 }}
               >
-                Hapus pembayaran
+                Hapus
               </Button>
             </DialogActions>
           </>
         )}
       </Dialog>
-    </div>
+    </DetailPanel>
+  );
+}
+
+function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener" className="underline underline-offset-4">
+      {children}
+    </a>
   );
 }
 
@@ -996,7 +966,8 @@ function VendorForm({
   categories: VendorCategory[];
   vendor: Vendor | null;
   defaultCategoryId?: string;
-  onDone: () => void;
+  /** Id vendor yang baru ditambahkan, supaya rinciannya langsung terbuka. */
+  onDone: (addedId?: string) => void;
 }) {
   const refresh = useRefresh();
   const [categoryId, setCategoryId] = useState(vendor?.categoryId ?? defaultCategoryId ?? "");
@@ -1052,9 +1023,9 @@ function VendorForm({
       return vendor ? adminApi.vendors.update(vendor.id, input) : adminApi.vendors.create(input);
     },
     meta: { toast: vendor ? "Vendor diperbarui" : "Vendor ditambahkan" },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await refresh("vendors");
-      onDone();
+      onDone(vendor ? undefined : result.vendor.id);
     },
   });
 
@@ -1077,7 +1048,6 @@ function VendorForm({
           autoComplete="off"
           value={value}
           onChange={(e) => set(e.target.value)}
-          className={INPUT}
           {...props}
         />
       )}
@@ -1095,7 +1065,6 @@ function VendorForm({
             maxLength={120}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className={INPUT}
           />
         )}
       </Field>
@@ -1114,7 +1083,7 @@ function VendorForm({
         )}
       </Field>
       <Field label="Harga">
-        {(id) => <MoneyInput id={id} value={price} onValueChange={setPrice} className={INPUT} />}
+        {(id) => <MoneyInput id={id} value={price} onValueChange={setPrice} />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         {text("No. HP", phone, setPhone, {
@@ -1152,7 +1121,7 @@ function VendorForm({
             {(id) => (
               <Textarea
                 id={id}
-                className="min-h-20 text-base md:text-sm"
+                className="min-h-20"
                 maxLength={1000}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -1168,7 +1137,7 @@ function VendorForm({
       )}
 
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
-      <FormFooter onCancel={onDone} pending={save.isPending} />
+      <FormFooter onCancel={() => onDone()} pending={save.isPending} />
     </form>
   );
 }
@@ -1234,43 +1203,22 @@ function PaymentForm({
           Harga {formatRupiah(vendor.price ?? 0)} · sisa {formatRupiah(remainingBefore)}
         </p>
       )}
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm leading-none font-medium">Jenis</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {VENDOR_PAYMENT_KINDS.map((value) => (
-            <Button
-              key={value}
-              variant={kind === value ? "default" : "outline"}
-              aria-pressed={kind === value}
-              onClick={() => chooseKind(value)}
-              className="h-11 md:h-10"
-            >
-              {VENDOR_PAYMENT_KIND_LABEL[value]}
-            </Button>
-          ))}
-        </div>
-      </fieldset>
+      <Segmented
+        label="Jenis"
+        options={VENDOR_PAYMENT_KINDS.map((value) => ({
+          value,
+          label: VENDOR_PAYMENT_KIND_LABEL[value],
+        }))}
+        value={kind}
+        onChange={chooseKind}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nominal" required error={submitted ? amountError : null}>
-          {(id) => (
-            <MoneyInput
-              id={id}
-              autoFocus
-              value={amount}
-              onValueChange={setAmount}
-              className={INPUT}
-            />
-          )}
+          {(id) => <MoneyInput id={id} autoFocus value={amount} onValueChange={setAmount} />}
         </Field>
         <Field label="Tanggal">
           {(id) => (
-            <Input
-              id={id}
-              type="date"
-              value={paidOn}
-              onChange={(e) => setPaidOn(e.target.value)}
-              className={INPUT}
-            />
+            <Input id={id} type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
           )}
         </Field>
       </div>
@@ -1282,7 +1230,6 @@ function PaymentForm({
             maxLength={300}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className={INPUT}
           />
         )}
       </Field>
@@ -1291,67 +1238,6 @@ function PaymentForm({
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
       <FormFooter onCancel={onDone} pending={save.isPending} />
     </form>
-  );
-}
-
-/**
- * Unggah bukti bayar langsung dari daftar pembayaran, tanpa membuka dialog Ubah. Foto diunggah
- * dulu, lalu pembayaran disimpan ulang dengan isian yang sama ditambah rujukan foto itu.
- */
-function ProofUpload({ vendorId, payment }: { vendorId: string; payment: VendorPayment }) {
-  const refresh = useRefresh();
-  const save = useMutation({
-    mutationFn: async (file: File) => {
-      const { media } = await adminApi.media.upload(file);
-      const { kind, amount, paidOn, note } = payment;
-      return adminApi.vendors.updatePayment(vendorId, payment.id, {
-        kind,
-        amount,
-        paidOn,
-        note,
-        proofMediaId: media.id,
-      });
-    },
-    meta: { toast: "Bukti disimpan" },
-    onSuccess: () => refresh("vendors"),
-    onError: (error) => toast(error.message, { tone: "error" }),
-  });
-
-  function onFile(file: File) {
-    const sizeError = uploadSizeError(file);
-    if (sizeError) toast(sizeError, { tone: "error" });
-    else save.mutate(file);
-  }
-  const { over, drop } = useFileDrop({
-    accept: "image/jpeg,image/png,image/webp",
-    disabled: save.isPending,
-    onFiles: ([file]) => file && onFile(file),
-    onReject: () => toast("Pilih foto JPG, PNG, atau WebP", { tone: "error" }),
-  });
-
-  return (
-    <label
-      {...drop}
-      className={cn(
-        "grid size-11 shrink-0 cursor-pointer place-items-center rounded-md border border-input text-muted-foreground transition-colors hover:bg-muted focus-within:ring-2 focus-within:ring-ring",
-        over && "border-primary bg-accent text-foreground",
-        save.isPending && "pointer-events-none animate-pulse",
-      )}
-    >
-      <span className="sr-only">Unggah bukti bayar</span>
-      <Upload className="size-4" aria-hidden />
-      <input
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="sr-only"
-        disabled={save.isPending}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) onFile(file);
-        }}
-      />
-    </label>
   );
 }
 
@@ -1396,7 +1282,7 @@ function CategoriesPanel({ overview }: { overview: VendorOverview }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ul className="divide-y">
+      <ul>
         {overview.categories.map((category) => (
           <li key={category.id} className="flex items-center gap-3 py-3">
             {renaming?.id === category.id ? (
@@ -1412,7 +1298,6 @@ function CategoriesPanel({ overview }: { overview: VendorOverview }) {
                   autoFocus
                   value={renaming.name}
                   onChange={(e) => setRenaming({ id: category.id, name: e.target.value })}
-                  className={INPUT}
                 />
                 <Button size="sm" type="submit" disabled={rename.isPending}>
                   Simpan
@@ -1425,7 +1310,9 @@ function CategoriesPanel({ overview }: { overview: VendorOverview }) {
               <>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{category.name}</p>
-                  <p className="text-xs text-muted-foreground">{count(category.id)} vendor</p>
+                  <p className="text-[0.9375rem] text-muted-foreground">
+                    {count(category.id)} vendor
+                  </p>
                 </div>
                 <DataTableRowActions
                   actions={[
@@ -1466,9 +1353,8 @@ function CategoriesPanel({ overview }: { overview: VendorOverview }) {
           maxLength={60}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className={INPUT}
         />
-        <Button type="submit" disabled={create.isPending} className="h-11 md:h-9">
+        <Button type="submit" disabled={create.isPending}>
           Tambah
         </Button>
       </form>
@@ -1511,12 +1397,21 @@ function CategoriesPanel({ overview }: { overview: VendorOverview }) {
   );
 }
 
-function DeleteVendorDialog({ vendor, onClose }: { vendor: Vendor | null; onClose: () => void }) {
+function DeleteVendorDialog({
+  vendor,
+  onClose,
+  onDeleted,
+}: {
+  vendor: Vendor | null;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
   const refresh = useRefresh();
   const remove = useMutation({
     mutationFn: (id: string) => adminApi.vendors.remove(id),
     meta: { toast: "Vendor dihapus" },
     onSuccess: async () => {
+      onDeleted();
       await refresh("vendors");
       onClose();
     },

@@ -27,7 +27,7 @@ export function AuthCard({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "rounded-[22px] border border-transparent bg-card p-5 text-card-foreground dark:border-border",
+        "rounded-[2rem] border border-transparent bg-card p-6 text-card-foreground dark:border-border",
         className,
       )}
       {...props}
@@ -51,7 +51,7 @@ export function AuthLink({
     <Link
       to={to}
       className={cn(
-        "press flex h-14 items-center justify-center gap-2.5 rounded-[14px] border-[1.5px] border-white/35 px-3 font-semibold transition-colors hover:bg-white/10",
+        "press flex h-14 items-center justify-center gap-2.5 rounded-full border-[1.5px] border-white/35 px-5 font-semibold transition-colors hover:bg-white/10",
         className,
       )}
     >

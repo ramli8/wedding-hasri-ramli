@@ -1,23 +1,28 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { ColumnDef } from "@tanstack/react-table";
 import { type Event, eventInputSchema, formatEventDate } from "@wedding/shared";
-import { CalendarDays, MapPin, MessageSquareText, SquarePen, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  MapPin,
+  MessageCircle,
+  MessageSquareText,
+  SquarePen,
+  Trash2,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { TitleCell } from "@/components/data-table/compact-row";
-import { DataTable } from "@/components/data-table/data-table";
 import { DataTableRowActions } from "@/components/data-table/row-actions";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import { DetailPanel, DetailRows, useDetail, useWide } from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
+import { FlatList, FlatRow } from "@/components/kit/flat-list";
 import { SwitchRow } from "@/components/kit/form-rows";
 import { EmptyState, FormFooter } from "@/components/kit/invitation-kit";
 import { Panel } from "@/components/kit/panel";
 import { AddButton, PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { adminApi } from "../lib/admin-api.js";
 import { isoToWibDate, wibInputToIso } from "../lib/datetime.js";
 import { eventsQuery, useRefresh } from "../lib/queries.js";
@@ -28,10 +33,15 @@ type Editing = { kind: "new" } | { kind: "edit"; event: Event } | null;
 
 export function EventsPage() {
   const events = useQuery(eventsQuery);
-  const isMobile = useIsMobile();
+  const isWide = useWide();
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<Event | null>(null);
   const all = events.data ?? [];
+  const detail = useDetail(all, (event) => event.id);
+  const current = isWide ? detail.item : null;
+  const navigate = useNavigate();
+  const editMessage = (event: Event) =>
+    void navigate({ to: "/admin/pengaturan/pesan", search: { acara: event.id } });
   const actions: EventActions = {
     onEdit: (event) => setEditing({ kind: "edit", event }),
     onDelete: setDeleting,
@@ -53,17 +63,82 @@ export function EventsPage() {
         <EmptyState
           icon={CalendarDays}
           title="Belum ada acara"
-          description="Mulai dengan acara utama, misalnya Akad Nikah atau Resepsi. Tamu diundang per acara."
           addLabel="Tambah acara pertama"
           onAdd={() => setEditing({ kind: "new" })}
         />
       )}
       {all.length > 0 &&
-        (isMobile ? (
-          all.map((event) => <EventPanel key={event.id} event={event} {...actions} />)
+        (isWide ? (
+          <Panel>
+            <FlatList>
+              {all.map((event) => (
+                <FlatRow
+                  key={event.id}
+                  title={event.name}
+                  note={[dateOf(event), jamAcara(event), event.venueName]
+                    .filter(Boolean)
+                    .join(", ")}
+                  end={`${event.invitedCount} tamu`}
+                  selected={detail.markedId === event.id}
+                  onClick={() => detail.open(event.id)}
+                />
+              ))}
+            </FlatList>
+          </Panel>
         ) : (
-          <EventTable events={all} {...actions} />
+          all.map((event) => <EventPanel key={event.id} event={event} {...actions} />)
         ))}
+
+      {current && (
+        <DetailPanel
+          open
+          onClose={detail.close}
+          title={current.name}
+          note={dateOf(current)}
+          onEdit={() => actions.onEdit(current)}
+          more={[
+            {
+              label: "Isi pesan WhatsApp",
+              icon: <MessageSquareText />,
+              onSelect: () => editMessage(current),
+            },
+            { label: "Hapus", icon: <Trash2 />, onSelect: () => setDeleting(current) },
+          ]}
+          footer={
+            <>
+              {safeHref(current.mapsUrl) && (
+                <Button variant="outline" size="xl" asChild>
+                  <a href={safeHref(current.mapsUrl) ?? "#"} target="_blank" rel="noopener">
+                    <MapPin aria-hidden />
+                    Buka peta
+                  </a>
+                </Button>
+              )}
+              <Button variant="outline" size="xl" asChild>
+                <Link to="/admin/tamu" search={{ acara: current.id, kirim: "antre" }}>
+                  <MessageCircle aria-hidden />
+                  Kirim pesan
+                </Link>
+              </Button>
+              <Button size="xl" asChild>
+                <Link to="/admin/tamu" search={{ acara: current.id }}>
+                  Lihat {current.invitedCount} tamu
+                </Link>
+              </Button>
+            </>
+          }
+        >
+          <DetailRows
+            rows={[
+              ["Jam", jamAcara(current)],
+              ["Tempat", current.venueName],
+              ["Alamat", current.address],
+              ["Check-in QR", current.checkinEnabled ? "Ya" : "Tidak"],
+              ["RSVP", current.hasRsvp ? "Ya" : "Tidak"],
+            ]}
+          />
+        </DetailPanel>
+      )}
 
       <EventDialog editing={editing} onClose={() => setEditing(null)} />
       <DeleteEventDialog event={deleting} onClose={() => setDeleting(null)} />
@@ -78,7 +153,6 @@ const dateOf = (event: Event) =>
 
 function EventMenu({ event, onEdit, onDelete }: { event: Event } & EventActions) {
   const navigate = useNavigate();
-  const maps = safeHref(event.mapsUrl);
   return (
     <DataTableRowActions
       actions={[
@@ -89,15 +163,12 @@ function EventMenu({ event, onEdit, onDelete }: { event: Event } & EventActions)
           onSelect: () =>
             void navigate({ to: "/admin/pengaturan/pesan", search: { acara: event.id } }),
         },
-        ...(maps
-          ? [
-              {
-                label: "Buka peta",
-                icon: <MapPin />,
-                onSelect: () => void window.open(maps, "_blank", "noopener"),
-              },
-            ]
-          : []),
+        {
+          label: "Kirim pesan",
+          icon: <MessageCircle />,
+          onSelect: () =>
+            void navigate({ to: "/admin/tamu", search: { acara: event.id, kirim: "antre" } }),
+        },
         "separator",
         {
           label: "Hapus",
@@ -110,89 +181,39 @@ function EventMenu({ event, onEdit, onDelete }: { event: Event } & EventActions)
   );
 }
 
-/** Tamu acara ini, dan Kirim beruntun yang sudah tersaring ke acara ini. */
-function EventLinks({ event, guests }: { event: Event; guests: string }) {
-  return (
-    <>
-      <Button variant="outline" asChild>
-        <Link to="/admin/tamu" search={{ acara: event.id }}>
-          {guests}
-        </Link>
-      </Button>
-      <Button variant="outline" asChild>
-        <Link to="/admin/tamu" search={{ acara: event.id, kirim: "antre" }}>
-          Kirim pesan
-        </Link>
-      </Button>
-    </>
-  );
-}
-
-function EventTable({ events, ...actions }: { events: Event[] } & EventActions) {
-  const columns: ColumnDef<Event, unknown>[] = [
-    {
-      id: "tanggal",
-      header: "Tanggal",
-      cell: ({ row }) => <TitleCell title={dateOf(row.original)} note={jamAcara(row.original)} />,
-    },
-    {
-      id: "acara",
-      header: "Acara",
-      cell: ({ row }) => (
-        <TitleCell
-          title={row.original.name}
-          note={row.original.venueName}
-          onOpen={() => actions.onEdit(row.original)}
-        />
-      ),
-    },
-    {
-      id: "tamu",
-      header: "Tamu",
-      cell: ({ row }) => (
-        <span className="font-semibold tabular-nums">{row.original.invitedCount}</span>
-      ),
-      meta: { className: "text-end" },
-    },
-    {
-      id: "aksi",
-      cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-2">
-          <EventLinks event={row.original} guests="Lihat tamu" />
-          <EventMenu event={row.original} {...actions} />
-        </div>
-      ),
-    },
-  ];
-  return <DataTable columns={columns} data={events} getRowId={(event) => event.id} hideToolbar />;
-}
-
 /** HP: satu lembar per acara. */
 function EventPanel({ event, ...actions }: { event: Event } & EventActions) {
   const time = jamAcara(event);
+  const maps = safeHref(event.mapsUrl);
   return (
-    <Panel>
-      <div className="flex items-center gap-3 px-4 pt-3">
-        <button
-          type="button"
-          onClick={() => actions.onEdit(event)}
-          className="grid min-w-0 flex-1 gap-0.5 text-start"
-        >
-          <span className="text-base font-semibold break-words">{event.name}</span>
-          {event.venueName && (
-            <span className="truncate text-sm text-muted-foreground">{event.venueName}</span>
-          )}
-        </button>
-        <div className="-me-2">
+    <Panel padded>
+      <div className="grid gap-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="grid min-w-0 gap-1">
+            <h2 className="text-xl font-semibold tracking-[-0.01em] break-words">{event.name}</h2>
+            <p className="text-base">{dateOf(event)}</p>
+            {time && <p className="text-base text-muted-foreground">{time}</p>}
+          </div>
           <EventMenu event={event} {...actions} />
         </div>
-      </div>
-      <p className="flex justify-between gap-3 px-4 pt-2 text-[0.9375rem]">
-        {dateOf(event)}
-        {time && <span className="font-semibold">{time}</span>}
-      </p>
-      <div className="grid grid-cols-2 gap-2 p-4 pt-3">
-        <EventLinks event={event} guests={`${event.invitedCount} tamu`} />
+        <p className="flex justify-between gap-4 text-base">
+          <span className="min-w-0 break-words">{event.venueName}</span>
+          <span className="shrink-0 font-semibold">{event.invitedCount} tamu</span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {maps && (
+            <Button variant="outline" asChild>
+              <a href={maps} target="_blank" rel="noopener">
+                Buka peta
+              </a>
+            </Button>
+          )}
+          <Button variant="outline" asChild>
+            <Link to="/admin/tamu" search={{ acara: event.id }}>
+              Lihat tamu
+            </Link>
+          </Button>
+        </div>
       </div>
     </Panel>
   );
@@ -247,7 +268,7 @@ function EventForm({ event, onDone }: { event: Event | null; onDone: () => void 
     },
     meta: { toast: event ? "Acara diperbarui" : "Acara ditambahkan" },
     onSuccess: async () => {
-      await refresh("events");
+      await refresh("events", "public");
       onDone();
     },
   });
@@ -344,7 +365,7 @@ function DeleteEventDialog({ event, onClose }: { event: Event | null; onClose: (
     mutationFn: (id: string) => adminApi.events.remove(id),
     meta: { toast: "Acara dihapus" },
     onSuccess: async () => {
-      await refresh("events", "guests", "groups");
+      await refresh("events", "guests", "groups", "public");
       onClose();
     },
   });

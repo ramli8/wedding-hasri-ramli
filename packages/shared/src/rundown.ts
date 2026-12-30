@@ -25,9 +25,9 @@ export const rundownItemInputSchema = z.object({
   /** Lama kegiatan dalam menit (opsional). */
   durationMin: z
     .number()
-    .int()
-    .min(1)
-    .max(24 * 60)
+    .int("Lama kegiatan harus menit bulat")
+    .min(1, "Lama kegiatan minimal 1 menit")
+    .max(24 * 60, "Lama kegiatan maksimal 24 jam")
     .nullish()
     .transform((value) => value ?? null),
   title: z
@@ -111,9 +111,19 @@ export const publicRundownSchema = z.object({
 });
 export type PublicRundown = z.infer<typeof publicRundownSchema>;
 
+const minutesOf = (time: string) => {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** Apakah jam yang digeser masih di hari yang sama. */
+export const timeInDay = (time: string, minutes: number): boolean => {
+  const total = minutesOf(time) + minutes;
+  return total >= 0 && total < 24 * 60;
+};
+
 /** "09:30" + 15 → "09:45"; dibatasi 00:00–23:59. */
 export function shiftTime(time: string, minutes: number): string {
-  const [h = 0, m = 0] = time.split(":").map(Number);
-  const total = Math.min(23 * 60 + 59, Math.max(0, h * 60 + m + minutes));
+  const total = Math.min(23 * 60 + 59, Math.max(0, minutesOf(time) + minutes));
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }

@@ -3,51 +3,56 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   CameraOff,
   ClipboardCheck,
+  Flashlight,
   LogOut,
-  ScanLine,
-  Search,
+  Pencil,
+  RefreshCw,
   SwitchCamera,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import {
-  AppBar,
-  BarMenu,
-  BarMenuItem,
-  StatusButton,
-  ThemeMenuItem,
-} from "@/components/device/app-bar";
+import { BarMenu, BarMenuItem, ThemeMenuItem } from "@/components/device/bar-menu";
 import { BigButton } from "@/components/device/controls";
-import { Alert } from "@/components/kit/alert";
+import { HEAD } from "@/components/device/screen";
+import { SyncNote } from "@/components/device/sync-note";
 import { ThemeProvider } from "@/context/theme-provider";
-import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDocumentTitle } from "@/lib/document-title";
-import { cn } from "@/lib/utils";
 import { useWakeLock } from "@/lib/wake-lock";
-import { applyUpdate, usePwaState } from "../../lib/pwa.js";
+import { useBackClose } from "../../lib/back-close.js";
+import { deviceErrorText, isStorageLost } from "../../lib/device-error.js";
+import { applyUpdate, markInUse, usePwaState } from "../../lib/pwa.js";
+import { reloadOnce } from "../../lib/reload-once.js";
 import {
+  changePax,
   checkIn,
   doorSummary,
   handleScan,
   isVipView,
   type Outcome,
+  type RecentCheckin,
+  undoCheckin,
+  undoRemainingMs,
 } from "../../lib/scan/actions.js";
 import { useCamera } from "../../lib/scan/camera.js";
 import { db, getMeta, pendingCount, setMeta } from "../../lib/scan/db.js";
 import { type FeedbackKind, feedback, unlockSound } from "../../lib/scan/feedback.js";
-import { formatAgo } from "../../lib/scan/format.js";
 import { syncEngine, useSyncStatus } from "../../lib/scan/sync.js";
-import { PaxPrompt } from "./pax-prompt.js";
-import { LastGuest, type OkOutcome, ResultPanel } from "./result-panel.js";
-import { SearchPanel } from "./search-panel.js";
-import { StopPanel, stopStatus } from "./stop-panel.js";
+import { RecentRow } from "./guest-row.js";
+import { HeadcountScreen } from "./headcount-screen.js";
+import {
+  type OkOutcome,
+  OkSheet,
+  resultKind,
+  type StopOutcome,
+  StopSheet,
+  TwoActions,
+} from "./result-sheet.js";
+import { SearchScreen } from "./search-screen.js";
 import { Viewfinder } from "./viewfinder.js";
-import { WalkinSheet } from "./walkin-sheet.js";
-
-type Tab = "pindai" | "cari";
+import { type WalkinDraft, WalkinScreen } from "./walkin-screen.js";
 
 /**
  * Setiap nama tampil paling sedikit selama ini sebelum QR berikutnya dibaca; tanpa ini dua HP yang
@@ -67,34 +72,35 @@ export function ScannerPage() {
   );
 }
 
+type Mode = "siap" | "cari" | "tambah";
+const NO_DRAFT: WalkinDraft = { name: "", groupId: null };
+
 /**
- * Pintu masuk. HP: kamera memenuhi layar, tab bawah Pindai/Cari. Layar lebar: kamera di kiri, cari
- * dan daftar "Baru masuk" di kanan. Tamu yang berhasil masuk tampil di samping atau di bawah kamera
- * yang tetap membaca, begitu juga peringatan (sudah masuk, tidak ditemukan), jadi QR berikutnya bisa
- * langsung didekatkan. Hanya pertanyaan jumlah rombongan yang menahan pembacaan.
+ * Pintu masuk. HP: kamera dengan tombol di bawahnya. Layar lebar: kamera di kiri, kartunya di kanan.
+ * Hasil scan berupa kartu yang menggantikan tombol itu sementara kamera tetap membaca, jadi QR berikutnya bisa langsung
+ * didekatkan. Hanya pertanyaan jumlah orang yang menahan pembacaan (di HP juga cari dan tambah tamu,
+ * yang menutupi kamera).
  */
 function Scanner() {
   const status = useSyncStatus();
-  const auth = useLiveQuery(() => getMeta("auth"), []);
-  const event = useLiveQuery(() => getMeta("event"), []);
   const guestCount = useLiveQuery(() => db.guests.count(), [], 0);
   const summary = useLiveQuery(() => doorSummary(8), [], null);
   const sound = useLiveQuery(async () => (await getMeta("sound")) ?? true, [], true);
-  const { inset: keyboard } = useKeyboardInset();
   const isMobile = useIsMobile();
 
+  const [mode, setMode] = useState<Mode>("siap");
   /** Hasil yang butuh perhatian penjaga; `need_pax` menahan pembacaan kamera. */
   const [outcome, setOutcome] = useState<Exclude<Outcome, OkOutcome> | null>(null);
+  /** Tamu yang terakhir masuk, dan apakah hasilnya sedang tampil. */
   const [last, setLast] = useState<OkOutcome | null>(null);
-  /** Panel tamu terakhir: tampil setelah scan ("baru") atau dibuka lewat Ubah ("ubah"). */
-  const [panel, setPanel] = useState<"baru" | "ubah" | null>(null);
+  const [showing, setShowing] = useState(false);
+  /** Layar jumlah orang untuk `last` sedang terbuka. */
+  const [editing, setEditing] = useState(false);
   /** Hasil yang baru tampil belum cukup lama terlihat. */
   const [holding, setHolding] = useState(false);
-  const [walkinOpen, setWalkinOpen] = useState(false);
-  /** Papan jumlah orang di panel hasil sedang terbuka. */
-  const [picking, setPicking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("pindai");
+  const [typed, setTyped] = useState("");
+  const [draft, setDraft] = useState(NO_DRAFT);
   /** Naik setiap ada hasil baru. */
   const [shown, setShown] = useState(0);
 
@@ -106,6 +112,8 @@ function Scanner() {
 
   const show = useCallback(
     (result: Outcome) => {
+      setMode("siap");
+      setEditing(false);
       if (result.status !== "need_pax") {
         // Tamu VIP yang berhasil masuk punya bunyi dan getar sendiri.
         const kind: FeedbackKind =
@@ -113,16 +121,13 @@ function Scanner() {
         feedback(kind, sound);
         setShown((n) => n + 1);
         setHolding(true);
-        // Hasil di HP selalu tampil di bawah kamera, juga yang berasal dari pencarian atau tamu baru.
-        setTab("pindai");
       }
       if (result.status === "ok") {
         setLast(result);
-        setPanel("baru");
-        setPicking(false);
+        setShowing(true);
         setOutcome(null);
       } else {
-        setPanel(null);
+        setShowing(false);
         setOutcome(result);
       }
     },
@@ -131,41 +136,53 @@ function Scanner() {
 
   const run = useCallback(
     async (action: () => Promise<Outcome>) => {
+      markInUse();
       setProblem(null);
       try {
         show(await action());
+        return true;
       } catch (err) {
-        setProblem(err instanceof Error ? err.message : "Gagal memproses");
+        if (isStorageLost(err) && reloadOnce()) return false;
+        setProblem(deviceErrorText(err, "Belum tersimpan. Pindai lagi."));
+        // Pesannya ada di atas kamera, yang di HP tertutup layar cari dan tambah tamu.
+        setMode("siap");
+        return false;
       }
     },
     [show],
   );
 
-  // Di HP kamera berhenti membaca saat tab Cari terbuka; di layar lebar keduanya tampil bersamaan.
+  const asking = outcome?.status === "need_pax" ? outcome : null;
+  const stopped: StopOutcome | null = outcome && outcome.status !== "need_pax" ? outcome : null;
   const camera = useCamera(
     (raw) => run(() => handleScan(raw, "qr")),
-    outcome?.status === "need_pax" ||
-      holding ||
-      walkinOpen ||
-      (panel !== null && picking) ||
-      (isMobile && tab === "cari"),
+    asking !== null || editing || holding || mode === "tambah" || (isMobile && mode === "cari"),
   );
-  const stopped = outcome && outcome.status !== "need_pax" ? outcome : null;
   const holdMs = stopped ? MIN_STOP_MS : MIN_SHOW_MS;
   // biome-ignore lint/correctness/useExhaustiveDependencies: dihitung ulang untuk setiap hasil
   useEffect(() => {
     const timer = setTimeout(() => setHolding(false), holdMs);
     return () => clearTimeout(timer);
   }, [shown, holdMs]);
-  // Setelah hasil pencarian ditutup di HP, kembali ke tab Pindai untuk tamu berikutnya.
-  const returnToScan = useRef(false);
+  const { dismissLast } = camera;
   const closeOutcome = useCallback(() => {
     setOutcome(null);
     // Ditutup penjaga berarti sudah dibaca: QR berikutnya tidak perlu menunggu.
     setHolding(false);
-    if (returnToScan.current) setTab("pindai");
-    returnToScan.current = false;
-  }, []);
+    dismissLast();
+  }, [dismissLast]);
+
+  /** Kembali dari cari atau tambah tamu: QR yang tadi terbaca boleh dibaca lagi. */
+  const closeScreen = () => {
+    setMode("siap");
+    dismissLast();
+  };
+
+  useBackClose(mode !== "siap" || asking !== null || editing || stopped !== null, () => {
+    if (mode !== "siap") closeScreen();
+    else if (editing) setEditing(false);
+    else closeOutcome();
+  });
 
   // Izin kamera yang sudah diberikan: nyalakan otomatis agar penjaga tidak perlu mengetuk lagi.
   // biome-ignore lint/correctness/useExhaustiveDependencies: hanya dijalankan sekali saat halaman dibuka
@@ -179,178 +196,196 @@ function Scanner() {
   }, []);
 
   /** Papan ketik HP hanya muncul bila kolomnya difokuskan di dalam ketukan yang sama. */
-  const openTab = (next: Tab) => {
-    returnToScan.current = false;
+  const open = (next: Mode, text = "") =>
     flushSync(() => {
+      setProblem(null);
       setOutcome(null);
-      setPanel(null);
-      setTab(next);
+      setShowing(false);
+      setTyped(text);
+      if (next === "tambah" && text) setDraft({ ...NO_DRAFT, name: text });
+      setMode(next);
     });
-    if (next === "cari") document.getElementById("cari-tamu")?.focus();
-  };
 
-  // Di layar lebar tamu terakhir sudah tampil di atas daftar ini, dengan tombol Ubah.
-  const recent = (summary?.recent ?? []).filter(
-    (item) => isMobile || item.checkinId !== last?.checkinId,
+  // Laptop dan scanner USB: mengetik kapan saja langsung membuka pencarian.
+  const canType = mode === "siap" && !asking && !editing && !status.revoked;
+  const openRef = useRef(open);
+  openRef.current = open;
+  useEffect(() => {
+    if (!canType) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.length !== 1 || event.key === " ") return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      if (document.querySelector("[role=menu], [role=dialog]")) return;
+      event.preventDefault();
+      openRef.current("cari", event.key);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canType]);
+
+  function edit(item: RecentCheckin) {
+    const { guest, group, checkinId, pax, scannedAt } = item;
+    setLast({ status: "ok", view: { guest, group }, checkinId, pax, scannedAt, method: "search" });
+    setShowing(false);
+    setEditing(true);
+  }
+
+  const recent = summary?.recent ?? [];
+  const recentRows = recent.length > 0 && (
+    <section aria-label="Baru masuk">
+      <ul>
+        {recent.map((item) => (
+          <RecentRow key={item.checkinId} item={item} onEdit={() => edit(item)} />
+        ))}
+      </ul>
+    </section>
   );
-  const showScan = !isMobile || tab === "pindai";
-  const showSearch = !isMobile || tab === "cari";
-  const lastGuest = last && <LastGuest outcome={last} onEdit={() => setPanel("ubah")} />;
-  const panelPlace = isMobile ? "max-h-[78%] min-h-[62%] shrink-0" : "absolute inset-0 z-10";
-  const resultPanel = stopped ? (
-    <StopPanel
-      key={shown}
-      outcome={stopped}
-      onClose={closeOutcome}
-      onSearch={() => openTab("cari")}
-      onWalkin={() => {
-        closeOutcome();
-        setWalkinOpen(true);
-      }}
-      className={panelPlace}
-    />
-  ) : last && panel ? (
-    <ResultPanel
-      key={`${last.checkinId}-${panel}`}
-      outcome={last}
-      editing={panel === "ubah"}
-      onClose={() => setPanel(null)}
-      onPaxChange={(pax) => setLast({ ...last, pax })}
-      onPicking={setPicking}
-      onUndone={() => {
-        setPanel(null);
-        setLast(null);
-      }}
-      className={panelPlace}
-    />
-  ) : null;
+  const editable = recent.find((item) => item.mine && undoRemainingMs(item.scannedAt) > 0);
+  const counted = (
+    <>
+      {summary?.checkedIn ?? 0} dari {guestCount} tamu{isMobile && " masuk"}
+    </>
+  );
+  const kind = stopped ? resultKind(stopped) : last && showing ? resultKind(last) : undefined;
+  // Di layar lebar semua layar tambahan menempati kolom kanan.
+  const place = "md:absolute md:rounded-[2.25rem] md:p-9";
+  // HP mendatar: hasilnya di samping kamera; bertumpuk, gambar kameranya tinggal segaris.
+  const sheet =
+    "h-[54%] shrink-0 short:max-md:h-full short:max-md:w-1/2 md:absolute md:inset-0 md:h-auto";
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-ground text-foreground">
-      <AppBar
-        title="Pintu masuk"
-        subtitle={[auth?.deviceName, event?.name].filter(Boolean).join(" · ")}
-      >
-        <SyncStatus />
-        <ScannerMenu camera={camera} sound={sound} onProblem={setProblem} />
-      </AppBar>
-
-      {/* Pertanyaan jumlah rombongan menutupi semua di bawah bilah atas. */}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <Notices problem={problem} />
-
-        <main className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1.7fr)_minmax(20rem,1fr)]">
-          {/* Blok kamera tidak pernah dilepas dari halaman, hanya disembunyikan saat tab Cari terbuka:
-              stream kamera menempel pada elemen <video> ini, dan elemen baru akan tampil hitam. */}
-          <section
-            aria-label="Kamera"
-            className={cn("min-h-0 flex-1 md:h-full", !showScan && "hidden")}
-          >
-            <Viewfinder
+    <main className="on-ground fixed inset-0 flex flex-col gap-3 overflow-hidden short:flex-row px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] font-sans text-foreground md:grid md:grid-cols-[minmax(0,5fr)_minmax(22rem,3fr)] md:gap-5 md:p-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 md:h-full">
+        <header className={HEAD}>
+          <span />
+          <DoorStatus />
+          <span className="justify-self-end">
+            <ScannerMenu
               camera={camera}
-              disabled={status.revoked}
-              checkedIn={summary?.checkedIn ?? 0}
-              guestCount={guestCount}
-              result={stopped ? stopStatus(stopped) : panel === "baru" ? "ok" : undefined}
-              shown={shown}
+              sound={sound}
+              onProblem={setProblem}
+              last={editable}
+              onEdit={edit}
             />
-          </section>
-          {isMobile && showScan && (resultPanel || lastGuest)}
-          {showSearch && (
-            <div
-              className="relative flex min-h-0 flex-1 flex-col"
-              style={{ paddingBottom: keyboard }}
-            >
-              <SearchPanel
-                disabled={status.revoked}
-                focusKey={`${outcome === null && !walkinOpen}-${last?.checkinId}-${panel}`}
-                recent={recent}
-                onPick={(guest) => {
-                  returnToScan.current = true;
-                  void run(() => checkIn(guest, "search"));
-                }}
-                onCode={(code) => {
-                  returnToScan.current = true;
-                  void run(() => handleScan(code, "code"));
-                }}
-                onTyping={() => {
-                  setPanel(null);
-                  setOutcome(null);
-                }}
-                onWalkin={() => setWalkinOpen(true)}
-              >
-                {!isMobile && last && (
-                  <div className="shrink-0 overflow-hidden rounded-2xl">{lastGuest}</div>
-                )}
-              </SearchPanel>
-              {!isMobile && resultPanel}
+          </span>
+        </header>
+        {/* Blok kamera tidak pernah dilepas dari halaman: stream kamera menempel pada elemen <video>
+            ini, dan elemen baru akan tampil hitam. */}
+        <section aria-label="Kamera" className="min-h-0 flex-1">
+          <Viewfinder camera={camera} disabled={status.revoked} result={kind} shown={shown}>
+            <Notices problem={problem} />
+          </Viewfinder>
+        </section>
+      </div>
+
+      <div className="contents md:relative md:block md:min-h-0">
+        {stopped ? (
+          <StopSheet
+            key={shown}
+            outcome={stopped}
+            onClose={closeOutcome}
+            onSearch={() => open("cari")}
+            onWalkin={() => open("tambah")}
+            className={sheet}
+          />
+        ) : last && showing ? (
+          <OkSheet
+            key={`${last.checkinId}-${last.pax}`}
+            outcome={last}
+            onClose={() => setShowing(false)}
+            onEdit={() => setEditing(true)}
+            className={sheet}
+          />
+        ) : (
+          <div className="flex shrink-0 flex-col gap-4 pt-1 md:on-card md:h-full md:gap-7 md:rounded-[2.25rem] md:p-9 compact:gap-3 compact:pt-0 short:max-md:w-1/2 short:max-md:justify-center">
+            <h1 className="text-center text-[1.0625rem] font-medium text-muted-foreground tabular-nums md:text-start md:text-3xl md:font-bold md:tracking-[-0.02em] md:text-foreground">
+              {counted}
+            </h1>
+            <TwoActions
+              disabled={status.revoked}
+              onSearch={() => open("cari")}
+              onWalkin={() => open("tambah")}
+            />
+            <div className="hidden min-h-0 flex-1 overflow-y-auto md:block">
+              {!isMobile && recentRows}
             </div>
-          )}
-        </main>
+          </div>
+        )}
 
-        {/* Bilah tab bawah (HP): Pindai atau Cari. */}
-        <nav
-          aria-label="Mode"
-          className={cn(
-            "grid shrink-0 grid-cols-2 gap-1.5 border-t bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden",
-            (resultPanel || keyboard > 0) && "hidden",
-          )}
-        >
-          {(
-            [
-              ["pindai", "Pindai QR", ScanLine],
-              ["cari", "Cari tamu", Search],
-            ] as const
-          ).map(([value, label, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => openTab(value)}
-              aria-pressed={tab === value}
-              className={cn(
-                "press flex h-14 items-center justify-center gap-2 rounded-[14px] text-[17px] font-semibold",
-                tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-              )}
-            >
-              <Icon className="size-[22px]" aria-hidden />
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        {outcome?.status === "need_pax" && (
-          <PaxPrompt
-            view={outcome.view}
-            onCancel={closeOutcome}
-            onConfirm={async (pax) => show(await checkIn(outcome.view.guest, outcome.method, pax))}
+        {mode === "cari" && (
+          <SearchScreen
+            initial={typed}
+            className={place}
+            onPick={(guest) => void run(() => checkIn(guest, "search"))}
+            onCode={(code) => void run(() => handleScan(code, "code"))}
+            onWalkin={(name) => open("tambah", name)}
+            onClose={closeScreen}
+          >
+            {recentRows}
+          </SearchScreen>
+        )}
+        {mode === "tambah" && (
+          <WalkinScreen
+            draft={draft}
+            onDraft={setDraft}
+            className={place}
+            onPick={async (guest) => {
+              if (await run(() => checkIn(guest, "search"))) setDraft(NO_DRAFT);
+            }}
+            onDone={(result) => {
+              setDraft(NO_DRAFT);
+              show(result);
+            }}
+            onClose={closeScreen}
+          />
+        )}
+        {asking && (
+          <HeadcountScreen
+            view={asking.view}
+            className={place}
+            onClose={closeOutcome}
+            onPick={async (pax) => show(await checkIn(asking.view.guest, asking.method, pax))}
+          />
+        )}
+        {editing && last && (
+          <HeadcountScreen
+            view={last.view}
+            value={last.pax}
+            className={place}
+            onClose={() => setEditing(false)}
+            onPick={async (pax) => {
+              if (pax !== last.pax) await changePax(last.checkinId, pax);
+              setLast({ ...last, pax });
+              setEditing(false);
+              setShowing(true);
+            }}
+            onUndo={async () => {
+              await undoCheckin(last.checkinId);
+              setEditing(false);
+              setShowing(false);
+              setLast(null);
+            }}
           />
         )}
       </div>
-
-      <WalkinSheet open={walkinOpen} onClose={() => setWalkinOpen(false)} onDone={show} />
-    </div>
+    </main>
   );
 }
 
-// --- Bilah atas -----------------------------------------------------------------------------------
-
-/** Status kiriman ringkas; diketuk = kirim sekarang. */
-function SyncStatus() {
+/** Nama pintu dan, bila ada, yang belum terkirim. */
+function DoorStatus() {
   const status = useSyncStatus();
+  const auth = useLiveQuery(() => getMeta("auth"), []);
   const pending = useLiveQuery(() => pendingCount(), [], 0);
-  const queue = pending > 0 ? `${pending} antre` : "";
-  const label = status.revoked
-    ? "Dicabut"
-    : status.online
-      ? queue || "Terkirim"
-      : ["Offline", queue].filter(Boolean).join(" · ");
   return (
-    <StatusButton
-      tone={status.revoked ? "error" : status.online && !queue ? "ok" : "warn"}
-      label={label}
-      title={status.lastSyncAt ? `Sinkron ${formatAgo(status.lastSyncAt)}` : undefined}
-      onClick={() => void syncEngine.syncNow()}
-    />
+    <div className="grid min-w-0 text-center leading-tight">
+      <p className="truncate text-[1.1875rem] font-semibold">{auth?.deviceName}</p>
+      <SyncNote
+        online={status.online}
+        pending={pending}
+        className="text-[0.9375rem] leading-tight text-muted-foreground"
+      />
+    </div>
   );
 }
 
@@ -358,15 +393,31 @@ function ScannerMenu({
   camera,
   sound,
   onProblem,
+  last,
+  onEdit,
 }: {
   camera: ReturnType<typeof useCamera>;
   sound: boolean;
   onProblem: (problem: string | null) => void;
+  /** Tamu terakhir di HP ini yang masih boleh diubah. */
+  last: RecentCheckin | undefined;
+  onEdit: (item: RecentCheckin) => void;
 }) {
   const navigate = useNavigate();
+  const event = useLiveQuery(() => getMeta("event"), []);
   const running = camera.state === "running";
   return (
-    <BarMenu>
+    <BarMenu title={event?.name}>
+      {last && undoRemainingMs(last.scannedAt) > 0 && (
+        <BarMenuItem icon={Pencil} onSelect={() => onEdit(last)}>
+          <span className="truncate">Ubah {last.guest.displayName}</span>
+        </BarMenuItem>
+      )}
+      {running && camera.torch.supported && (
+        <BarMenuItem icon={Flashlight} onSelect={() => void camera.toggleTorch()}>
+          {camera.torch.on ? "Matikan senter" : "Nyalakan senter"}
+        </BarMenuItem>
+      )}
       <BarMenuItem icon={sound ? Volume2 : VolumeX} onSelect={() => void setMeta("sound", !sound)}>
         {sound ? "Suara menyala" : "Suara mati"}
       </BarMenuItem>
@@ -383,6 +434,9 @@ function ScannerMenu({
           Matikan kamera
         </BarMenuItem>
       )}
+      <BarMenuItem icon={RefreshCw} onSelect={() => void syncEngine.syncNow()}>
+        Sinkronkan
+      </BarMenuItem>
       <ThemeMenuItem />
       <BarMenuItem icon={ClipboardCheck} onSelect={() => void navigate({ to: "/scan/siap" })}>
         Uji kesiapan
@@ -394,45 +448,56 @@ function ScannerMenu({
   );
 }
 
-// --- Pemberitahuan --------------------------------------------------------------------------------
-
+/** Pemberitahuan di atas gambar kamera. */
 function Notices({ problem }: { problem: string | null }) {
   const status = useSyncStatus();
   const pwa = usePwaState();
   const rejected = useLiveQuery(() => db.rejected.count(), [], 0);
-  if (!status.revoked && !status.outdated && !pwa.needRefresh && rejected === 0 && !problem) {
-    return null;
-  }
+  const link = "flex min-h-11 items-center font-semibold underline underline-offset-4";
   return (
-    <div className="flex max-h-[40dvh] shrink-0 flex-col gap-2 overflow-y-auto p-3">
+    <div className="absolute inset-x-4 top-4 mx-auto grid max-w-md gap-2">
       {status.revoked && (
-        <Alert tone="error">
-          Perangkat ini sudah dicabut oleh admin. Scan dinonaktifkan.{" "}
-          <Link to="/scan/pasang" className="font-medium underline">
+        <Notice>
+          Perangkat ini sudah dicabut admin
+          <Link to="/scan/pasang" className={link}>
             Masukkan kode baru
           </Link>
-        </Alert>
+        </Notice>
       )}
       {status.outdated && !status.revoked && (
-        <Alert tone="error">
-          Aplikasi perlu diperbarui agar bisa sinkron. Scan tetap berjalan dan datanya aman
-          tersimpan di perangkat.
-        </Alert>
+        <Notice>Aplikasi perlu diperbarui agar bisa sinkron. Check-in tetap tersimpan.</Notice>
       )}
       {pwa.needRefresh && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-card p-3 ps-4">
-          <p className="text-base">Versi baru aplikasi tersedia.</p>
-          <BigButton className="min-h-12 text-base" onClick={() => void applyUpdate()}>
-            Perbarui
-          </BigButton>
-        </div>
+        <Notice>
+          <span className="flex items-center justify-between gap-3">
+            Versi baru tersedia
+            <BigButton
+              className="min-h-11 px-5 text-base compact:min-h-11"
+              onClick={() => void applyUpdate()}
+            >
+              Perbarui
+            </BigButton>
+          </span>
+        </Notice>
       )}
       {rejected > 0 && (
-        <Alert>
-          {rejected} perubahan ditolak server (mis. lewat batas koreksi). Lihat di Uji kesiapan.
-        </Alert>
+        <Notice>
+          {rejected} perubahan ditolak server
+          <Link to="/scan/siap" className={link}>
+            Lihat
+          </Link>
+        </Notice>
       )}
-      {problem && <Alert tone="error">{problem}</Alert>}
+      {problem && <Notice>{problem}</Notice>}
     </div>
   );
 }
+
+const Notice = ({ children }: { children: ReactNode }) => (
+  <div
+    role="alert"
+    className="rounded-[1.25rem] bg-background px-5 py-3 text-base font-medium text-foreground shadow-pop"
+  >
+    {children}
+  </div>
+);

@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { formatEventDate, type PublicRundown, shiftTime } from "@wedding/shared";
-import { CalendarClock, Loader2, Phone } from "lucide-react";
+import { Loader2, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/kit/alert";
 import { ThemeProvider } from "@/context/theme-provider";
 import { useDocumentTitle } from "@/lib/document-title";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "../lib/format.js";
-import { publicApi } from "../lib/public-api.js";
+import { publicApi, refreshUnlessGone } from "../lib/public-api.js";
 
 const WIB_OFFSET_MS = 7 * 3600_000;
 const wib = (ms: number) => new Date(ms + WIB_OFFSET_MS).toISOString();
@@ -36,7 +36,7 @@ export function PublicRundownPage() {
     queryKey: ["public-rundown", token],
     queryFn: () => publicApi.rundown(token),
     retry: false,
-    refetchInterval: 30_000,
+    refetchInterval: refreshUnlessGone(30_000),
   });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -48,7 +48,7 @@ export function PublicRundownPage() {
 
   return (
     <ThemeProvider>
-      <main className="min-h-svh bg-muted/40 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10">
+      <main className="min-h-svh bg-ground px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10">
         <div className="mx-auto flex max-w-2xl flex-col gap-5">
           {query.isPending && (
             <p className="flex items-center gap-2 text-muted-foreground">
@@ -58,19 +58,18 @@ export function PublicRundownPage() {
           {query.isError && <Alert tone="error">{query.error.message}</Alert>}
           {data && (
             <>
-              <header className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-background">
-                  <CalendarClock className="size-5" aria-hidden />
-                </span>
+              <header className="px-3">
                 <div>
-                  <h1 className="text-xl font-bold tracking-tight">Rundown</h1>
-                  <p className="text-sm text-muted-foreground">
+                  <h1 className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em]">
+                    Rundown
+                  </h1>
+                  <p className="text-[0.9375rem] text-muted-foreground">
                     {data.couple ? `Pernikahan ${data.couple} · ` : ""}sekarang {clock.time} WIB
                   </p>
                 </div>
               </header>
               {data.events.length === 0 && (
-                <p className="rounded-xl bg-background p-4 text-sm text-muted-foreground">
+                <p className="sheet bg-card p-5 text-base text-muted-foreground">
                   Rundown belum diisi.
                 </p>
               )}
@@ -78,7 +77,7 @@ export function PublicRundownPage() {
                 const current = currentId(event, clock);
                 return (
                   <section key={event.id} className="flex flex-col gap-2">
-                    <h2 className="text-base font-semibold">
+                    <h2 className="px-3 text-lg font-semibold">
                       {event.name}
                       {event.startsAt && (
                         <span className="font-normal text-muted-foreground">
@@ -87,7 +86,7 @@ export function PublicRundownPage() {
                         </span>
                       )}
                     </h2>
-                    <ol className="overflow-hidden rounded-xl border bg-background">
+                    <ol className="sheet bg-card p-2">
                       {event.items.map((item) => {
                         const isNow = item.id === current;
                         return (
@@ -95,28 +94,30 @@ export function PublicRundownPage() {
                             key={item.id}
                             aria-current={isNow ? "step" : undefined}
                             className={cn(
-                              "flex gap-4 border-b px-4 py-3 last:border-b-0",
-                              isNow && "bg-primary/5",
+                              "flex gap-4 rounded-[1.25rem] px-3 py-3",
+                              isNow && "bg-muted",
                             )}
                           >
-                            <div className="w-14 shrink-0 tabular-nums">
-                              <p className="text-lg font-bold">{item.time}</p>
+                            <div className="w-18 shrink-0 tabular-nums">
+                              <p className="text-lg font-semibold">{item.time}</p>
                               {item.durationMin && (
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-sm text-muted-foreground">
                                   s.d. {shiftTime(item.time, item.durationMin)}
                                 </p>
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="flex flex-wrap items-center gap-2 font-medium">
+                              <p className="flex flex-wrap items-center gap-2 text-base font-semibold">
                                 {item.title}
                                 {isNow && <span className="font-semibold">Sekarang</span>}
                               </p>
                               {item.pic && (
-                                <p className="text-sm text-muted-foreground">PJ: {item.pic}</p>
+                                <p className="text-[0.9375rem] text-muted-foreground">
+                                  PJ: {item.pic}
+                                </p>
                               )}
                               {item.vendor && (
-                                <p className="text-sm text-muted-foreground">
+                                <p className="text-[0.9375rem] text-muted-foreground">
                                   Vendor: {item.vendor.name}
                                   {item.vendor.picName ? ` (${item.vendor.picName})` : ""}
                                   {item.vendor.picPhone && (
@@ -130,7 +131,7 @@ export function PublicRundownPage() {
                                   )}
                                 </p>
                               )}
-                              {item.note && <p className="mt-0.5 text-sm">{item.note}</p>}
+                              {item.note && <p className="mt-0.5 text-base">{item.note}</p>}
                             </div>
                           </li>
                         );

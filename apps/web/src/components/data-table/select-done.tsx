@@ -2,8 +2,8 @@ import type { Table } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 
 /**
- * Kotak centang untuk aksi massal di HP baru muncul setelah "Pilih …" di menu ⋯ halaman ditekan,
- * supaya tidak memakan tempat di setiap baris. Tombol ini menutupnya lagi. Di layar lebar kotaknya selalu tampil.
+ * Kotak centang untuk aksi massal baru muncul setelah "Pilih …" di menu ⋯ halaman ditekan, supaya
+ * barisnya tetap lega. Tombol ini menutupnya lagi.
  */
 export function SelectDone<TData>({ table }: { table: Table<TData> }) {
   const { selecting, setSelecting } = table.options.meta ?? {};
@@ -11,8 +11,7 @@ export function SelectDone<TData>({ table }: { table: Table<TData> }) {
   return (
     <Button
       variant="secondary"
-      size="sm"
-      className="md:hidden"
+      className="max-md:bg-card"
       onClick={() => {
         table.resetRowSelection();
         setSelecting(false);

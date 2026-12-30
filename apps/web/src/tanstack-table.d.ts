@@ -4,7 +4,11 @@ import "@tanstack/react-table";
 declare module "@tanstack/react-query" {
   interface Register {
     /** Pesan Toaster setelah mutasi berhasil; `false` = tanpa pesan. Bawaan "Tersimpan". */
-    mutationMeta: { toast?: string | false };
+    mutationMeta: {
+      toast?: string | false;
+      /** Galatnya tampil sebagai notifikasi; untuk aksi satu ketukan tanpa formulir. */
+      errorToast?: boolean;
+    };
   }
 }
 

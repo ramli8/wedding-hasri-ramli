@@ -21,7 +21,7 @@ import {
   type WishClaimRequest,
   wishClaimResponseSchema,
 } from "@wedding/shared";
-import { okSchema, request, withBody } from "./api.js";
+import { ApiError, okSchema, request, withBody } from "./api.js";
 
 const base = "/v1/public";
 
@@ -85,3 +85,11 @@ export const publicApi = {
   rsvp: (input: RsvpRequest) =>
     request(`${base}/rsvp`, rsvpResponseSchema, withBody("POST", input)),
 };
+
+/**
+ * Jeda penyegaran halaman bertautan rahasia (VIP, rundown). Tautan yang sudah diganti admin berhenti
+ * bertanya: tebakan salah dihitung per IP, jadi satu HP dengan tautan lama bisa memblokir tautan baru
+ * semua orang di Wi-Fi yang sama.
+ */
+export const refreshUnlessGone = (ms: number) => (query: { state: { error: Error | null } }) =>
+  query.state.error instanceof ApiError && query.state.error.status === 404 ? false : ms;

@@ -1,6 +1,6 @@
 import { INVITATION_TEXT_DEFAULTS, resolveInvitationTexts } from "@wedding/shared";
 import { describe, expect, it } from "vitest";
-import { changedPieces, customTexts, type DraftValues, withoutSaved } from "./draft.js";
+import { changedPieces, customTexts, type DraftValues, withEdits, withoutSaved } from "./draft.js";
 
 const photo = (id: string) => ({ id, thumb: "", large: "", width: 1, height: 1 });
 const profile = (fullName: string) => ({
@@ -33,6 +33,21 @@ describe("draf isi undangan", () => {
       changedPieces(saved, { groom: { photo: photo("b") }, texts: { galeriJudul: "Album" } }),
     ).toEqual(["groom", "texts"]);
     expect(changedPieces(saved, { bride: { photo: null } })).toEqual(["bride"]);
+  });
+
+  it("yang tidak diubah mengikuti server, jadi ubahan admin lain tidak terhapus", () => {
+    const edits = { extras: { storyInstagram: "hasriramli" }, texts: { galeriJudul: "Album" } };
+    const fromOther = {
+      ...saved,
+      extras: { ...saved.extras, closingPhoto: photo("baru") },
+      texts: { ...saved.texts, ceritaJudul: "Awal mula" },
+    };
+    const sent = withEdits(fromOther, edits);
+    expect(sent.extras).toMatchObject({
+      storyInstagram: "hasriramli",
+      closingPhoto: { id: "baru" },
+    });
+    expect(sent.texts).toMatchObject({ galeriJudul: "Album", ceritaJudul: "Awal mula" });
   });
 
   it("isian yang diketik selama menyimpan tetap menjadi draf", () => {

@@ -17,26 +17,28 @@ export function BottomNav() {
     <nav
       aria-label="Menu utama"
       data-bottom-nav
-      className="fixed inset-x-0 bottom-0 z-40 grid h-(--bottom-nav) grid-cols-5 gap-1 border-t bg-background px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 bg-linear-to-t from-ground from-55% to-transparent px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden print:hidden"
     >
-      {[...mainNav, MENU].map((link) => {
-        const active = link === MENU ? elsewhere : isActive(pathname, link);
-        return (
-          <Link
-            key={link.url}
-            to={link.url as "/admin"}
-            activeOptions={{ exact: link.url === "/admin" }}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-muted-foreground active:bg-accent [&_svg]:size-5",
-              active && "bg-accent font-semibold text-accent-foreground",
-            )}
-          >
-            <link.icon aria-hidden />
-            {link.title}
-          </Link>
-        );
-      })}
+      <div className="grid h-16 grid-cols-5 gap-0.5 rounded-full bg-card p-1 shadow-[0_6px_20px_rgb(35_20_8/0.12)] dark:bg-popover">
+        {[...mainNav, MENU].map((link) => {
+          const active = link === MENU ? elsewhere : isActive(pathname, link);
+          return (
+            <Link
+              key={link.url}
+              to={link.url as "/admin"}
+              activeOptions={{ exact: link.url === "/admin" }}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[0.71875rem] font-semibold text-muted-foreground active:bg-accent [&_svg]:size-5.5",
+                active && "bg-muted text-foreground",
+              )}
+            >
+              <link.icon aria-hidden />
+              {link.title}
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

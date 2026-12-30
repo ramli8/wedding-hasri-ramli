@@ -87,8 +87,8 @@ function Suggestions({
           const all = tasks.every((task) => !skipped.has(task.title));
           return (
             <fieldset key={section} aria-label={section} className="grid gap-1">
-              <div className="flex items-center justify-between gap-4 border-b pb-1">
-                <h3 className="text-sm font-semibold">{section}</h3>
+              <div className="flex items-center justify-between gap-4 pb-1">
+                <h3 className="text-base font-semibold">{section}</h3>
                 <Button
                   size="sm"
                   variant="ghost"

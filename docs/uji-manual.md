@@ -426,7 +426,7 @@ Pakai **HP A** dan **HP B**. Semua dibuka lewat ALAMAT-HP.
 - [ ] **9.3** Di HP B, buka `/scan/pasang` dan ketik **kode yang sama**.
   **Harusnya**: ditolak (kode hanya sekali pakai). Di laptop buat perangkat `HP Gerbang B`, pakai kode
   barunya di HP B: berhasil.
-- [ ] **9.4** Di kedua HP, buka **Uji kesiapan** (menu ⋮ di layar scanner, atau `/scan/siap`), izinkan
+- [ ] **9.4** Di kedua HP, buka **Uji kesiapan** (menu ⋯ di layar scanner, atau `/scan/siap`), izinkan
   kamera.
   **Harusnya**: daftar pemeriksaan (Kamera, Pembaca QR, Penyimpanan permanen, Jam perangkat, Server
   terjangkau, Daftar tamu di perangkat, Aplikasi tersimpan untuk offline) sebagian besar bertanda
@@ -437,28 +437,29 @@ Pakai **HP A** dan **HP B**. Semua dibuka lewat ALAMAT-HP.
 
 - [ ] **9.5** **(alat)** Di HP A arahkan kamera ke **QR tamu A** (gambar PNG dari langkah 5.8, dibuka
   di layar laptop atau dicetak).
-  **Harusnya**: panel hijau **Tamu VIP, silakan masuk**, nama **Bpk. Budi Santoso**, kelompok
+  **Harusnya**: lembar krem khusus VIP (tamu biasa hijau), nama **Bpk. Budi Santoso**, kelompok
   **Keluarga (VIP)**, 1 orang. Kamera di atasnya tetap menyala: tamu berikutnya bisa langsung dipindai
   tanpa menutup panel.
 - [ ] **9.6** Pindai QR yang sama lagi (di HP A atau HP B setelah sinkron beberapa detik).
   **Harusnya**: peringatan **sudah masuk**, dengan jam dan nama perangkat yang mencatat pertama.
+  Ketuk ✕ dan tetap arahkan ke QR itu: peringatannya tampil lagi setelah ±1,5 detik.
 - [ ] **9.7** Pindai **tamu C (rombongan)**.
   **Harusnya**: ditanya **Berapa orang yang datang?** Ketuk `5`, langsung tercatat. Catatan penjaga "Bawa kursi
   roda" tampil.
-- [ ] **9.8** Buka **Cari tamu** (di HP: tab di bawah layar), ketik `dewi`, lalu ketuk **Catat** di baris
-  Dewi.
-  **Harusnya**: tercatat, dan panel hasilnya menutup sendiri. Coba juga ketik KODE-B langsung.
-- [ ] **9.9** Segera (kurang dari 2 menit) tekan **Ubah** pada Dewi, lalu
-  **Batalkan check-in**.
+- [ ] **9.8** Ketuk **Cari nama**, ketik `dewi`, lalu ketuk baris Dewi.
+  **Harusnya**: tercatat, dan hasilnya menutup sendiri. Coba juga ketik KODE-B langsung.
+- [ ] **9.9** Segera (kurang dari 2 menit) buka menu ⋯ → **Ubah Dewi**, lalu batalkan check-in-nya.
   **Harusnya**: batal; Dewi bisa dicatat lagi. Catat lagi Dewi.
 - [ ] **9.10** Tunggu lebih dari 2 menit.
-  **Harusnya**: tombol **Ubah** pada tamu terakhir hilang; sesudah itu hanya admin yang bisa mengubah.
-- [ ] **9.11** Buka **Cari tamu**, tekan **Tamu baru**: **Nama** `Pak Tetangga`, **Jumlah orang** `2`,
-  **Catat masuk**.
-  **Harusnya**: langsung tercatat masuk. Beberapa detik kemudian di laptop menu **Tamu** ada
-  `Pak Tetangga` dengan kode baru.
+  **Harusnya**: **Ubah Dewi** hilang dari menu ⋯; sesudah itu hanya admin yang bisa mengubah.
+- [ ] **9.11** Ketuk **Tambah tamu**, isi **Nama** `Pak Tetangga`, pilih kelompoknya bila tahu, **Catat
+  masuk**. Di hasilnya ketuk **1 orang**, lalu ketuk `2`.
+  **Harusnya**: langsung tercatat masuk 2 orang. Bila nama mirip sudah ada di daftar, tamu itu ditawarkan
+  dulu. Beberapa detik kemudian di laptop menu **Tamu** ada `Pak Tetangga` dengan kode baru.
 - [ ] **9.12** Arahkan kamera ke QR sembarang (mis. QR di bungkus makanan).
-  **Harusnya**: "Kode tidak dikenal".
+  **Harusnya**: lembar merah "Bukan QR undangan".
+- [ ] **9.12a** Buka **Cari nama**, lalu usap atau tekan **Kembali** di HP. Ulangi di **Tambah tamu**.
+  **Harusnya**: hanya layar itu yang tertutup; kamera tetap menyala.
 - [ ] **9.13** Laptop: menu **Check-in**.
   **Harusnya**: angka tamu masuk dan orang hadir sesuai (Budi 1, Joko 5, Dewi 1, Pak Tetangga 2 =
   4 tamu, 9 orang), dan **Riwayat lengkap** berisi semua catatan.
@@ -662,19 +663,27 @@ Semua langkah di bagian ini butuh alatnya **(alat)**. Pemasangan lengkap ada di 
 
 - [ ] **13b.8** **Perangkat → Tambah perangkat** jenis **Meja buwuh**, nama `HP Meja Buwuh`. Di HP itu
   buka `/buwuh/pasang`, ketik kodenya, **Pasangkan**.
-  **Harusnya**: ditanya "HP ini mencatat apa?". Pilih **Uang**.
-- [ ] **13b.9** Ketuk lembar **100.000**, **Lanjut: isi nama**, **Nama** `Pak Karto`, pilih atau isi alamat,
-  **Simpan**.
-  **Harusnya**: muncul kabar hijau "Pak Karto tersimpan" dengan tombol **Ubah**, dan angka kembali
-  kosong. Buka **Riwayat** (tombol jam di bilah atas): catatannya ada dan masih bisa diubah selama 10 menit.
-- [ ] **13b.10** **(alat)** Nyalakan mode pesawat, catat satu lagi (`Bu Karto`, lembar **50.000**), lalu matikan
-  mode pesawat.
-  **Harusnya**: saat offline tertulis "Offline · 1 antre", lalu "Terkirim". Di admin **Hari-H → Buwuh**
-  keduanya muncul dan **Total uang** Rp 150.000.
-- [ ] **13b.11** Di HP itu buka menu ⋮ → **Ganti ke meja barang** → **Ganti**, lalu catat beras
-  5 kg dari `Mbah Darmo`.
-  **Harusnya**: di admin muncul di **Rekap barang** sebagai beras 5 kg, dan tidak menambah Total uang.
-  **⋯ → Ekspor Excel** berisi semua catatan.
+  **Harusnya**: dua menu, **Perempuan** dan **Laki-laki**.
+- [ ] **13b.9** Ketuk **Perempuan**, isi nama `Bu Karto` dan alamatnya, **Lanjut**, ketuk **Beras**,
+  tekan **+** sampai `5`, **Simpan**.
+  **Harusnya**: muncul kabar tersimpan, dan catatannya ada di **Riwayat**.
+- [ ] **13b.10** Buka **Riwayat**, ketuk Bu Karto.
+  **Harusnya**: ada **Ubah** dan **Hapus** (10 menit pertama), tanpa tombol amplop.
+- [ ] **13b.11** **(alat)** Nyalakan mode pesawat, ketuk **Laki-laki**, isi `Pak Karto` dan alamatnya,
+  **Terima amplop**, lalu matikan mode pesawat.
+  **Harusnya**: saat offline tertulis "Offline, 1 belum terkirim", lalu hilang setelah terkirim.
+- [ ] **13b.12** **(alat)** Pasangkan HP kedua sebagai Meja buwuh, lalu buka **Riwayat** dan cari
+  `karto`.
+  **Harusnya**: Bu Karto dan Pak Karto yang dicatat di HP pertama muncul.
+- [ ] **13b.13** Di admin **Buwuh** ada satu tabel: Bu Karto dengan jumlah berasnya, Pak Karto dengan uang
+  **Belum dibuka**. Isi uang keduanya: laptop cari namanya lalu isi di panel kanan, HP ketuk barisnya
+  lalu **Isi amplop**.
+  **Harusnya**: nominalnya muncul di kolom **Uang** dan jumlah terkumpul bertambah. **⋯ → Ekspor
+  Excel** berisi semua catatan.
+
+- [ ] **13b.14** **(alat)** Setelah ada pembaruan aplikasi, buka `/buwuh` di HP dan muat ulang sekali tanpa
+  mengetuk apa pun. **Harusnya**: dalam beberapa detik tampil versi baru. Kalau layar sudah diketuk,
+  muncul **Versi baru tersedia** dengan tombol **Perbarui**.
 
 ## Bagian 14. Gladi bersih hari-H (H-7, di gedung)
 

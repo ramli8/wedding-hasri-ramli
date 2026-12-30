@@ -94,6 +94,8 @@ export const snapshotResponseSchema = z.object({
   checkinSeq: z.number(),
   /** Nama perangkat untuk setiap deviceId yang muncul di `events`. */
   devices: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  /** Database dipulihkan dari cadangan: isi ini lengkap dan menggantikan semua data di perangkat. */
+  reset: z.boolean().optional(),
 });
 export type SnapshotResponse = z.infer<typeof snapshotResponseSchema>;
 

@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { deviceErrorText } from "../device-error.js";
 import { getMeta, setMeta } from "./db.js";
 import { createQrDetector, type QrDetector } from "./detector.js";
+import { FreezeWatch } from "./freeze-watch.js";
+import { paintPreview } from "./preview.js";
 import { RecentCodes } from "./recent-codes.js";
 
 export type CameraState = "idle" | "starting" | "running" | "error";
 export type CameraFacing = "environment" | "user";
 
 const SCAN_INTERVAL_MS = 120;
+/** ±30 gambar per detik, sama dengan kameranya. */
+const PAINT_INTERVAL_MS = 30;
+/** Pembacaan gagal berturut-turut sebanyak ini (±3 detik): pembacanya macet, bukan QR yang buram. */
+const MAX_FAILURES = 25;
+/** Kamera diberi waktu selama ini untuk hidup sendiri setelah HP dibuka lagi. */
+const REVIVE_MS = 1_000;
 
 function describeError(err: unknown): string {
   // OverconstrainedError di Chrome bukan turunan DOMException, jadi nama dibaca langsung.
@@ -19,7 +28,7 @@ function describeError(err: unknown): string {
   if (name === "NotReadableError")
     return "Kamera sedang dipakai (aplikasi, tab, atau kamera lain di halaman ini). Matikan kamera lalu nyalakan lagi.";
   if (!window.isSecureContext) return "Kamera hanya bisa dipakai lewat HTTPS.";
-  return err instanceof Error ? err.message : "Kamera tidak bisa dibuka.";
+  return deviceErrorText(err, "Kamera tidak bisa dibuka. Coba lagi.");
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -35,10 +44,13 @@ export function facingFromLabel(label: string): CameraFacing | null {
  * Kamera belakang + pemindai QR. `paused` menahan pembacaan (mis. saat penjaga harus mengisi jumlah
  * rombongan) tanpa mematikan kamera, supaya scan berikutnya langsung siap. Pembacaan berikutnya
  * menunggu `onCode` selesai: dua tamu tidak pernah diproses bersamaan, sehingga pertanyaan jumlah
- * rombongan tidak tertimpa hasil tamu berikutnya.
+ * rombongan tidak tertimpa hasil tamu berikutnya. `onCode` mengembalikan false bila gagal diproses;
+ * QR itu lalu dicoba lagi sebentar kemudian.
  */
-export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolean) {
+export function useCamera(onCode: (raw: string) => Promise<boolean>, paused: boolean) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  /** Hanya terisi di iPhone dan iPad (lihat `paintsPreview`). */
+  const previewRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<QrDetector | null>(null);
   const frameRef = useRef<number>(0);
@@ -63,6 +75,7 @@ export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolea
    * saat efek dijalankan dua kali oleh React StrictMode.
    */
   const genRef = useRef(0);
+  const reopenRef = useRef(async () => {});
   /** Pembukaan kamera yang sedang berjalan; panggilan `start` kedua menunggu yang ini. */
   const openingRef = useRef<{ gen: number; promise: Promise<boolean> } | null>(null);
 
@@ -143,11 +156,31 @@ export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolea
           // Ditolak HP (mis. mode hemat baterai): scan tetap jalan, layar hanya bisa meredup.
           .catch(() => {});
 
+        // HP terkunci lama, telepon masuk, atau izin dicabut: kamera dimatikan sistem dan gambarnya
+        // diam. Dibuka lagi supaya penjaga tidak mengarahkan kamera yang sudah mati.
+        stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+          if (streamRef.current === stream && document.visibilityState === "visible")
+            void reopenRef.current();
+        });
+        recentRef.current.resume(Date.now());
+        const freeze = new FreezeWatch(video);
+
         let last = 0;
+        let failures = 0;
+        let painted = 0;
         let busy = false;
         const tick = (time: number) => {
           frameRef.current = requestAnimationFrame(tick);
+          if (previewRef.current && time - painted >= PAINT_INTERVAL_MS && video.readyState >= 2) {
+            painted = time;
+            paintPreview(previewRef.current, video);
+          }
           if (busy || time - last < SCAN_INTERVAL_MS) return;
+          if (pausedRef.current || document.visibilityState !== "visible") freeze.reset(time);
+          else if (freeze.isFrozen(time)) {
+            void reopenRef.current();
+            return;
+          }
           // Selama ditahan, kamera hanya mengikuti QR yang barusan terbaca (sampai disingkirkan),
           // supaya hasil yang baru ditutup tidak langsung muncul lagi.
           if (pausedRef.current && recentRef.current.size === 0) return;
@@ -157,17 +190,25 @@ export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolea
           detectorRef.current
             ?.detect(video)
             .then(async (values) => {
+              failures = 0;
               if (pausedRef.current) {
                 recentRef.current.refresh(values, Date.now());
                 return;
               }
               const raw = recentRef.current.next(values, Date.now());
               if (raw === null) return;
-              await onCodeRef.current(raw);
+              if (!(await onCodeRef.current(raw))) recentRef.current.dismiss(Date.now());
               // Jeda dihitung dari selesainya proses, agar `paused` yang baru sempat berlaku.
               last = performance.now();
             })
-            .catch(() => {})
+            .catch(() => {
+              failures += 1;
+              if (failures < MAX_FAILURES || stale()) return;
+              stop();
+              detectorRef.current = null;
+              setError("Pembaca QR berhenti. Aktifkan kamera lagi.");
+              setState("error");
+            })
             .finally(() => {
               busy = false;
             });
@@ -210,6 +251,11 @@ export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolea
     },
     [open],
   );
+
+  reopenRef.current = async () => {
+    stop();
+    await start();
+  };
 
   /**
    * Ganti kamera depan/belakang; pilihan disimpan untuk pembukaan berikutnya.
@@ -275,6 +321,32 @@ export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolea
     }
   }, [torch.on]);
 
+  /** Hasil scan terakhir ditutup penjaga: QR yang sama boleh dibaca lagi. */
+  const dismissLast = useCallback(() => recentRef.current.dismiss(Date.now()), []);
+
+  // Kembali dari layar terkunci atau aplikasi lain: gambar dijalankan lagi, dan kamera yang tidak
+  // hidup sendiri dibuka ulang.
+  useEffect(() => {
+    let timer = 0;
+    const onVisible = () => {
+      clearTimeout(timer);
+      const stream = streamRef.current;
+      if (document.visibilityState !== "visible" || !stream) return;
+      recentRef.current.resume(Date.now());
+      void videoRef.current?.play().catch(() => {});
+      timer = window.setTimeout(() => {
+        const track = stream.getVideoTracks()[0];
+        const dead = !track || track.readyState === "ended" || track.muted;
+        if (dead && streamRef.current === stream) void reopenRef.current();
+      }, REVIVE_MS);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
   // Kunci layar dilepas saat tab disembunyikan; ambil lagi saat kembali.
   useEffect(() => {
     const onVisible = () => {
@@ -296,6 +368,7 @@ export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolea
 
   return {
     videoRef,
+    previewRef,
     state,
     error,
     torch,
@@ -306,5 +379,6 @@ export function useCamera(onCode: (raw: string) => Promise<void>, paused: boolea
     stop,
     toggleTorch,
     switchCamera,
+    dismissLast,
   };
 }

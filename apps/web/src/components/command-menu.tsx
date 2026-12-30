@@ -77,7 +77,7 @@ function SearchBox({ onClose }: { onClose: () => void }) {
   return (
     <Command shouldFilter={false} label="Cari" className="flex min-h-0 flex-1 flex-col">
       <div className="p-4 max-md:pt-[calc(0.625rem+env(safe-area-inset-top))] md:border-b md:p-0">
-        <div className="flex h-12 items-center gap-3 ps-4 max-md:rounded-lg max-md:border-2 max-md:border-primary max-md:bg-card md:h-14">
+        <div className="flex h-12 items-center gap-3 ps-4 max-md:rounded-full max-md:bg-card md:h-14">
           <Search aria-hidden className="size-5 shrink-0" />
           <Command.Input
             autoFocus

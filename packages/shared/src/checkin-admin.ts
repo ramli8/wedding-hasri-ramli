@@ -51,7 +51,11 @@ export const deviceResponseSchema = z.object({ device: deviceSchema });
 
 // --- Dashboard ----------------------------------------------------------------------------------
 
-export const dashboardQuerySchema = z.object({ eventId: z.uuid().optional() });
+export const dashboardQuerySchema = z.object({
+  eventId: z.uuid().optional(),
+  /** Cari nama di semua yang sudah masuk, bukan hanya yang terbaru. */
+  q: z.string().trim().max(120).optional(),
+});
 
 export const dashboardRecentSchema = z.object({
   checkinId: z.uuid(),

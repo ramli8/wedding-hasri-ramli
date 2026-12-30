@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sendAudio } from "../http/audio.js";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { validate } from "../http/validate.js";
+import { todayWib } from "../services/received-gifts.js";
 import { withUndo } from "../services/undo.js";
 import { deleteVoice, listVoice, setVoiceHidden, voiceFile, voiceZip } from "../services/voice.js";
 
@@ -15,7 +16,7 @@ export function voiceAdminRoutes({ db, config }: AppDeps) {
       .get("/", async (c) => c.json({ items: await listVoice(db) }))
       // Rute statis harus didaftarkan sebelum "/:id".
       .get("/export.zip", async (c) => {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayWib();
         c.header("content-type", "application/zip");
         c.header("content-disposition", `attachment; filename="pesan-suara-${today}.zip"`);
         c.header("cache-control", "no-store");

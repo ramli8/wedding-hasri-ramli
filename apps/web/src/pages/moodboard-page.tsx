@@ -31,6 +31,7 @@ import { DataTableRowActions, type RowAction } from "@/components/data-table/row
 import { ImageField, uploadSizeError } from "@/components/image-field";
 import { Alert } from "@/components/kit/alert";
 import { Button } from "@/components/kit/button";
+import { DetailGroup, SidePanel } from "@/components/kit/detail-panel";
 import { Dialog, DialogActions } from "@/components/kit/dialog";
 import { Field } from "@/components/kit/field";
 import { useFileDrop } from "@/components/kit/file-drop";
@@ -94,7 +95,7 @@ export function MoodboardPage() {
 
   const resetToken = useMutation({
     mutationFn: () => adminApi.moodboard.resetToken(),
-    meta: { toast: "Tautan baru dibuat; tautan lama tidak berlaku" },
+    meta: { toast: "Tautan baru dibuat; tautan lama tidak berlaku", errorToast: true },
     onSuccess: () => refresh("moodboard"),
   });
 
@@ -184,13 +185,13 @@ export function MoodboardPage() {
   const reorderSections = useMutation({
     mutationFn: ({ kind, ids }: { kind: MoodboardKind; ids: string[] }) =>
       adminApi.moodboard.reorderSections(kind, ids),
-    meta: { toast: false },
+    meta: { toast: false, errorToast: true },
     onSettled: () => refresh("moodboard"),
   });
   const reorderPhotos = useMutation({
     mutationFn: ({ sectionId, ids }: { sectionId: string; ids: string[] }) =>
       adminApi.moodboard.reorderPhotos(sectionId, ids),
-    meta: { toast: false },
+    meta: { toast: false, errorToast: true },
     onSettled: () => refresh("moodboard"),
   });
 
@@ -227,6 +228,7 @@ export function MoodboardPage() {
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="lg" className="max-md:hidden" disabled={!shareLink}>
+                  <Link2 aria-hidden />
                   Tautan vendor
                 </Button>
               </DropdownMenuTrigger>
@@ -297,13 +299,11 @@ export function MoodboardPage() {
       )}
 
       {data && (
-        <div className="grid items-start gap-4 @5xl/content:grid-cols-[minmax(0,1fr)_21.625rem]">
-          <div className="grid min-w-0 gap-4">
+        <>
+          <div className="grid min-w-0 gap-3 md:gap-8">
             {data.sections.length === 0 && (
               <Panel padded>
-                <p className="py-4 text-center text-muted-foreground">
-                  Belum ada bagian. Klik “Tambah bagian”.
-                </p>
+                <p className="py-4 text-center text-muted-foreground">Belum ada bagian</p>
               </Panel>
             )}
             {ordered.map((section) => {
@@ -392,50 +392,48 @@ export function MoodboardPage() {
               );
             })}
           </div>
-          <div className="grid gap-4 @5xl/content:sticky @5xl/content:top-4">
-            <Panel
-              title="Warna"
-              action={
-                <Button
-                  variant="outline"
-                  aria-label="Tambah warna"
-                  onClick={() => setColorEditing({ kind: "new" })}
-                >
-                  Tambah
-                </Button>
-              }
-            >
-              {data.colors.length > 0 && (
-                <Palette
-                  colors={data.colors}
-                  onColor={(id) => {
-                    const color = data.colors.find((c) => c.id === id);
-                    if (color) setColorEditing({ kind: "edit", color });
-                  }}
-                />
-              )}
-            </Panel>
+          <SidePanel
+            title="Warna"
+            action={
+              <Button
+                variant="outline"
+                aria-label="Tambah warna"
+                onClick={() => setColorEditing({ kind: "new" })}
+              >
+                Tambah
+              </Button>
+            }
+          >
+            {data.colors.length > 0 && (
+              <Palette
+                colors={data.colors}
+                onColor={(id) => {
+                  const color = data.colors.find((c) => c.id === id);
+                  if (color) setColorEditing({ kind: "edit", color });
+                }}
+              />
+            )}
             {moments.length > 0 && (
-              <Panel title="Momen" className="@max-5xl/content:hidden">
-                <ul>
+              <DetailGroup title="Momen">
+                <ul className="-mx-3">
                   {moments.map((section) => (
-                    <li key={section.id} className="row-line">
+                    <li key={section.id}>
                       <a
                         href={`#bagian-${section.id}`}
-                        className="flex min-h-13 items-center gap-3 px-5 text-[0.9375rem] outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        className="flex min-h-12 items-center gap-3 rounded-[1.125rem] px-3 text-base outline-none hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                       >
-                        <span className="min-w-0 flex-1 truncate font-semibold">
-                          {section.title}
+                        <span className="min-w-0 flex-1 truncate font-medium">{section.title}</span>
+                        <span className="text-[0.9375rem] text-muted-foreground">
+                          {section.time}
                         </span>
-                        <span className="text-sm text-muted-foreground">{section.time}</span>
                       </a>
                     </li>
                   ))}
                 </ul>
-              </Panel>
+              </DetailGroup>
             )}
-          </div>
-        </div>
+          </SidePanel>
+        </>
       )}
 
       <Dialog open={conceptOpen} onClose={() => setConceptOpen(false)} title="Konsep & sampul">
@@ -539,7 +537,7 @@ function SectionPanel({
   });
   const empty = !(section.photos.length || section.notes || section.songTitle || section.sources);
   return (
-    <div {...drop} id={`bagian-${section.id}`} onPointerDown={onActivate} className="scroll-mt-4">
+    <div {...drop} id={`bagian-${section.id}`} onPointerDown={onActivate} className="scroll-mt-6">
       <input
         ref={picker}
         type="file"
@@ -560,9 +558,9 @@ function SectionPanel({
           [section.time, section.match === "mirip" && "harus mirip"].filter(Boolean).join(" · ") ||
           undefined
         }
-        className={cn(active && "border-ring", over && "bg-accent ring-2 ring-primary")}
+        className={cn(over ? "bg-accent! ring-2 ring-primary" : active && "ring-2 ring-track")}
         action={
-          <div className="-me-2 flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <Button
               variant="outline"
               aria-label={progress ?? `Tambah foto ke ${section.title}`}
@@ -581,7 +579,7 @@ function SectionPanel({
         }
       >
         {!empty && (
-          <div className="grid gap-4 p-4 md:px-5">
+          <div className="grid gap-4 px-3 py-2">
             <SectionContent section={section} photoActions={photoActions} />
           </div>
         )}
@@ -857,7 +855,7 @@ function ColorForm({ color, onDone }: { color: MoodboardColor | null; onDone: ()
               aria-label="Pilih warna"
               value={/^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#000000"}
               onChange={(e) => setHex(e.target.value.toUpperCase())}
-              className="h-11 w-14 shrink-0 cursor-pointer rounded-md border bg-transparent p-1 md:h-9"
+              className="h-11.5 w-16 shrink-0 cursor-pointer rounded-2xl bg-muted p-1.5"
             />
             <Input
               id={id}

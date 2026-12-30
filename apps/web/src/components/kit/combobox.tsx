@@ -48,7 +48,7 @@ export function Combobox({
           aria-expanded={open}
           aria-invalid={invalid}
           className={cn(
-            "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-start text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 max-md:h-11 dark:bg-input/30 dark:hover:bg-input/50",
+            "flex h-11.5 w-full items-center justify-between gap-2 rounded-[1rem] border border-transparent bg-muted px-4 text-start text-base transition-[color,box-shadow] outline-none focus-visible:border-foreground aria-invalid:border-destructive aria-invalid:ring-destructive/20",
             !selected && "text-muted-foreground",
           )}
         >

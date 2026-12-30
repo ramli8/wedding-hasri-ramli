@@ -4,14 +4,15 @@
  */
 export function normalizePhone(input: string): string | null {
   let digits = input.replace(/[\s().-]/g, "");
-  if (digits.startsWith("+")) digits = digits.slice(1);
+  // "+81…" atau "0081…" sudah memuat kode negara: angka 8 di depannya bukan nomor Indonesia.
+  const international = /^(\+|00)/.test(digits);
+  digits = digits.replace(/^(\+|00)/, "");
   if (!/^\d+$/.test(digits)) return null;
 
-  if (digits.startsWith("00")) digits = digits.slice(2);
   if (digits.startsWith("620"))
     digits = `62${digits.slice(3)}`; // "+62 0812…" salah ketik umum
   else if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
-  else if (digits.startsWith("8")) digits = `62${digits}`;
+  else if (digits.startsWith("8") && !international) digits = `62${digits}`;
 
   return /^\d{9,15}$/.test(digits) ? digits : null;
 }

@@ -50,6 +50,8 @@ export type DraftValues = {
   texts: InvitationTexts;
 };
 type Piece = keyof DraftValues;
+type CoupleData = Awaited<ReturnType<typeof adminApi.invitation.couple>>["couple"];
+type LayoutData = Awaited<ReturnType<typeof adminApi.invitation.layout>>;
 export type Edits = { [P in Piece]?: Partial<DraftValues[P]> };
 
 const PIECES: Piece[] = ["bride", "groom", "cover", "extras", "texts"];
@@ -75,6 +77,24 @@ const same = (a: unknown, b: unknown): boolean =>
     a !== null &&
     b !== null &&
     (a as MediaRef).id === (b as MediaRef).id);
+
+/** Isian yang tersimpan di server, dalam bentuk formulir. */
+const savedValues = (couple: CoupleData, layout: LayoutData): DraftValues => ({
+  bride: profileValues(couple.bride),
+  groom: profileValues(couple.groom),
+  cover: { photo: layout.cover.photo },
+  extras: extrasValues(layout.extras),
+  texts: resolveInvitationTexts(layout.texts),
+});
+
+/** Yang tersimpan ditimpa isian yang diubah. */
+export const withEdits = (saved: DraftValues, edits: Edits): DraftValues => ({
+  bride: { ...saved.bride, ...edits.bride },
+  groom: { ...saved.groom, ...edits.groom },
+  cover: { ...saved.cover, ...edits.cover },
+  extras: { ...saved.extras, ...edits.extras },
+  texts: { ...saved.texts, ...edits.texts },
+});
 
 /** Bagian yang isiannya berbeda dari yang tersimpan. */
 export function changedPieces(saved: DraftValues, edits: Edits): Piece[] {
@@ -180,25 +200,12 @@ export function useInvitationDraft() {
   const [edits, setEdits] = useState<Edits>({});
 
   const loaded = [base, couple, layout, story, gallery, faqs, gifts, wishes];
-  const error = loaded.find((query) => query.isError)?.error ?? null;
+  // Gagal menyegarkan (sinyal putus, server dimulai ulang) tidak menutup isian yang sedang diketik.
+  const error = loaded.find((query) => query.isError && query.data === undefined)?.error ?? null;
 
   const saved: DraftValues | null =
-    couple.data && layout.data
-      ? {
-          bride: profileValues(couple.data.bride),
-          groom: profileValues(couple.data.groom),
-          cover: { photo: layout.data.cover.photo },
-          extras: extrasValues(layout.data.extras),
-          texts: resolveInvitationTexts(layout.data.texts),
-        }
-      : null;
-  const values: DraftValues | null = saved && {
-    bride: { ...saved.bride, ...edits.bride },
-    groom: { ...saved.groom, ...edits.groom },
-    cover: { ...saved.cover, ...edits.cover },
-    extras: { ...saved.extras, ...edits.extras },
-    texts: { ...saved.texts, ...edits.texts },
-  };
+    couple.data && layout.data ? savedValues(couple.data, layout.data) : null;
+  const values = saved && withEdits(saved, edits);
   const changed = saved ? changedPieces(saved, edits) : [];
 
   const change = <P extends Piece>(piece: P, patch: Partial<DraftValues[P]>) =>
@@ -219,9 +226,17 @@ export function useInvitationDraft() {
           throw new DraftError("Nama lengkap wajib diisi", "mempelai", role);
       }
       const sent = edits;
-      for (const piece of changed) {
+      // Tiap bagian dikirim utuh, jadi isian yang tidak diubah diambil dari server saat itu juga:
+      // salinan lama di halaman ini akan menghapus ubahan (dan foto) dari admin lain.
+      const [freshCouple, freshLayout] = await Promise.all([
+        queryClient.fetchQuery({ ...coupleQuery, staleTime: 0, retry: false }),
+        queryClient.fetchQuery({ ...layoutQuery, staleTime: 0, retry: false }),
+      ]);
+      const fresh = savedValues(freshCouple, freshLayout);
+      const latest = withEdits(fresh, sent);
+      for (const piece of changedPieces(fresh, sent)) {
         try {
-          await savePiece(piece, values);
+          await savePiece(piece, latest);
         } catch (cause) {
           const message = cause instanceof Error ? cause.message : "Belum tersimpan. Coba lagi.";
           throw new DraftError(message, ...errorAt(piece, sent));
@@ -235,7 +250,8 @@ export function useInvitationDraft() {
       setEdits((current) => withoutSaved(current, sent));
     },
     // Bagian yang sempat tersimpan sebelum galat ikut disegarkan, jadi tidak dikirim dua kali.
-    onError: () => refreshAll(),
+    // Tidak ditunggu: saat sinyal putus, pesan galatnya harus langsung tampil.
+    onError: () => void refreshAll(),
   });
 
   const ready =

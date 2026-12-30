@@ -129,9 +129,9 @@ export async function fetchPinImage(raw: string): Promise<{ buffer: Buffer; name
     if (!found) throw invalid("Foto di pin ini tidak ditemukan");
     const image = checkUrl(found);
     if (image.hostname !== IMAGE_HOST) throw invalid("Foto di pin ini tidak ditemukan");
-    // Utamakan resolusi penuh; bila tidak tersedia, pakai yang ada di halaman.
+    // Utamakan resolusi penuh; bila tidak tersedia atau terlalu besar, pakai yang ada di halaman.
     const original = checkUrl(originalPinImage(image.toString()));
-    const buffer = (await fetchImage(original)) ?? (await fetchImage(image));
+    const buffer = (await fetchImage(original).catch(() => null)) ?? (await fetchImage(image));
     if (!buffer) throw invalid("Foto di pin ini tidak bisa diunduh");
     return { buffer, name: image.pathname };
   } catch (err) {

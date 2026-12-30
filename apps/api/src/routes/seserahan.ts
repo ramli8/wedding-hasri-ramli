@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../http/env.js";
 import { validate } from "../http/validate.js";
+import { todayWib } from "../services/received-gifts.js";
 import {
   createSeserahan,
   deleteSeserahan,
@@ -21,7 +22,7 @@ export function seserahanRoutes({ db, config }: AppDeps) {
       .get("/", async (c) => c.json(await listSeserahan(db)))
       // Rute statis harus didaftarkan sebelum "/:id".
       .get("/export.xlsx", async (c) => {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayWib();
         c.header(
           "content-type",
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

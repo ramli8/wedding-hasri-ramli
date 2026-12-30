@@ -1,6 +1,6 @@
 import type { Table } from "@tanstack/react-table";
-import { SearchInput } from "@/components/kit/search-input";
 import { Select } from "@/components/kit/select";
+import { HeaderSearch } from "@/components/page-header";
 import { SelectDone } from "./select-done";
 
 export type TableFilter = {
@@ -11,8 +11,9 @@ export type TableFilter = {
 };
 
 /**
- * Bilah alat tabel: kotak cari dan pilihan saringan. Tiap saringan selalu menulis nilai yang sedang
- * berlaku ("Semua kategori", "Mahar"), jadi tidak perlu tanda lain bahwa daftarnya sedang disaring.
+ * Alat tabel: tombol cari di baris judul halaman dan pilihan saringan di samping tab. Tiap saringan
+ * selalu menulis nilai yang sedang berlaku ("Semua kategori", "Mahar"), jadi tidak perlu tanda lain
+ * bahwa daftarnya sedang disaring.
  */
 export function DataTableToolbar<TData>({
   table,
@@ -29,8 +30,8 @@ export function DataTableToolbar<TData>({
     ? (table.getColumn(searchKey)?.getFilterValue() as string | undefined)
     : (table.getState().globalFilter as string | undefined);
   return (
-    <div className="flex items-center gap-2">
-      <SearchInput
+    <>
+      <HeaderSearch
         placeholder={searchPlaceholder}
         value={search ?? ""}
         onChange={(value) =>
@@ -38,31 +39,32 @@ export function DataTableToolbar<TData>({
             ? table.getColumn(searchKey)?.setFilterValue(value)
             : table.setGlobalFilter(value)
         }
-        className="@4xl/content:w-75 @4xl/content:flex-none"
       />
-      {filters.map((filter) => {
-        const column = table.getColumn(filter.columnId);
-        const selected = column?.getFilterValue() as string[] | undefined;
-        return (
-          <Select
-            key={filter.columnId}
-            aria-label={filter.title}
-            value={selected?.[0] ?? ""}
-            onChange={(event) =>
-              column?.setFilterValue(event.target.value ? [event.target.value] : undefined)
-            }
-            className="h-11 w-auto shrink-0 bg-card max-md:max-w-[45%]"
-          >
-            <option value="">Semua {filter.title.toLowerCase()}</option>
-            {filter.options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        );
-      })}
-      <SelectDone table={table} />
-    </div>
+      <div className="flex items-center gap-2 empty:hidden">
+        {filters.map((filter) => {
+          const column = table.getColumn(filter.columnId);
+          const selected = column?.getFilterValue() as string[] | undefined;
+          return (
+            <Select
+              key={filter.columnId}
+              aria-label={filter.title}
+              value={selected?.[0] ?? ""}
+              onChange={(event) =>
+                column?.setFilterValue(event.target.value ? [event.target.value] : undefined)
+              }
+              className="w-auto shrink-0 rounded-full text-[0.9375rem] font-semibold max-md:bg-card"
+            >
+              <option value="">Semua {filter.title.toLowerCase()}</option>
+              {filter.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          );
+        })}
+        <SelectDone table={table} />
+      </div>
+    </>
   );
 }

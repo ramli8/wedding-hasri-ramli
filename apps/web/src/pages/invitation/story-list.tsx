@@ -56,7 +56,7 @@ export function StoryList() {
                 <img
                   src={item.photo.thumb}
                   alt=""
-                  className="size-12 shrink-0 rounded-md object-cover"
+                  className="size-14 shrink-0 rounded-xl object-cover"
                 />
               )
             }
